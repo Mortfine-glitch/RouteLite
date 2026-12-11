@@ -1,0 +1,58 @@
+# Publishes a release when a version tag (v0.47.2) is pushed: builds the two zips, takes the version's "New in ..."
+# block from README.txt as the notes, attaches the zips, then posts the news to Discord (repository secret
+# DISCORD_WEBHOOK; skipped when it is not set).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the zips
+        run: |
+          V="${GITHUB_REF_NAME#v}"
+          echo "V=$V" >> "$GITHUB_ENV"
+          grep -q "^## Version: $V\s*$" RouteLite/RouteLite.toc || { echo "RouteLite.toc does not say $V"; exit 1; }
+          zip -qr "RouteLite-only-$V.zip" README.txt RouteLite-Market.html RouteLite
+          zip -qr "RouteLite-tests-$V.zip" tests -x '*__pycache__*' -x 'tests/_audit_*'
+
+      - name: Release notes from README.txt
+        run: |
+          python3 - <<'PY'
+          import os, re
+          v = os.environ["V"]
+          text = open("README.txt", encoding="utf-8").read()
+          m = re.search(r"^  New in %s\s+(.*?)(?=^  New in |\Z)" % re.escape(v), text, re.S | re.M)
+          body = re.sub(r"\s+", " ", m.group(1)).strip() if m else "See README.txt."
+          open("notes.md", "w").write(
+              "**Install:** download `RouteLite-only-%s.zip` below and unzip it into `Interface\\AddOns\\`.\n\n%s\n\n"
+              "`RouteLite-tests-%s.zip` holds the test suite (for development only).\n" % (v, body, v))
+          open("discord.txt", "w").write(body[:1500] + ("..." if len(body) > 1500 else ""))
+          PY
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "RouteLite-only-$V.zip" "RouteLite-tests-$V.zip" \
+            --title "RouteLite $V" --notes-file notes.md
+
+      - name: Tell Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        if: env.DISCORD_WEBHOOK != ''
+        run: |
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${GITHUB_REF_NAME}"
+          DL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/RouteLite-only-$V.zip"
+          jq -n --arg v "$V" --arg notes "$(cat discord.txt)" --arg url "$URL" --arg dl "$DL" \
+            '{username: "RouteLite", content: ("**RouteLite " + $v + " is out**\n" + $notes + "\n\nDownload: " + $dl + "\nNotes: <" + $url + ">")}' \
+            > payload.json
+          curl -sS -f -H "Content-Type: application/json" -d @payload.json "$DISCORD_WEBHOOK"
