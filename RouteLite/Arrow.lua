@@ -1,0 +1,470 @@
+-- Arrow: points to the next stop of the planned route (pick up, objective, turn in), like a GPS.
+-- With the route turned off it points to the closest available quest giver instead. Either way it only considers
+-- what the "Available Now" list shows, so it follows the same Subzone / Zone setting.
+local _, RL = ...
+
+local arrow, target
+local skipped = {}
+local manual = nil          -- a waypoint you set yourself: the arrow follows it instead of the route until you reach it
+local dims = {}
+local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
+local TWO_PI = 2 * math.pi
+-- RouteLite's own arrow (Media\Arrow.tga): drawn for this addon at 128 x 128 and shown smaller, so it stays sharp at any
+-- size, in the gold of the minimap's arrow. The minimap's own arrow (a small file with a wide transparent margin, which
+-- has to be blown up and then looks blurry) and the older rotating one remain, by /rlite arrow texture, and as fallbacks
+-- if a client cannot read the file. /rlite arrow size N sets the size by hand.
+local DEFAULT_TEXTURE = "Interface\\AddOns\\RouteLite\\Media\\Arrow"
+local FALLBACKS = { "Interface\\Minimap\\MinimapArrow", "Interface\\Minimap\\ROTATING-MINIMAPARROW" }
+local TEXTURE_SIZE = { ["interface\\addons\\routelite\\media\\arrow"] = 40, ["interface\\minimap\\minimaparrow"] = 76 }
+local OTHER_SIZE = 44
+local acc = 0
+
+local function Enabled() return not (RouteLiteDB and RouteLiteDB.arrow == false) end
+
+-- World position (yards) of a map point, used only to measure the real width and height of a map.
+local function WorldXY(map, x, y)
+  if C_Map and C_Map.GetWorldPosFromMapPos and CreateVector2D then
+    local ok, _, pos = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(x, y))
+    if ok and pos then
+      if pos.GetXY then return pos:GetXY() end
+      return pos.x, pos.y
+    end
+  end
+end
+
+-- Map width and height in yards. Maps are not square, so map percentages cannot be compared directly.
+local function MapSize(map)
+  local d = dims[map]
+  if not d then
+    local x0, y0 = WorldXY(map, 0, 0)
+    local x1, y1 = WorldXY(map, 1, 0)
+    local x2, y2 = WorldXY(map, 0, 1)
+    local w, h
+    if x0 and x1 and x2 then
+      w = ((x1 - x0) ^ 2 + (y1 - y0) ^ 2) ^ 0.5
+      h = ((x2 - x0) ^ 2 + (y2 - y0) ^ 2) ^ 0.5
+    end
+    if w and h and w > 0 and h > 0 then d = { w, h } else d = { 1500, 1000 } end   -- fallback: 3:2 map
+    dims[map] = d
+  end
+  return d[1], d[2]
+end
+
+local function PlayerPos(map)
+  if not map then return nil end           -- 0.43.3: inside an instance there is no map (it was called with nil)
+  local pos = C_Map.GetPlayerMapPosition(map, "player")
+  if pos then return pos:GetXY() end
+end
+
+-- Closest quest-giver NPC among the available quests (quests of the same NPC are grouped).
+local function PickTarget()
+  if not RL.AvailGather then return nil end
+  local map = C_Map.GetBestMapForUnit("player")
+  if not map then return nil end
+  local px, py = PlayerPos(map)
+  local w, h = MapSize(map)
+  local groups, best = {}, nil
+  for _, it in ipairs(RL.AvailGather("now")) do
+    if it.st == "ok" and not it.hard then
+      local e = it.e
+      local key = (e.npc or "?") .. "|" .. ("%.1f,%.1f"):format(e.x, e.y)
+      if not skipped[key] then
+        local g = groups[key]
+        if not g then
+          local d = px and ((((e.x / 100 - px) * w) ^ 2 + ((e.y / 100 - py) * h) ^ 2) ^ 0.5) or e.dist
+          g = { key = key, npc = e.npc, x = e.x, y = e.y, map = e.map, dist = d, count = 0, first = e, xp = 0 }
+          groups[key] = g
+        end
+        g.count = g.count + 1
+        g.xp = g.xp + (RL.AvailQuestXP and RL.AvailQuestXP(e) or 0)
+      end
+    end
+  end
+  for _, g in pairs(groups) do
+    if not best or g.dist < best.dist then best = g end
+  end
+  if best then
+    best.kind = "available"
+    best.l1 = best.npc or "Quest giver"
+    best.l2 = best.count > 1 and ("(%d quests)"):format(best.count) or ((RL.AvailQuestName and RL.AvailQuestName(best.first) or "") .. ((best.first and RL.ChainTag) and RL.ChainTag(best.first.id) or ""))
+  end
+  return best
+end
+
+-- A waypoint set by hand (from RouteLite or on the map). It only counts on the map it was set on.
+local function ManualTarget()
+  if not manual then return nil end
+  if manual.map ~= C_Map.GetBestMapForUnit("player") then
+    -- you picked something in another zone: the arrow says where, and the map pin leads you there
+    local zone = RL.MapName and RL.MapName(manual.map) or nil
+    return { key = "manual", kind = "waypoint", travel = true, manual = true, map = manual.map,
+             x = manual.x, y = manual.y,
+             l1 = manual.l1 or "Your waypoint", l2 = zone and ("in " .. zone) or "another zone" }
+  end
+  return { key = "manual", kind = "waypoint", l1 = manual.l1 or "Your waypoint", l2 = manual.l2,
+           x = manual.x, y = manual.y, map = manual.map, manual = true }
+end
+
+-- ===== Dead: the way back =====
+-- As a ghost the arrow leads to your corpse, or (option) to the closest spirit healer of the map you are on. The spirit
+-- healers come from QuestieDB through the Places search (category "spirit").
+local function IsGhost() return (UnitIsGhost and UnitIsGhost("player")) and true or false end
+function RL.GhostMode() return (RouteLiteDB and RouteLiteDB.ghostTarget == "healer") and "healer" or "corpse" end
+function RL.GhostModeToggle()
+  if not RouteLiteDB then return end
+  RouteLiteDB.ghostTarget = (RL.GhostMode() == "healer") and "corpse" or "healer"
+  RL.ArrowRetarget()
+end
+
+local function CorpseSpot(map)
+  if not (map and C_DeathInfo and C_DeathInfo.GetCorpseMapPosition) then return nil end
+  local ok, p = pcall(C_DeathInfo.GetCorpseMapPosition, map)
+  if not (ok and type(p) == "table") then return nil end
+  local x, y
+  if p.GetXY then x, y = p:GetXY() else x, y = p.x, p.y end
+  if not (x and y) or (x == 0 and y == 0) then return nil end
+  return { map = map, x = x * 100, y = y * 100 }
+end
+
+local healerWaiting = false
+local function HealerSpot(map)
+  if not (map and RL.PlacesNearest) then return nil end
+  local list = RL.PlacesNearest("spirit")
+  if list == nil and RL.PlacesEnsure then
+    -- the search runs once per session, a little at a time: the arrow updates when it is over
+    local done = RL.PlacesEnsure(function() if healerWaiting then healerWaiting = false; RL.ArrowRetarget() end end)
+    if done then list = RL.PlacesNearest("spirit") else healerWaiting = true end
+  end
+  if list == nil then return nil end
+  for _, e in ipairs(list) do if e.map == map then return e end end      -- closest first
+end
+
+local function GhostTarget()
+  if not IsGhost() then return nil end
+  local map = C_Map.GetBestMapForUnit("player")
+  if RL.GhostMode() == "healer" then
+    local h = HealerSpot(map)
+    if h then
+      return { key = "ghost", kind = "talk", ghost = true, l1 = "Spirit Healer", l2 = "Come back to life here (resurrection sickness)",
+               x = h.x, y = h.y, map = h.map }
+    end
+  end
+  local c = CorpseSpot(map)
+  if c then
+    return { key = "ghost", kind = "talk", ghost = true, l1 = "Your corpse", l2 = "Get close to it, then Resurrect",
+             x = c.x, y = c.y, map = c.map }
+  end
+  return { key = "ghost", ghost = true, travel = true, l1 = "Your corpse is on another map", l2 = "The world map shows where",
+           note = "|cff9d9d9dRun back to it|r" }
+end
+RL.ArrowGhostTarget = GhostTarget
+
+-- ===== In flight: the countdown =====
+local function FlightTarget()
+  local f = RL.FlightNow and RL.FlightNow()
+  if not (f and f.boarded) then return nil end
+  return { key = "flight", travel = true, flight = true, l1 = "Flying to " .. tostring(f.to), l2 = "from " .. tostring(f.from) }
+end
+
+local function Clock(sec)
+  sec = math.max(0, math.floor((sec or 0) + 0.5))
+  return ("%d:%02d"):format(math.floor(sec / 60), sec % 60)
+end
+RL.Clock = RL.Clock or Clock
+
+local function JourneyOnly()
+  if RL.JourneyActive and RL.JourneyActive() then return RL.JourneyTarget() end
+end
+
+-- Next stop of the planned route
+local function RouteTarget()
+  if RL.JourneyActive and RL.JourneyActive() then return RL.JourneyTarget() end   -- a trip is planned: show the next travel step
+  if not (RL.RouteEnabled and RL.RouteEnabled() and RL.RouteFirstLeg) then return nil end
+  local leg = RL.RouteFirstLeg()
+  if not leg or leg.map ~= C_Map.GetBestMapForUnit("player") then return nil end
+  return { key = leg.key, kind = leg.kind, l1 = leg.l1, l2 = leg.l2, x = leg.x, y = leg.y, map = leg.map,
+    dist = leg.dist, xp = leg.xp, route = true }
+end
+
+-- The window is as tall as its three lines need, never less than its old height
+-- 0.43.5: the arrow updates 20 times a second; a text, a colour or the height is only handed to the game when it
+-- changed (the rotation still turns every update). The height is checked again every second anyway (a font change).
+local changed, fitAge = true, 0
+local function Set(fs, t)
+  if fs._rlText ~= t then fs._rlText = t; fs:SetText(t); changed = true end
+end
+local function Tint(r, g, b)
+  local k = ("%.3f,%.3f,%.3f"):format(r, g, b)
+  if arrow._rlTint ~= k then arrow._rlTint = k; arrow.tex:SetVertexColor(r, g, b) end
+end
+-- 0.45: the skin colours the arrow (white with the colour skins)
+function RL.ArrowSkinChanged()
+  if not arrow then return end
+  arrow._rlTint = nil
+  if RL.ArrowApplyTexture then RL.ArrowApplyTexture() end
+end
+local function ArrowFit()
+  if not arrow then return end
+  fitAge = fitAge + 1
+  if not changed and fitAge < 20 then return end
+  changed, fitAge = false, 0
+  local h = 16 + arrow.name:GetStringHeight() + 2 + arrow.quest:GetStringHeight() + 2 + arrow.dist:GetStringHeight() + 26
+  arrow:SetHeight(math.max(76, h))
+end
+
+local function Update()
+  if not (arrow and target) then return end
+  if target.travel then
+    Set(arrow.name, (RL.IconText and (RL.IconText("talk", 14) .. " ") or "") .. (target.l1 or "Travel"))
+    Set(arrow.quest, target.l2 or "")
+    local note = target.note or "|cff9d9d9dFollow the map waypoint|r"
+    if target.flight then
+      local f = RL.FlightNow and RL.FlightNow()
+      if not (f and f.boarded) then RL.ArrowRetarget(); return end
+      if f.left then note = ("|cff40ff40%s left|r |cff9d9d9d(of %s)|r"):format(Clock(f.left), Clock(f.total))
+      else note = ("|cffffd100Timing this flight: %s|r"):format(Clock(f.elapsed)) end
+    end
+    Set(arrow.dist, note)
+    Tint(0.5, 0.5, 0.5)
+    ArrowFit()
+    return
+  end
+  local map = C_Map.GetBestMapForUnit("player")
+  if map ~= target.map then RL.ArrowRetarget(); return end
+  local icon = RL.IconText and (RL.IconText(target.kind or "available", 14) .. " ") or ""
+  Set(arrow.name, icon .. (target.l1 or "Quest giver"))
+  Set(arrow.quest, target.l2 or "")
+  local px, py = PlayerPos(map)
+  if not px then Set(arrow.dist, "--"); return end
+  local w, h = MapSize(map)
+  local dx, dy = (target.x / 100 - px) * w, (target.y / 100 - py) * h
+  local dist = (dx * dx + dy * dy) ^ 0.5
+  local near = dist < 10
+  if near and target.manual then          -- you got there: the arrow goes back to the route
+    local name = target.l1
+    manual = nil
+    if RL.Print then RL.Print(("Arrived: %s."):format((name or "your waypoint"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) end
+    RL.ArrowRetarget()
+    return
+  end
+  local where = near and "|cff40ff40You are here|r" or ("%d yd"):format(math.floor(dist + 0.5))
+  if target.xp and target.xp > 0 and RL.XPText then where = where .. "   " .. RL.XPText(target.xp) end
+  Set(arrow.dist, where)
+  local sc = RL.SkinArrowColor and RL.SkinArrowColor()
+  if near then Tint(0.3, 1, 0.3) elseif sc then Tint(sc[1], sc[2], sc[3]) else Tint(1, 1, 1) end
+  ArrowFit()
+  -- Bearing is measured clockwise from north; the player's facing is counter-clockwise, hence the minus signs.
+  local facing = GetPlayerFacing and GetPlayerFacing()
+  if facing then arrow.tex:SetRotation((-atan2(dx, -dy) - facing) % TWO_PI) end
+end
+
+function RL.ArrowRetarget()
+  if not arrow then return end
+  if not Enabled() then target = nil; arrow:Hide(); return end
+  -- Your own click comes first. ManualTarget only answers for the map you are on, so a trip to another zone still
+  -- guides you there; but a quest you clicked here and now always wins over the guide's route.
+  -- in flight, the countdown; dead, the way back to life; then your own click, a trip, the route
+  target = FlightTarget() or GhostTarget() or ManualTarget() or JourneyOnly() or RouteTarget() or PickTarget()
+  if target then arrow:Show() else arrow:Hide() end
+  Update()
+end
+
+-- Skip: with the route, drop the whole quest of this stop; otherwise ignore this quest giver for now
+function RL.ArrowSkip()
+  if target and (target.ghost or target.flight) then RL.ArrowRetarget(); return end     -- nothing to skip on the way back to life or in the air
+  if target and target.manual then manual = nil
+  elseif target and target.route and RL.RouteSkip then RL.RouteSkip()
+  elseif target then skipped[target.key] = true end
+  RL.ArrowRetarget()
+end
+
+-- Puts the texture on the arrow: yours (/rlite arrow texture), else RouteLite's own, else the minimap's, else the old one. It stays
+-- centred where the old 44 px one was, whatever its size.
+function RL.ArrowApplyTexture()
+  if not (arrow and arrow.tex) then return end
+  local skinArt = not (RouteLiteDB and RouteLiteDB.arrowTexture) and RL.SkinArrowTexture and RL.SkinArrowTexture()
+  local path = (RouteLiteDB and RouteLiteDB.arrowTexture) or skinArt or DEFAULT_TEXTURE
+  local loaded = arrow.tex:SetTexture(path)
+  if loaded == false and skinArt then path = DEFAULT_TEXTURE; skinArt = nil; loaded = arrow.tex:SetTexture(path) end
+  local i = 1
+  while loaded == false and FALLBACKS[i] do                       -- the client says it has no such file: the next one
+    if FALLBACKS[i] ~= path then path = FALLBACKS[i]; loaded = arrow.tex:SetTexture(path) end
+    i = i + 1
+  end
+  local size = tonumber(RouteLiteDB and RouteLiteDB.arrowSize) or (skinArt and 56) or TEXTURE_SIZE[path:lower()] or OTHER_SIZE
+  arrow.tex:SetSize(size, size)
+  arrow.tex:ClearAllPoints()
+  arrow.tex:SetPoint("CENTER", arrow, "LEFT", 30, 0)
+  arrow.texPath = path
+end
+
+local function EnsureArrow()
+  if arrow then return end
+  arrow = CreateFrame("Frame", "RouteLiteArrow", UIParent, "BackdropTemplate")
+  arrow:SetSize(240, 76)
+  local pos = RouteLiteDB and RouteLiteDB.arrowPos
+  if type(pos) == "table" and type(pos[1]) == "string" then
+    arrow:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
+  else
+    arrow:SetPoint("TOP", UIParent, "TOP", 0, -140)
+  end
+  if RL.Style then RL.Style(arrow, 0.75) end
+  arrow:SetMovable(true); arrow:EnableMouse(true); arrow:SetClampedToScreen(true)
+  arrow:RegisterForDrag("LeftButton")
+  arrow:SetScript("OnDragStart", arrow.StartMoving)
+  arrow:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    if RouteLiteDB and type(p) == "string" then RouteLiteDB.arrowPos = { p, rp, x, y } end
+  end)
+
+  arrow.tex = arrow:CreateTexture(nil, "ARTWORK")
+  RL.ArrowApplyTexture()
+
+  arrow.name = arrow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  -- a travel step can be a long sentence: the name wraps instead of being cut, the two lines under it follow, and the
+  -- window grows to fit (RL.ArrowFit)
+  -- (158 wide, not 174: the x that closes the window sits in the top-right corner)
+  arrow.name:SetPoint("TOPLEFT", 58, -8); arrow.name:SetWidth(158); arrow.name:SetJustifyH("LEFT"); arrow.name:SetWordWrap(true)
+  arrow.quest = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  arrow.quest:SetPoint("TOPLEFT", arrow.name, "BOTTOMLEFT", 0, -2); arrow.quest:SetWidth(174); arrow.quest:SetJustifyH("LEFT"); arrow.quest:SetWordWrap(true)
+  arrow.dist = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  arrow.dist:SetPoint("TOPLEFT", arrow.quest, "BOTTOMLEFT", 0, -2); arrow.dist:SetWidth(174); arrow.dist:SetJustifyH("LEFT")
+
+  arrow.share = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
+  arrow.share:SetSize(46, 16); arrow.share:SetText("Share"); arrow.share:SetPoint("BOTTOMRIGHT", -52, 5)   -- anchored to the bottom, so it follows when the window grows
+  arrow.share:SetScript("OnClick", function() if RL.SharePin then RL.SharePin() end end)
+  if RL.AddTooltip then
+    RL.AddTooltip(arrow.share, "Share this map pin", "Sends the map pin you have now to your party chat (raid or instance group too). Alone, the link goes into your chat box so you can send it to a friend or the guild. Whoever clicks the link gets the pin on their map.")
+  end
+  arrow.share:Hide()
+  local skip = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
+  skip:SetSize(40, 16); skip:SetText("Skip"); skip:SetPoint("BOTTOMRIGHT", -6, 5)
+  skip:SetScript("OnClick", RL.ArrowSkip)
+  if RL.AddTooltip then
+    RL.AddTooltip(skip, "Skip", "Not interested in this quest giver? Skip to the next closest one. Skipped givers come back when you change zone.")
+  end
+
+  -- the x turns the arrow off (the same as Menu > Direction arrow); the Menu or /rlite arrow on brings it back
+  if RL.AddCloseX then
+    RL.AddCloseX(arrow, function() RL.ArrowClose() end, "Close the arrow",
+      "Turns the direction arrow off. Menu > Direction arrow, or /rlite arrow on, brings it back.")
+  end
+
+  arrow:SetScript("OnUpdate", function(_, elapsed)
+    acc = acc + elapsed
+    if acc < 0.05 then return end
+    acc = 0
+    Update()
+    local share = (RL.SharePinAvailable and RL.SharePinAvailable()) and true or false     -- only when there is a pin to share
+    if arrow.share._rlShown ~= share then arrow.share._rlShown = share; arrow.share:SetShown(share) end
+  end)
+  arrow:Hide()
+  C_Timer.NewTicker(1.5, RL.ArrowRetarget)
+end
+
+-- Start once Questie (and so the quest index) is ready
+local prevReady = RL.OnQuestieReady
+function RL.OnQuestieReady()
+  if prevReady then prevReady() end
+  EnsureArrow()
+  RL.ArrowRetarget()
+end
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "ZONE_CHANGED_NEW_AREA",
+                    "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do
+  pcall(ev.RegisterEvent, ev, e)
+end
+ev:SetScript("OnEvent", function(_, event)
+  if event == "ZONE_CHANGED_NEW_AREA" then
+    skipped = {}
+    -- a pick in another zone is kept: that is the point of picking it, and Skip or arriving drops it
+  end
+  C_Timer.After(0.6, function() RL.ArrowRetarget() end)   -- let the quest log update first
+end)
+
+function RL.ArrowIsOn() return Enabled() end
+function RL.ArrowTarget() return target end
+function RL.ArrowFrame() return arrow end
+
+function RL.ArrowClose()
+  if not RouteLiteDB then return end
+  RouteLiteDB.arrow = false
+  RL.ArrowRetarget()
+  RL.Print("Direction arrow off. Menu > Direction arrow, or /rlite arrow on, brings it back.")
+end
+
+function RL.ArrowToggle()
+  if not RouteLiteDB then return end
+  RouteLiteDB.arrow = not Enabled()
+  RL.ArrowRetarget()
+end
+
+function RL.ArrowCommand(arg)
+  arg = (arg or ""):lower()
+  local word, rest = arg:match("^(%S*)%s*(.-)$")
+  if word == "on" or word == "off" then
+    if RouteLiteDB then RouteLiteDB.arrow = (word == "on") end
+    RL.ArrowRetarget()
+    RL.Print("Quest arrow: " .. word)
+  elseif word == "skip" then
+    RL.ArrowSkip()
+  elseif word == "size" then
+    local n = tonumber(rest)
+    if RouteLiteDB then RouteLiteDB.arrowSize = (n and n >= 16 and n <= 128) and math.floor(n) or nil end
+    RL.ArrowApplyTexture()
+    RL.Print("Arrow size: " .. ((RouteLiteDB and RouteLiteDB.arrowSize) and tostring(RouteLiteDB.arrowSize) or "automatic") .. " (16 to 128; /rlite arrow size reset for automatic)")
+  elseif word == "corpse" or word == "healer" then
+    if RouteLiteDB then RouteLiteDB.ghostTarget = word end
+    RL.ArrowRetarget()
+    RL.Print(word == "healer" and "When dead, the arrow leads to the closest spirit healer of the map." or "When dead, the arrow leads to your corpse.")
+  elseif word == "texture" and rest ~= "" then
+    if RouteLiteDB then RouteLiteDB.arrowTexture = (rest ~= "reset") and rest or nil end
+    RL.ArrowApplyTexture()
+    RL.Print("Arrow texture: " .. ((RouteLiteDB and RouteLiteDB.arrowTexture) or "default"))
+  else
+    RL.ArrowToggle()
+    RL.Print("Quest arrow: " .. (Enabled() and "on" or "off"))
+  end
+end
+
+RL.MapSize, RL.PlayerPos = MapSize, PlayerPos
+
+-- ===== A waypoint of your own =====
+-- RL.SetManualWaypoint: sets the map waypoint AND points the arrow at it, whatever the route says, until you are there.
+function RL.ArrowSetManual(t)
+  manual = t
+  RL.ArrowRetarget()
+end
+function RL.ArrowClearManual()
+  manual = nil
+  RL.ArrowRetarget()
+end
+function RL.ArrowManual() return manual end
+
+function RL.SetManualWaypoint(map, x, y, l1, l2)
+  if RL.SetWaypoint then RL.SetWaypoint({ map = map, x = x, y = y }) end
+  RL.ArrowSetManual({ map = map, x = x, y = y, l1 = l1, l2 = l2 })
+end
+
+-- A pin the player puts on the map (Ctrl-click): the arrow follows it too. The pins RouteLite sets itself are recognised by
+-- the time stamp RL.SetWaypoint leaves, and ignored here (they are handled by RL.SetManualWaypoint, or are only the guide's
+-- own automatic waypoint, which must not take the arrow away from the route).
+local pinEvents = CreateFrame("Frame")
+if pcall(pinEvents.RegisterEvent, pinEvents, "USER_WAYPOINT_UPDATED") then
+  pinEvents:SetScript("OnEvent", function()
+    local now = (GetTime and GetTime()) or 0
+    if RL.waypointStamp and now - RL.waypointStamp < 0.6 then return end
+    if C_Map and C_Map.HasUserWaypoint and C_Map.HasUserWaypoint() and C_Map.GetUserWaypoint then
+      local ok, p = pcall(C_Map.GetUserWaypoint)
+      if ok and type(p) == "table" and p.uiMapID and p.position then
+        local x, y
+        if p.position.GetXY then x, y = p.position:GetXY() else x, y = p.position.x, p.position.y end
+        if x and y then RL.ArrowSetManual({ map = p.uiMapID, x = x * 100, y = y * 100, l1 = "Your waypoint", pin = true }) end
+      end
+    elseif manual and manual.pin then
+      RL.ArrowClearManual()
+    end
+  end)
+end

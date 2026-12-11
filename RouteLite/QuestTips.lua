@@ -1,0 +1,341 @@
+-- Quest tips (0.39): which quests of your log need a mob or an item.
+--   tooltips    hover a mob or an item: "Kobold Camp Cleanup: Kobold Vermin slain 3/10"
+--   nameplates  a small gold star on the nameplate of a mob a quest still needs
+--   warnings    an item a quest needs was sold: offer to buy it back; being deleted: the game's box says which quest
+-- Ideas from Polestar (GPLv3); the code is RouteLite's own. Every read of a unit can be a "secret" value on Forever:
+-- such a unit is passed over.
+local _, RL = ...
+
+local function Readable(v) return RL.HelperReadable and RL.HelperReadable(v) or v end
+local function Lib() return RL.Lib and RL.Lib() end
+
+-- ===== The index: npc -> needs, item -> needs =====
+-- A need is { quest = id, title = text, text = the objective's text from the game ("Kobold Vermin slain: 3/10"),
+-- done = finished }. Built from the quest log and the quest data, again only when the log changes.
+local byNpc, byItem, dirty = {}, {}, true
+
+local function Objectives(lib, id)
+  if not (lib and lib.Quest and lib.Quest.objectives) then return nil end
+  local ok, o = pcall(lib.Quest.objectives, id)
+  return ok and type(o) == "table" and o or nil
+end
+
+local function Add(map, key, need)
+  if not key then return end
+  map[key] = map[key] or {}
+  table.insert(map[key], need)
+end
+
+function RL.QuestTipsRebuild()
+  byNpc, byItem = {}, {}
+  dirty = false
+  local lib = Lib()
+  for _, q in ipairs((RL.TrackerQuests and RL.TrackerQuests()) or {}) do
+    local data = Objectives(lib, q.id) or {}
+    -- the game's objectives, by kind, in order: the k-th "monster" one is the quest data's k-th creature
+    local live = { monster = {}, item = {}, object = {} }
+    for _, o in ipairs(q.objectives or {}) do
+      local kind = o.type
+      if live[kind] then table.insert(live[kind], o) end
+    end
+    for k, c in ipairs(data[1] or {}) do
+      local npc = type(c) == "table" and c[1] or c
+      local o = live.monster[k] or {}
+      Add(byNpc, tonumber(npc), { quest = q.id, title = q.title, text = o.text, done = o.finished and true or false })
+    end
+    for k, it in ipairs(data[3] or {}) do
+      local item = tonumber(type(it) == "table" and it[1] or it)
+      local o = live.item[k] or {}
+      local need = { quest = q.id, title = q.title, text = o.text, done = o.finished and true or false, item = item }
+      Add(byItem, item, need)
+      -- the mobs that drop it need killing too
+      local drops
+      if lib and lib.Item and lib.Item.npcDrops then
+        local ok, d = pcall(lib.Item.npcDrops, item)
+        drops = ok and type(d) == "table" and d or nil
+      end
+      for _, npc in ipairs(drops or {}) do Add(byNpc, tonumber(npc), need) end
+    end
+  end
+end
+
+local function Index() if dirty then RL.QuestTipsRebuild() end; return byNpc, byItem end
+function RL.QuestNeedsNpc(id) local n = Index(); return n[tonumber(id) or 0] end
+function RL.QuestNeedsItem(id) local _, i = Index(); return i[tonumber(id) or 0] end
+
+-- the npc id in a creature's GUID: "Creature-0-1-2-3-<npc>-<spawn>"
+function RL.NpcIdFromGUID(guid)
+  guid = Readable(guid)
+  if type(guid) ~= "string" then return nil end
+  local parts = {}
+  for p in guid:gmatch("[^%-]+") do parts[#parts + 1] = p end
+  local kind, id = parts[1], parts[6]
+  if kind ~= "Creature" and kind ~= "Vehicle" then return nil end
+  return tonumber(id)
+end
+
+-- lines for a tooltip: "Quest title" in gold, then the objective, grey when done
+function RL.QuestTipLines(needs)
+  local out, seen = {}, {}
+  for _, n in ipairs(needs or {}) do
+    local key = n.quest .. ":" .. (n.text or "")
+    if not seen[key] then
+      seen[key] = true
+      out[#out + 1] = { text = n.title, r = 1, g = 0.82, b = 0 }
+      if n.text and n.text ~= "" then
+        out[#out + 1] = { text = "  " .. n.text, r = n.done and 0.6 or 1, g = n.done and 0.6 or 1, b = n.done and 0.6 or 1 }
+      end
+    end
+  end
+  return out
+end
+
+local function AddLines(tip, needs)
+  if not (tip and tip.AddLine) then return end
+  for _, l in ipairs(RL.QuestTipLines(needs)) do tip:AddLine(l.text, l.r, l.g, l.b) end
+  if tip.Show then tip:Show() end
+end
+
+function RL.QuestTipUnit(tip, unit)
+  if not RL.HelperOn("tips") then return end
+  local guid = UnitGUID and Readable(UnitGUID(unit or "mouseover"))
+  local npc = RL.NpcIdFromGUID(guid)
+  local needs = npc and RL.QuestNeedsNpc(npc)
+  if needs then AddLines(tip, needs) end
+end
+
+-- 0.43.4: quest-giver preview. Hovering an NPC: the quests you can take from them now (! up to 5), the quests of your
+-- log you turn in to them (?), how many open later; Shift: what the first quest has you do (kills, from Kills.lua).
+local MAX_GIVE = 5
+function RL.QuestGiverLines(npc, shift)
+  local out = {}
+  npc = tonumber(npc)
+  if not npc then return out end
+  local lib = Lib()
+  -- turn-ins first: you are probably here to hand something in
+  for _, q in ipairs((RL.TrackerQuests and RL.TrackerQuests()) or {}) do
+    local by = lib and lib.Quest and lib.Quest.finishedBy and select(2, pcall(lib.Quest.finishedBy, q.id))
+    local npcs = type(by) == "table" and type(by[1]) == "table" and by[1] or {}
+    for _, id in ipairs(npcs) do
+      if id == npc then
+        if q.complete then out[#out + 1] = { text = "? " .. q.title .. "  (ready)", r = 0.25, g = 1, b = 0.25 }
+        else out[#out + 1] = { text = "? " .. q.title .. "  (not done)", r = 0.6, g = 0.6, b = 0.6 } end
+        break
+      end
+    end
+  end
+  local g = RL.QuestsFromGiver and RL.QuestsFromGiver(npc)
+  if g then
+    for i, e in ipairs(g.now) do
+      if i > MAX_GIVE then out[#out + 1] = { text = ("  +%d more"):format(#g.now - MAX_GIVE), r = 0.6, g = 0.6, b = 0.6 }; break end
+      local name = RL.QuestNameById and RL.QuestNameById(e.id) or ("Quest " .. e.id)
+      local hard = RL.IsTooHard and RL.IsTooHard(e)
+      local xp = RL.AvailQuestXP and RL.AvailQuestXP(e)
+      local t = ("! %s %s%s"):format(RL.LevelTag(e), name, hard and " |cffff5050(too hard)|r" or "")
+      out[#out + 1] = { text = t, right = xp and RL.XPText and RL.XPText(xp) or nil, r = 1, g = 0.82, b = 0 }
+      if shift and i == 1 and RL.QuestKillLines then
+        local kl = RL.QuestKillLines(e.id)
+        if kl and kl[1] then out[#out + 1] = { text = "   " .. kl[1], r = 0.8, g = 0.8, b = 0.8 } end
+      end
+    end
+    if g.later > 0 then
+      out[#out + 1] = { text = ("%d more later%s"):format(g.later, g.nextLevel and (" (next at level " .. g.nextLevel .. ")") or ""), r = 0.6, g = 0.6, b = 0.6 }
+    end
+  end
+  return out
+end
+
+function RL.QuestGiverTip(tip, unit)
+  if not (RL.HelperOn("giver") and tip and tip.AddLine) then return end
+  local guid = UnitGUID and Readable(UnitGUID(unit or "mouseover"))
+  local npc = RL.NpcIdFromGUID(guid)
+  if not npc then return end
+  local lines = RL.QuestGiverLines(npc, IsShiftKeyDown and IsShiftKeyDown())
+  if #lines == 0 then return end
+  for _, l in ipairs(lines) do
+    if l.right and tip.AddDoubleLine then tip:AddDoubleLine(l.text, l.right, l.r, l.g, l.b, 0.75, 0.5, 1)
+    else tip:AddLine(l.text, l.r, l.g, l.b) end
+  end
+  if tip.Show then tip:Show() end
+end
+
+function RL.QuestTipItem(tip, itemId)
+  if not RL.HelperOn("tips") then return end
+  local needs = itemId and RL.QuestNeedsItem(itemId)
+  if needs then AddLines(tip, needs) end
+end
+
+local function ItemIdFromLink(link)
+  link = Readable(link)
+  if type(link) ~= "string" then return nil end
+  return tonumber(link:match("item:(%d+)"))
+end
+RL.ItemIdFromLink = ItemIdFromLink
+
+-- tooltip hooks: the modern TooltipDataProcessor when the client has it, the old OnTooltipSet* scripts otherwise
+local function HookTooltips()
+  if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then
+    pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Unit, function(tip)
+      if tip ~= GameTooltip then return end
+      local _, unit = tip:GetUnit()
+      pcall(RL.QuestTipUnit, tip, Readable(unit) or "mouseover")
+      pcall(RL.QuestGiverTip, tip, Readable(unit) or "mouseover")
+    end)
+    pcall(TooltipDataProcessor.AddTooltipPostCall, Enum.TooltipDataType.Item, function(tip, data)
+      if tip ~= GameTooltip and tip ~= ItemRefTooltip then return end
+      local id = type(data) == "table" and Readable(data.id)
+      if not id and tip.GetItem then local _, link = tip:GetItem(); id = ItemIdFromLink(link) end
+      pcall(RL.QuestTipItem, tip, tonumber(id))
+    end)
+    return
+  end
+  if GameTooltip and GameTooltip.HookScript then
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetUnit", function(tip)
+      local _, unit = tip:GetUnit()
+      pcall(RL.QuestTipUnit, tip, Readable(unit) or "mouseover")
+      pcall(RL.QuestGiverTip, tip, Readable(unit) or "mouseover")
+    end)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipSetItem", function(tip)
+      local _, link = tip:GetItem()
+      pcall(RL.QuestTipItem, tip, ItemIdFromLink(link))
+    end)
+  end
+end
+
+-- ===== Nameplate stars =====
+local stars = {}
+function RL.PlateStar(unit)
+  local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
+  if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
+  local npc = RL.NpcIdFromGUID(UnitGUID and UnitGUID(unit))
+  local needs = npc and RL.HelperOn("plates") and RL.QuestNeedsNpc(npc)
+  local open = false
+  for _, n in ipairs(needs or {}) do if not n.done then open = true end end
+  local star = stars[plate]
+  if open and not star then
+    star = plate:CreateTexture(nil, "OVERLAY")
+    star:SetSize(14, 14)
+    star:SetPoint("BOTTOM", plate, "TOP", 0, -2)
+    star:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcon_1")
+    stars[plate] = star
+  end
+  if star then star:SetShown(open) end
+  return open
+end
+
+local function RefreshPlates()
+  if not (C_NamePlate and C_NamePlate.GetNamePlates) then return end
+  for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+    local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+    if unit then pcall(RL.PlateStar, unit) end
+  end
+end
+
+-- ===== Sell and delete warnings =====
+-- Every item an objective of your log asks for: a quest is not handed in yet, so selling it undoes your work.
+local function NeededCount(id)
+  if C_Item and C_Item.GetItemCount then return C_Item.GetItemCount(id) or 0 end
+  return GetItemCount and GetItemCount(id) or 0
+end
+
+local atMerchant, snapshot = false, {}
+local function Snapshot()
+  snapshot = {}
+  local _, items = Index()
+  for id in pairs(items) do snapshot[id] = NeededCount(id) end
+end
+
+-- called when your bags change at a merchant: a needed item that went down was sold
+function RL.SellCheck()
+  if not (atMerchant and RL.HelperOn("warn")) then return end
+  local _, items = Index()
+  for id, before in pairs(snapshot) do
+    local now = NeededCount(id)
+    if now < before and items[id] then
+      RL.SellWarn(id, items[id][1])
+    end
+    snapshot[id] = now
+  end
+end
+
+local function BuybackIndex(id)
+  if not (GetNumBuybackItems and GetBuybackItemLink) then return nil end
+  for i = GetNumBuybackItems() or 0, 1, -1 do
+    if ItemIdFromLink(GetBuybackItemLink(i)) == id then return i end
+  end
+  return nil
+end
+
+function RL.SellWarn(id, need)
+  local idx = BuybackIndex(id)
+  local name = (GetItemInfo and GetItemInfo(id)) or ("item " .. id)
+  local msg = ("You sold %s, which %s still needs."):format(name, need and need.title or "a quest")
+  RL.lastSellWarn = { id = id, index = idx, text = msg }
+  if not idx then RL.Print(msg); return end
+  if StaticPopupDialogs and StaticPopup_Show then
+    StaticPopupDialogs.ROUTELITE_BUYBACK = StaticPopupDialogs.ROUTELITE_BUYBACK or {
+      button1 = "Buy back", button2 = "Keep sold", timeout = 0, whileDead = true, hideOnEscape = true,
+      OnAccept = function(self, data) if data and BuybackItem then BuybackItem(data) end end,
+    }
+    StaticPopupDialogs.ROUTELITE_BUYBACK.text = msg .. " Buy it back?"
+    StaticPopup_Show("ROUTELITE_BUYBACK", nil, nil, idx)
+  else
+    RL.Print(msg)
+  end
+end
+
+-- the game's delete box: one more line when the item on the cursor is one a quest needs
+function RL.DeleteNote()
+  if not RL.HelperOn("warn") or not GetCursorInfo then return nil end
+  local kind, id = GetCursorInfo()
+  if Readable(kind) ~= "item" then return nil end
+  local needs = RL.QuestNeedsItem(Readable(id))
+  if not needs then return nil end
+  return "Needed for: " .. needs[1].title
+end
+
+local function HookDelete()
+  if not (hooksecurefunc and StaticPopup_Show) then return end
+  pcall(hooksecurefunc, "StaticPopup_Show", function(which)
+    if which ~= "DELETE_ITEM" and which ~= "DELETE_GOOD_ITEM" and which ~= "DELETE_QUEST_ITEM" then return end
+    local note = RL.DeleteNote()
+    if not note then return end
+    local dialog = StaticPopup_FindVisible and StaticPopup_FindVisible(which)
+    local fs = dialog and (dialog.text or dialog.Text)
+    if fs and fs.GetText and fs.SetText then
+      local t = fs:GetText() or ""
+      if not t:find(note, 1, true) then pcall(fs.SetText, fs, t .. "\n|cffff8040" .. note .. "|r") end
+    else
+      RL.Print(note)
+    end
+  end)
+end
+
+-- ===== Wiring =====
+local platesPending = false
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_LOGIN", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_REMOVED", "UNIT_QUEST_LOG_CHANGED",
+                     "NAME_PLATE_UNIT_ADDED", "MERCHANT_SHOW", "MERCHANT_CLOSED", "BAG_UPDATE_DELAYED" }) do
+  pcall(ev.RegisterEvent, ev, e)
+end
+ev:SetScript("OnEvent", function(_, event, a1)
+  if event == "PLAYER_LOGIN" then
+    HookTooltips(); HookDelete()
+  elseif event == "NAME_PLATE_UNIT_ADDED" then
+    if RL.HelperOn("plates") then pcall(RL.PlateStar, a1) end
+  elseif event == "MERCHANT_SHOW" then
+    atMerchant = true; Snapshot()
+  elseif event == "MERCHANT_CLOSED" then
+    atMerchant = false
+  elseif event == "BAG_UPDATE_DELAYED" then
+    pcall(RL.SellCheck)
+  else
+    -- 0.43.5: one redraw per burst of quest events
+    dirty = true
+    if not platesPending and C_Timer and C_Timer.After then
+      platesPending = true
+      C_Timer.After(0.5, function() platesPending = false; RefreshPlates() end)
+    end
+  end
+end)
+RL.HelperListen(function(key) if key == "plates" then RefreshPlates() end end)

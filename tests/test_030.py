@@ -1,0 +1,70 @@
+"""0.30 : skins de couleur, entree Skin dans le Menu."""
+from harness import *
+
+fire("ADDON_LOADED", "RouteLite"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
+run("LibQuestieDB = { Quest = { GetAllIds = function() return {} end, name = function() return nil end, Exists = function() return false end }, Npc = { GetAllIds = function() return {} end } }")
+run("RL.questieReady = true; RL.OnQuestieReady(); RL.TrackerShow('tracker')")
+
+def border():
+    return lua("(function() local c = RouteLiteFrame._rlLine[1]._col; return string.format('%.2f,%.2f,%.2f', c[1], c[2], c[3]) end)()")
+def fill():
+    return lua("(function() local c = RouteLiteFrame._rlFill[1]._col; return string.format('%.2f,%.2f,%.2f', c[1], c[2], c[3]) end)()")
+
+print("=== 1. LES SKINS DE COULEUR ===")
+keys = lua("(function() local t = {} for _, e in ipairs(RL.SkinList()) do t[#t + 1] = e.key end return table.concat(t, ',') end)()")
+ok("huit choix de couleur d'abord, puis les 9 skins complets (0.45)", keys.startswith("auto,gold,alliance,blue,minimal,undead,moonwood,magma,") and keys.count(",") == 16, keys)
+ok("   par defaut : auto (ton camp choisit)", lua("RL.SkinChosen()") == "auto" and lua("RL.Theme()") == "gold")
+gold_b = border()
+seen = [gold_b]
+for k in ["minimal", "undead", "moonwood", "magma"]:
+    run("RL.SkinSet('%s')" % k)
+    b = border()
+    ok("skin %s : la bordure change" % k, b not in seen, b)
+    seen.append(b)
+    ok("   et le fond suit", fill() != "", fill())
+    ok("   retenu par personnage", lua("RouteLiteDB.theme") == k)
+    ok("   le suivi prend la meme couleur", lua("(function() local c = RouteLiteTracker._rlLine[1]._col; return string.format('%.2f,%.2f,%.2f', c[1], c[2], c[3]) end)()") == b)
+run("RL.SkinSet('auto')")
+ok("auto : retour a l'or du camp Horde", border() == gold_b and lua("RouteLiteDB.theme") is None, border())
+run("RL.SkinSet('magma')")
+ok("la ligne des vols garde son orange quel que soit le skin", lua("RouteLiteCallout._rlKeep") == True)
+run("RL.SkinSet('auto')")
+
+print()
+print("=== 2. LE MENU : ENTREE SKIN ===")
+run("for _, f in ipairs(FRAMES) do if f._text == 'Menu' and f._s.OnClick then MENUBTN = f end end; MENUBTN._s.OnClick(MENUBTN)")
+run("for _, f in ipairs(FRAMES) do if f._parent == RouteLiteMenu and f._text and f._text:find('^Skin: ') then SKINBTN = f end end")
+ok("le Menu dit le skin en cours", lua("SKINBTN._text") == "Skin: Auto (your side)", lua("SKINBTN and SKINBTN._text"))
+run("SKINBTN._s.OnClick(SKINBTN)")
+ok("   un clic ouvre la liste des skins", lua("RouteLiteSkins:IsShown()") == True)
+ok("   a cote du Menu", lua("RouteLiteSkins._pt[2] == RouteLiteMenu") == True and lua("RouteLiteSkins._pt[1]") == "TOPRIGHT")
+labels = clean(lua("(function() local t = {} for _, b in ipairs(RouteLiteSkins.buttons) do t[#t + 1] = b._text end return table.concat(t, '|') end)()"))
+ok("   le skin en cours est marque >", labels.startswith("> Auto (your side)") and "   Magma" in labels, labels)
+run("for _, b in ipairs(RouteLiteSkins.buttons) do if b.key == 'moonwood' then MB = b end end; MB._s.OnClick(MB)")
+ok("choisir Moonwood l'applique tout de suite", lua("RouteLiteDB.theme") == "moonwood" and border() != gold_b)
+ok("   la liste deplace le >", "> Moonwood" in clean(lua("(function() local t = {} for _, b in ipairs(RouteLiteSkins.buttons) do t[#t + 1] = b._text end return table.concat(t, '|') end)()")))
+ok("   le Menu suit", lua("SKINBTN._text") == "Skin: Moonwood", lua("SKINBTN._text"))
+run("MENUBTN._s.OnClick(MENUBTN)")
+ok("fermer le Menu ferme la liste", lua("RouteLiteSkins:IsShown()") == False)
+
+print()
+print("=== 3. /rlite theme MARCHE TOUJOURS ===")
+run("PRINTED = {}; SlashCmdList.ROUTELITE('theme undead')")
+ok("/rlite theme undead", lua("RouteLiteDB.theme") == "undead")
+run("PRINTED = {}; SlashCmdList.ROUTELITE('theme')")
+msg = clean(" ".join(str(m) for m in lua("PRINTED").values()))
+ok("   sans mot : dit le skin en cours et la liste", "Undead" in msg and "magma" in msg, msg)
+run("PRINTED = {}; SlashCmdList.ROUTELITE('theme nimportequoi')")
+ok("   un nom inconnu donne la liste", "Unknown skin" in clean(" ".join(str(m) for m in lua("PRINTED").values())))
+run("SlashCmdList.ROUTELITE('theme auto')")
+ok("   auto revient au camp", lua("RouteLiteDB.theme") is None and border() == gold_b)
+ok("un ancien reglage 'horde' compte comme gold", lua("(function() RouteLiteDB.theme = 'horde'; local k = RL.SkinChosen(); RouteLiteDB.theme = nil; return k end)()") == "gold")
+
+print()
+print("=== 4. LARGEURS ===")
+run("for _, b in ipairs(RouteLiteSkins.buttons) do b._probe = true end")
+worst = lua("(function() local m = 0 for _, b in ipairs(RouteLiteSkins.buttons) do m = math.max(m, #b._text) end return m end)()")
+ok("le plus long nom de skin tient dans son bouton", worst * 7 <= 150 - 8, worst)
+ok("   'Skin: Auto (your side)' tient dans le bouton du Menu", len("Skin: Auto (your side)") * 7 <= 232 - 8)
+
+sys.exit(summary())

@@ -1,0 +1,70 @@
+## Interface: 16001
+## Title: RouteLite
+## Notes: Minimal step-by-step leveling guide (step window + waypoint + available quests), Horde and Alliance. Quest data built in (decoded from QuestieDB, GPLv3): no other addon needed.
+## Author: You
+## Version: 0.47.2
+## OptionalDeps: Questie
+## SavedVariables: RouteLiteMarketDB
+## SavedVariablesPerCharacter: RouteLiteDB
+
+Data\Quests.lua
+Data\Npcs.lua
+Data\Objects.lua
+Data\Items.lua
+Data\Skills.lua
+Data\XP.lua
+Data\Money.lua
+Data\Kills.lua
+Data\Mobs.lua
+Data\Loot.lua
+Data\Bosses.lua
+Data\DungeonMaps.lua
+Data\Zones.lua
+Data\Fixes.lua
+Data\Lib.lua
+Data\Spells.lua
+Route_Horde.lua
+Route_Alliance.lua
+Class_Tips.lua
+Training.lua
+Trainers.lua
+Places.lua
+Core.lua
+Exclusions.lua
+Theme.lua
+Panels.lua
+Resize.lua
+Windows.lua
+Scout.lua
+Questie.lua
+Available.lua
+Levels.lua
+Icons.lua
+Stops.lua
+Tracker.lua
+Router.lua
+Zones.lua
+Grind.lua
+QuestMap.lua
+MapInfo.lua
+DungeonMap.lua
+Flights.lua
+Callout.lua
+Chains.lua
+Dungeons.lua
+Share.lua
+Arrow.lua
+Calc.lua
+Farm.lua
+Gold.lua
+Game.lua
+Helpers.lua
+QuestTips.lua
+Merchant.lua
+Rares.lua
+Market.lua
+MarketChart.lua
+Professions.lua
+Chat.lua
+Memory.lua
+SkinParts.lua

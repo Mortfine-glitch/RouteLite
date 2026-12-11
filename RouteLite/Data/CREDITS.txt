@@ -1,0 +1,47 @@
+RouteLite quest data
+====================
+The Lua files in this folder (Quests, Npcs, Objects, Items, XP, Zones, Fixes) were decoded from QuestieDB 1.1.13,
+Forever edition (commit fd2269f554a8a27947ac252c1de539eca3b07946), by RouteLite's own build script. Only the
+fields RouteLite uses were kept; mob positions keep up to 30 points per zone.
+
+QuestieDB and the Questie data it was built from are the work of the Questie team and its contributors
+(code: Logonz; data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter, Yttrium and everyone else).
+QuestieDB's LICENSE.md says the Questie team is fine with others copying from it under the GPLv3 terms, and that
+this does NOT extend to the Questie name and logo. A copy of the GPLv3 is in gpl-3.0.md next to this file.
+
+Lib.lua is RouteLite's reader for these files.
+
+Spells.lua (0.37) lists what each class trainer teaches in WoW Forever: spell IDs, levels, prices, the spells needed
+first, race and side. It was converted by RouteLite's tools/wtspells.py from the Forever class files of the addon
+"What's Training?" by Sveng, under the MIT licence; a copy of that licence is in WhatsTraining-LICENSE.txt next to
+this file. The weapon masters' list in Training.lua (names, places, weapons taught) comes from the same addon.
+
+Money.lua (0.38) gives, for each quest, the coin it rewards and the vendor value of its reward items. It was converted
+by RouteLite's tools/qmoney.py and tools/moneylua.py from the quest_template and item_template tables of the CMaNGOS
+Classic-DB (ClassicDB_1_12_1_z2815), released under the GPLv3 (copy in gpl-3.0.md). These are 1.12 figures: the coin
+a quest window shows in game is recorded and used instead.
+
+Kills.lua (0.38.1) gives, for each quest, the mobs it has you kill and how many, the mobs that drop its quest items and
+their drop chance, and those mobs' levels. It was converted by RouteLite's tools/killsdata.py from the quest_template,
+creature_template, creature and creature_loot_template tables of the same CMaNGOS Classic-DB (GPLv3).
+
+Mobs.lua (0.43) gives the level range of every hostile mob that Npcs.lua has spawn points for (elite, or no XP). It was
+converted by RouteLite's tools/mobsdata.py from the creature_template table of the same CMaNGOS Classic-DB (GPLv3).
+The mob grinding map and the "kills to level" count use it.
+
+Loot.lua (0.47) gives what one kill of a mob is worth: its coin, grey and white items at vendor price, the trade goods
+and skinning loot it drops with their chances, and its chance of a green or blue item. It was converted by RouteLite's
+tools/lootdata.py from the creature_template, creature_loot_template, reference_loot_template, skinning_loot_template
+and item_template tables of the same CMaNGOS Classic-DB (GPLv3). The farm planner ("What do you want to farm today?")
+uses it, blended with what you loot yourself.
+
+Bosses.lua (0.43.8) lists each dungeon's bosses in the order you meet them. It was converted by RouteLite's
+tools/bossdata.py from the instance_encounters, creature_template and creature tables of the same CMaNGOS Classic-DB
+(GPLv3); the dungeon of each boss comes from its zone in Npcs.lua. The dungeon box on the world map uses it.
+
+DungeonMaps.lua (0.43.9) gives, for each dungeon and wing, where you come in, where its bosses and quest NPCs stand on
+the game's own dungeon map tiles. These positions come from Dungeon Journal by Exehn
+(https://www.curseforge.com/wow/addons/dungeonjournal), measured in game by its author and community, and are used
+with the author's permission (thank you!). They were converted by RouteLite's tools/djmaps.py; no image or code of Dungeon
+Journal is included. The idea of finding a dungeon's map by its name and map art, and of drawing dungeon maps in a
+window of their own on Forever, also comes from Dungeon Journal.
