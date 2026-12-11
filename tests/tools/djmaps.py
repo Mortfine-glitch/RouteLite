@@ -12,6 +12,17 @@ DJ_MEDIA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(sys.argv
 OUT_MEDIA = os.path.join(here, "..", "..", "RouteLite", "Media", "DJ")
 os.makedirs(OUT_MEDIA, exist_ok=True)
 copied = {}
+# 0.47.3: floors that Dungeon Journal draws from its own copy of a picture the game has: RouteLite uses the game's own
+# tiles instead (checked in game: Interface\WorldMap\<folder>\<name>N exists). Key = the picture's name in Dungeon Journal.
+GAME_TILES = {
+    "ZulFarrakMap": "Interface\\WorldMap\\ZulFarrak\\ZulFarrak",
+    "SunkenTempleMap": "Interface\\WorldMap\\TheTempleOfAtalHakkar\\TheTempleOfAtalHakkar1_",
+    "UpperBlackrockSpireMap": "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire7_",
+    "ShadowfangKeep313Fresh": "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep4_",
+}
+for i in range(1, 7):
+    GAME_TILES["LowerBlackrockSpire%d" % i] = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire%d_" % i
+
 def picture(texture, right, bottom):
     """copies one of Dungeon Journal's pictures into RouteLite/Media/DJ; returns (file, right, bottom) for the game"""
     base = texture.split("\\")[-1]
@@ -69,6 +80,8 @@ for name in sorted(T.keys()):
     for fi in sorted((e.floors or {}).keys()):
         f = e.floors[fi]
         if f.tiles: floors.append((fi, f.uiMapID, f.tiles, None))
+        elif f.texture and f.texture.split("\\")[-1] in GAME_TILES:
+            floors.append((fi, f.uiMapID, GAME_TILES[f.texture.split("\\")[-1]], None))
         elif f.texture:
             floors.append((fi, None, None, picture(f.texture, f.texRight or 1, f.texBottom or 1) + (clean(f.label or ""),)))
     rec = {"wing": wing, "floors": floors, "bosses": [], "turnins": [], "entrance": None}

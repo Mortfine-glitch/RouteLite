@@ -841,6 +841,7 @@ function RL.SettingsRefresh()
   settings.offset = math.min(math.max(0, settings.offset or 0), maxOff)
   settings.more:SetShown(settings.offset < maxOff)
   settings.less:SetShown(settings.offset > 0)
+  if settings.scrollBar then settings.scrollBar.Update(settings.offset, #lines) end
   local cur = RL.SkinChosen and RL.SkinChosen()
   for i, r in ipairs(settings.rows) do
     local l = lines[i + settings.offset]
@@ -1020,6 +1021,7 @@ function RL.SettingsOpen(topic)
     end
     s:EnableMouseWheel(true)
     s:SetScript("OnMouseWheel", function(_, delta) s.offset = (s.offset or 0) - delta * 2; RL.SettingsRefresh() end)
+    if RL.ScrollBarAdd then RL.ScrollBarAdd(s, 70, SROWS, SROWH, 2) end  -- 0.47.3: a draggable bar beside the rows
     s.topic = TOPICS[1]; s.offset = 0; s.search = ""
   end
   if topic then

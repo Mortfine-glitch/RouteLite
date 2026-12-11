@@ -129,6 +129,8 @@ function CreateFrame(kind, name, parent, template)
   function f:SetFrameLevel(n) self._level = n end
   function f:SetAllPoints(rel) self._pt = { "ALL", rel } end
   function f:GetFrameLevel() return self._level or 1 end
+  function f:GetEffectiveScale() return self._scale or 1 end
+  function f:GetTop() return self._top or 600 end
   function f:SetAlpha(a) self._alpha = a end
   function f:GetAlpha() return self._alpha or 1 end
   function f:SetBackdrop() end
@@ -240,6 +242,8 @@ C_LFGList = nil
 C_AddOns = { IsAddOnLoaded = function() return false end, GetAddOnMetadata = function() return nil end }
 
 function GetTime() return TIME end
+CURSOR_X, CURSOR_Y = 0, 0
+function GetCursorPosition() return CURSOR_X, CURSOR_Y end
 function UnitLevel() return LEVEL end
 function UnitClass() return "Priest", "PRIEST", 5 end
 function UnitRace() return "Orc", "Orc", 2 end

@@ -26,10 +26,10 @@ RL.DATA.DMAPS = {
       turnins = {  } },
   },
   ["Blackrock Spire"] = {
-    { wing = "Lower", floors = { { floor = 1, image = "LowerBlackrockSpire1", right = 0.9785, bottom = 0.6523 }, { floor = 2, image = "LowerBlackrockSpire2", right = 0.9785, bottom = 0.6523 }, { floor = 3, image = "LowerBlackrockSpire3", right = 0.9785, bottom = 0.6523 }, { floor = 4, image = "LowerBlackrockSpire4", right = 0.9785, bottom = 0.6523 }, { floor = 5, image = "LowerBlackrockSpire5", right = 0.9785, bottom = 0.6523 }, { floor = 6, image = "LowerBlackrockSpire6", right = 0.9785, bottom = 0.6523 } }, entrance = nil,
+    { wing = "Lower", floors = { { floor = 1, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire1_" }, { floor = 2, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire2_" }, { floor = 3, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire3_" }, { floor = 4, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire4_" }, { floor = 5, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire5_" }, { floor = 6, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire6_" } }, entrance = nil,
       bosses = { { "Spirestone Butcher", 2, 0.4993, 0.5824 }, { "Spirestone Battle Lord", 2, 0.356, 0.5764 }, { "Spirestone Lord Magus", 2, 0.3784, 0.6323 }, { "Highlord Omokk", 2, 0.3866, 0.5906 }, { "Shadow Hunter Vosh'gajin", 3, 0.5536, 0.6929 }, { "War Master Voone", 4, 0.5248, 0.5455 }, { "Mor Grayhoof", 4, 0.525, 0.6005 }, { "Mother Smolderweb", 3, 0.6211, 0.7418 }, { "Crystal Fang", 3, 0.6652, 0.7124 }, { "Urok Doomhowl", 1, 0.4549, 0.5579 }, { "Bannok Grimaxe", 3, 0.5254, 0.752 }, { "Burning Felguard", 1, 0.5201, 0.3454 }, { "Quartermaster Zigris", 5, 0.54, 0.8447 }, { "Halycon", 5, 0.3798, 0.8407 }, { "Gizrul the Slavener", 5, 0.3951, 0.7931 }, { "Ghok Bashguud", 6, 0.3582, 0.6 }, { "Overlord Wyrmthalak", 6, 0.5751, 0.6008 } },
       turnins = {  } },
-    { wing = "Upper", floors = { { floor = 1, image = "UpperBlackrockSpireMap", right = 1.0, bottom = 0.668 } }, entrance = { 1, 0.1866, 0.8554 },
+    { wing = "Upper", floors = { { floor = 1, map = nil, tiles = "Interface\\WorldMap\\BlackrockSpire\\BlackrockSpire7_" } }, entrance = { 1, 0.1866, 0.8554 },
       bosses = { { "Pyroguard Emberseer", 1, 0.1312, 0.2896 }, { "Solakar Flamewreath", 1, 0.2267, 0.4166 }, { "Jed Runewatcher", 1, 0.4799, 0.4383 }, { "Goraluk Anvilcrack", 1, 0.4309, 0.4384 }, { "Gyth", 1, 0.616, 0.3945 }, { "Warchief Rend Blackhand", 1, 0.6156, 0.434 }, { "The Beast", 1, 0.7944, 0.5061 }, { "Lord Valthalak", 1, 0.7652, 0.6615 }, { "General Drakkisath", 1, 0.4596, 0.7304 } },
       turnins = {  } },
   },
@@ -114,7 +114,7 @@ RL.DATA.DMAPS = {
       turnins = {  } },
   },
   ["Shadowfang Keep"] = {
-    { wing = "", floors = { { floor = 1, map = 310, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep1_" }, { floor = 2, map = 316, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep7_" }, { floor = 3, image = "ShadowfangKeep313Fresh", right = 0.9785, bottom = 0.6523 }, { floor = 4, map = 315, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep6_" } }, entrance = { 1, 0.706, 0.6058 },
+    { wing = "", floors = { { floor = 1, map = 310, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep1_" }, { floor = 2, map = 316, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep7_" }, { floor = 3, map = 313, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep4_" }, { floor = 4, map = 315, tiles = "Interface\\WorldMap\\ShadowfangKeep\\ShadowfangKeep6_" } }, entrance = { 1, 0.706, 0.6058 },
       bosses = { { "Rethilgore", 1, 0.6703, 0.7155 }, { "Fel Steed / Shadow Charger", 1, 0.3223, 0.5952 }, { "Commander Springvale", 1, 0.2799, 0.6008 }, { "Razorclaw the Butcher", 1, 0.3276, 0.4476 }, { "Baron Silverlaine", 1, 0.1622, 0.8073 }, { "Deathsworn Captain", 2, 0.6305, 0.5251 }, { "Odo the Blindwatcher", 2, 0.5839, 0.8282 }, { "Fenrus the Devourer", 3, 0.5433, 0.5382 }, { "Arugal's Voidwalker", 3, 0.5934, 0.5387 }, { "Wolf Master Nandos", 4, 0.5906, 0.5333 }, { "Archmage Arugal", 4, 0.6253, 0.1915 } },
       turnins = { { "Deathstalker Vincent", 1, 0.5584, 0.6223 } } },
   },
@@ -132,7 +132,7 @@ RL.DATA.DMAPS = {
       turnins = {  } },
   },
   ["Sunken Temple"] = {
-    { wing = "", floors = { { floor = 1, image = "SunkenTempleMap", right = 1.0, bottom = 0.668 } }, entrance = { 1, 0.4996, 0.1303 },
+    { wing = "", floors = { { floor = 1, map = nil, tiles = "Interface\\WorldMap\\TheTempleOfAtalHakkar\\TheTempleOfAtalHakkar1_" } }, entrance = { 1, 0.4996, 0.1303 },
       bosses = { { "Atal'alarion", 1, 0.4995, 0.4555 }, { "Avatar of Hakkar", 1, 0.2409, 0.4531 }, { "Jammal'an the Prophet", 1, 0.761, 0.4544 }, { "Ogom the Wretched", 1, 0.7904, 0.3955 }, { "Dreamscythe & Weaver", 1, 0.5009, 0.3832 }, { "Morphaz & Hazzas", 1, 0.4987, 0.8659 }, { "Shade of Eranikus", 1, 0.6669, 0.8734 } },
       turnins = {  } },
   },
@@ -162,7 +162,7 @@ RL.DATA.DMAPS = {
       turnins = {  } },
   },
   ["Zul'Farrak"] = {
-    { wing = "", floors = { { floor = 1, image = "ZulFarrakMap", right = 1.0, bottom = 0.668 } }, entrance = { 1, 0.5526, 0.88 },
+    { wing = "", floors = { { floor = 1, map = nil, tiles = "Interface\\WorldMap\\ZulFarrak\\ZulFarrak" } }, entrance = { 1, 0.5526, 0.88 },
       bosses = { { "Antu'sul", 1, 0.6462, 0.2764 }, { "Witch Doctor Zum'rah", 1, 0.4426, 0.1761 }, { "Shadowpriest Sezz'ziz", 1, 0.2968, 0.1742 }, { "Sergeant Bly", 1, 0.3102, 0.1603 }, { "Theka the Martyr", 1, 0.5284, 0.2695 }, { "Hydromancer Velratha", 1, 0.2892, 0.3663 }, { "Gahz'rilla", 1, 0.3122, 0.4147 }, { "Zerillis", 1, 0.5489, 0.4012 }, { "Sandarr Dunereaver", 1, 0.5244, 0.4286 }, { "Chief Ukorz Sandscalp", 1, 0.4222, 0.3299 }, { "Ruuzlu", 1, 0.4234, 0.3297 } },
       turnins = {  } },
   },

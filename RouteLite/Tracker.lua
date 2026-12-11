@@ -599,18 +599,7 @@ function RL.TrackerRefresh()
   end
   -- more lines than rows: a scroll bar on the right edge and "1-14 of 20" in the bottom line say there is more
   local over = #lines > MAX_ROWS
-  if frame.track then
-    if over then
-      local trackH = MAX_ROWS * 15
-      local thumbH = math.max(12, math.floor(trackH * MAX_ROWS / #lines))
-      local y = math.floor((trackH - thumbH) * offset / maxOffset + 0.5)
-      frame.track:Show(); frame.thumb:Show()
-      frame.thumb:SetHeight(thumbH)
-      frame.thumb:ClearAllPoints(); frame.thumb:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -28 - y)
-    else
-      frame.track:Hide(); frame.thumb:Hide()
-    end
-  end
+  if frame.scrollBar then frame.scrollBar.Update(offset, #lines) end
   if frame.hint then
     if over then
       frame.hint:SetText(("|cffffd100Scroll for more: %d-%d of %d|r"):format(offset + 1, math.min(offset + MAX_ROWS, #lines), #lines))
@@ -697,14 +686,6 @@ local function EnsureUI()
   hint:SetWidth(RL.BLOCK_W - 96); hint:SetJustifyH("LEFT"); hint:SetWordWrap(false)
   frame.hint = hint
   -- the scroll bar: a thin track along the rows and a gold thumb showing which part of the list is on screen
-  frame.track = frame:CreateTexture(nil, "ARTWORK")
-  frame.track:SetWidth(3); frame.track:SetHeight(MAX_ROWS * 15)
-  frame.track:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -3, -28)
-  frame.track:SetColorTexture(1, 1, 1, 0.12)
-  frame.thumb = frame:CreateTexture(nil, "OVERLAY")
-  frame.thumb:SetWidth(3)
-  frame.thumb:SetColorTexture(1, 0.82, 0.2, 0.9)
-  frame.track:Hide(); frame.thumb:Hide()
   if RL.AddTooltip then
     RL.AddTooltip(tabTracker, "Quest Tracker", "The quests in your log with live objective progress. A line shows the distance to the nearest spot to do it.")
     RL.AddTooltip(tabZone, "Zone", "Only the quests of the zone you stand in: the ones the quest log files under it, and any with something to do on this map.")
@@ -714,6 +695,9 @@ local function EnsureUI()
 
   frame:EnableMouseWheel(true)
   frame:SetScript("OnMouseWheel", function(_, delta) offset = math.max(0, offset - delta); RL.TrackerRefresh() end)
+  -- 0.47.3: the shared scroll bar, so its thumb drags like every other list's
+  local bar = RL.ScrollBarAdd(frame, 28, MAX_ROWS, 15)
+  frame.track, frame.thumb = bar.track, bar.thumb
 
   rows = {}
   for i = 1, MAX_ROWS do

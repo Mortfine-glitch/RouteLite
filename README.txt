@@ -1,4 +1,4 @@
-RouteLite 0.47.2  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.3  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,12 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.3   Scroll bars you can drag: hold the gold thumb and pull it, or click anywhere on the bar to jump
+                  there. Works on every list (Quests here, Dungeons, Places, Training, the zone picker, detached
+                  windows), the quest tracker and the settings; the thumb brightens under the mouse and the wheel
+                  still works. The classic dungeons (Zul'Farrak, Sunken Temple, Lower and Upper Blackrock Spire,
+                  Shadowfang Keep's upper floor) now use the game's own maps, so the download is smaller.
+
   New in 0.47.2   Fix: after a skin change, button labels could go blank until /reload. The skin fonts now load once at
                   startup, and every text whose font changes is drawn again right away.
 
