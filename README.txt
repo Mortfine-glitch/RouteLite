@@ -1,4 +1,4 @@
-RouteLite 0.47.7  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.8  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,11 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.8   Fix: the map pin from a quest line you clicked stayed on the map. When you reached the spot before
+                  the objective was done, the arrow let go and nothing removed the pin afterwards. Now a quest line's
+                  pin stays while you work there and goes when that objective is done, a quest giver's pin goes once
+                  you take the quest, and any other pin goes when you arrive.
+
   New in 0.47.7   Fix: the turn-in "?" was missing on the map (and the tracker said nothing about turning in) for
                   quests where you only have to go and talk to someone, and for some quests whose objectives were
                   all done. Quests handed in at an object (a board, a chest) now get their "?" too.

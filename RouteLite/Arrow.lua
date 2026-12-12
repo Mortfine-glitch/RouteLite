@@ -5,6 +5,7 @@ local _, RL = ...
 
 local arrow, target
 local skipped = {}
+local pinWatch = nil        -- 0.47.8: the map pin of a quest line you clicked: { map, x, y, watch }; it outlives the arrow
 local manual = nil          -- a waypoint you set yourself: the arrow follows it instead of the route until you reach it
 local dims = {}
 local atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
@@ -242,6 +243,8 @@ local function Update()
   local near = dist < 10
   if near and target.manual then          -- you got there: the arrow goes back to the route
     local name = target.l1
+    -- 0.47.8: a plain pin goes with the arrow; a quest line's pin stays until that objective or quest is done
+    if manual and not manual.watch and RL.ArrowDropPin then RL.ArrowDropPin(manual) end
     manual = nil
     if RL.Print then RL.Print(("Arrived: %s."):format((name or "your waypoint"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) end
     RL.ArrowRetarget()
@@ -446,6 +449,7 @@ function RL.ArrowManual() return manual end
 function RL.SetManualWaypoint(map, x, y, l1, l2, watch)
   if RL.SetWaypoint then RL.SetWaypoint({ map = map, x = x, y = y }) end
   RL.ArrowSetManual({ map = map, x = x, y = y, l1 = l1, l2 = l2, watch = watch })
+  pinWatch = watch and { map = map, x = x, y = y, watch = watch, l1 = l1 } or nil
 end
 
 -- 0.47.4: a waypoint picked on a quest line goes away once that line is done: the objective finished, every objective done
@@ -454,7 +458,11 @@ local function WatchDone(w)
   local id = w.qid
   if not (id and C_QuestLog) then return false end
   local idx = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(id)
-  if not idx or idx == 0 then return true end
+  local inLog = idx and idx ~= 0
+  if w.pickup then        -- a quest to pick up: done once it is in your log (or already done)
+    return inLog or (C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(id)) and true or false
+  end
+  if not inLog then return true end
   if w.obj then
     local objs = C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)
     local o = type(objs) == "table" and objs[w.obj]
@@ -475,14 +483,19 @@ local function PinIsOurs(m)
   return x and y and math.abs(x * 100 - m.x) < 0.2 and math.abs(y * 100 - m.y) < 0.2
 end
 
-function RL.ArrowCheckDone()
-  if not (manual and manual.watch) or not WatchDone(manual.watch) then return false end
-  local m = manual
-  manual = nil
-  if PinIsOurs(m) and C_Map.ClearUserWaypoint then
+function RL.ArrowDropPin(m)
+  if m and PinIsOurs(m) and C_Map.ClearUserWaypoint then
     RL.waypointStamp = (GetTime and GetTime()) or 0
     pcall(C_Map.ClearUserWaypoint)
   end
+end
+
+function RL.ArrowCheckDone()
+  local m = (manual and manual.watch) and manual or pinWatch
+  if not (m and m.watch) or not WatchDone(m.watch) then return false end
+  if manual and manual.watch == m.watch then manual = nil end
+  pinWatch = nil
+  RL.ArrowDropPin(m)
   local name = (m.l1 or "your waypoint"):gsub("|T.-|t", ""):gsub("^%s+", ""):gsub(":?%s*%d+%s*/%s*%d+%s*$", "")
   if RL.Print then RL.Print(("Done: %s. Waypoint removed."):format(name)) end
   RL.ArrowRetarget()
@@ -496,7 +509,7 @@ end
 local donePending = false
 doneEvents:SetScript("OnEvent", function()
   -- nothing to watch, nothing to do; else one check on the next frame per burst of events
-  if not (manual and manual.watch) or donePending then return end
+  if not ((manual and manual.watch) or pinWatch) or donePending then return end
   if C_Timer and C_Timer.After then
     donePending = true
     C_Timer.After(0, function() donePending = false; RL.ArrowCheckDone() end)

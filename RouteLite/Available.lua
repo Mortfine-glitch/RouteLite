@@ -674,7 +674,8 @@ local function EnsureUI()
         local txt = self.text and self.text.GetText and self.text:GetText()
         if type(txt) == "string" then txt = (txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) else txt = nil end
         -- the arrow names what you clicked, so it is obvious it left the guide's route for your pick
-        RL.SetManualWaypoint(self.target.map, self.target.x, self.target.y, txt or "Your waypoint", "you picked this")
+        RL.SetManualWaypoint(self.target.map, self.target.x, self.target.y, txt or "Your waypoint", "you picked this",
+          self.questId and { qid = self.questId, pickup = true } or nil)     -- 0.47.8: the pin goes once you have the quest
       elseif self.target and RL.SetWaypoint then RL.SetWaypoint(self.target) end
     end)
     -- 0.38.1: hover a quest that has you kill mobs for their XP per kill
