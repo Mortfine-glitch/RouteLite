@@ -1,4 +1,4 @@
-RouteLite 0.47.6  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.7  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,10 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.7   Fix: the turn-in "?" was missing on the map (and the tracker said nothing about turning in) for
+                  quests where you only have to go and talk to someone, and for some quests whose objectives were
+                  all done. Quests handed in at an object (a board, a chest) now get their "?" too.
+
   New in 0.47.6   The dungeon map over the world map now covers the whole map area on a solid background and is
                   drawn above the map's own icons, so nothing of the game's map shows around or through it.
                   Right-click it to see the game's map just this once (it comes back next time you press M).

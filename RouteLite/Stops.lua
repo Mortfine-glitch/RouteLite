@@ -88,6 +88,17 @@ function RL.QuestSpots(questId, map)
   return out
 end
 
+-- 0.47.7: true when the quest data knows this quest and it has nothing to kill, use or loot (go and talk)
+function RL.QuestHasNoObjectives(questId)
+  local lib = RL.Lib and RL.Lib()
+  if not (lib and lib.Quest) then return false end
+  if Call(lib.Quest, "Exists", questId) == false then return false end
+  local obj = Call(lib.Quest, "objectives", questId)
+  if type(obj) ~= "table" then return obj == nil and Call(lib.Quest, "name", questId) ~= nil end
+  for i = 1, 3 do if type(obj[i]) == "table" and #obj[i] > 0 then return false end end
+  return true
+end
+
 -- { pts, npc } : where to hand the quest in, if that NPC is on this map
 function RL.QuestTurnIn(questId, map)
   local key = map .. ":" .. questId
@@ -101,6 +112,14 @@ function RL.QuestTurnIn(questId, map)
         local pts = {}
         NpcPts(lib, npcId, map, pts)
         if #pts > 0 then result = { pts = Thin(pts), npc = Call(lib.Npc, "name", npcId) }; break end
+      end
+    end
+    -- 0.47.7: some quests are handed in at an object (a board, a chest, a grave), not an NPC
+    if not result and type(by) == "table" and type(by[2]) == "table" and lib.Object then
+      for _, objId in ipairs(by[2]) do
+        local pts = {}
+        ObjPts(lib, objId, map, pts)
+        if #pts > 0 then result = { pts = Thin(pts), npc = Call(lib.Object, "name", objId) }; break end
       end
     end
   end

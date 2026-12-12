@@ -27,6 +27,16 @@ function RL.TrackerQuests()
       local complete = false
       if C_QuestLog.IsComplete then complete = C_QuestLog.IsComplete(id) and true or false end
       local objectives = (C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)) or {}
+      -- 0.47.7: IsComplete can say no for a quest that is ready: one with nothing to do but go and talk (no
+      -- objectives), or one whose objectives are all done. Those count as ready to turn in too.
+      if not complete and C_QuestLog.ReadyForTurnIn then complete = C_QuestLog.ReadyForTurnIn(id) and true or false end
+      if not complete and type(objectives) == "table" then
+        local all = true
+        for _, o in ipairs(objectives) do if not o.finished then all = false; break end end
+        -- no objectives in the log: only a talk quest if the quest data agrees (else the log is not loaded yet)
+        if all and #objectives == 0 then all = RL.QuestHasNoObjectives and RL.QuestHasNoObjectives(id) or false end
+        if all then complete = true end
+      end
       local title = info.title
       if not title and C_QuestLog.GetTitleForQuestID then title = C_QuestLog.GetTitleForQuestID(id) end
       out[#out + 1] = { id = id, title = title or ("Quest " .. id), level = info.level or 0, complete = complete, objectives = objectives, zone = zone }
