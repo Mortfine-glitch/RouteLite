@@ -1,4 +1,4 @@
-RouteLite 0.47.5  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.6  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,10 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.6   The dungeon map over the world map now covers the whole map area on a solid background and is
+                  drawn above the map's own icons, so nothing of the game's map shows around or through it.
+                  Right-click it to see the game's map just this once (it comes back next time you press M).
+
   New in 0.47.5   Inside a dungeon, M now draws the RouteLite dungeon map right over the world map (picture, floor
                   tabs, bosses, entrance, quest NPCs, and your quests and bosses on the right) instead of opening a
                   second window. It moves and closes with the map. The "RouteLite: on/off" button in the map's lower

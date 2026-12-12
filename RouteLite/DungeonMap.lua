@@ -583,7 +583,7 @@ local function Build(parent, name, overlay)
   v:SetSize(MW + SIDE + 24, MH + 58)
   v:SetPoint("CENTER")
   if overlay then
-    v.bg = v:CreateTexture(nil, "BACKGROUND"); v.bg:SetAllPoints(v); v.bg:SetColorTexture(0, 0, 0, 0.55)
+    v.bg = v:CreateTexture(nil, "BACKGROUND"); v.bg:SetAllPoints(v); v.bg:SetColorTexture(0, 0, 0, 0.35)
     v.overlay = true
   else
     v:SetFrameStrata("DIALOG")
@@ -713,7 +713,8 @@ end
 -- ===== 0.47.5: the overlay on the world map =====
 -- Inside a dungeon, M shows the RouteLite dungeon map drawn over the world map, in its frame: it moves and closes with
 -- it. The "RouteLite" button in the map's corner hides it to see the game's own map under it (remembered).
-local toggle
+local toggle, back
+local peek = false          -- right-click: the game's map for this time only (back next time you open the map)
 function RL.DungeonOverlayOn() return not (RouteLiteDB and RouteLiteDB.dungeonOverlay == false) end
 
 local function Container(wm) return wm.ScrollContainer or wm end
@@ -745,37 +746,80 @@ local function BuildToggle(c)
   toggle:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 end
 
+-- 0.47.5: a solid sheet over the whole map area, above everything the map shows (its pins, other addons' icons),
+-- so nothing of the game's map shows around or through the RouteLite map
+local function Raise(c)
+  if not (back and back:IsShown()) then return end
+  local top = (c.GetFrameLevel and c:GetFrameLevel()) or 1
+  local function Scan(f, depth)
+    if depth > 3 or not (f and f.GetChildren) then return end
+    for _, k in ipairs({ f:GetChildren() }) do
+      if k ~= back and k ~= toggle and k.GetFrameLevel then
+        local ok, l = pcall(k.GetFrameLevel, k)
+        if ok and type(l) == "number" and l > top then top = l end
+        Scan(k, depth + 1)
+      end
+    end
+  end
+  pcall(Scan, c, 1)
+  local lvl = math.min(top + 20, 9000)
+  back:SetFrameLevel(lvl)
+  if ov then ov:SetFrameLevel(lvl + 1) end
+  if toggle then toggle:SetFrameLevel(lvl + 40) end
+end
+
+local function BuildBack(c)
+  back = CreateFrame("Frame", "RouteLiteDungeonOverlayBack", c)
+  back:SetAllPoints(c)
+  back.bg = back:CreateTexture(nil, "BACKGROUND"); back.bg:SetAllPoints(back)
+  back.bg:SetColorTexture(0.05, 0.04, 0.03, 1)
+  back:EnableMouse(true)               -- the game's map under it does not take your clicks
+  back:SetScript("OnMouseUp", function(_, button)
+    if button == "RightButton" then peek = true; RL.DungeonOverlayUpdate() end
+  end)
+  back:Hide()
+end
+
 function RL.DungeonOverlayUpdate(force)
   local wm = rawget(_G, "WorldMapFrame")
   local open = type(wm) == "table" and wm.IsShown and wm:IsShown()
   local d = open and (not RL.DungeonModeEnabled or RL.DungeonModeEnabled()) and RL.CurrentDungeon and RL.CurrentDungeon() or nil
+  if not open then peek = false end
   if not d then
+    if back then back:Hide() end
     if ov then ov:Hide() end
     if toggle then toggle:Hide() end
     return
   end
   local c = Container(wm)
   if not toggle then BuildToggle(c) end
-  if not ov then ov = Build(c, "RouteLiteDungeonOverlay", true) end
-  local lvl = (c.GetFrameLevel and c:GetFrameLevel()) or 1
-  ov:SetFrameLevel(lvl + 20); toggle:SetFrameLevel(lvl + 40)
+  if not back then BuildBack(c) end
+  if not ov then ov = Build(back, "RouteLiteDungeonOverlay", true) end
   ToggleText(); toggle:Show()
-  if not RL.DungeonOverlayOn() then ov:Hide(); return end
+  if not RL.DungeonOverlayOn() or peek then back:Hide(); ov:Hide(); return end
   if ov.dungeon ~= d then ov.page = 1; force = true end
   ov.dungeon = d
+  if not back:IsShown() then back:Show(); force = true end
   if not ov:IsShown() then ov:Show(); force = true end
   Fit(ov, c)
-  if force then Refresh(ov) end
+  if force then
+    Refresh(ov); Raise(c)
+    -- the map adds its pins a moment after it opens: go on top again then
+    if C_Timer and C_Timer.After then
+      for _, t in ipairs({ 0.1, 0.5, 1.5 }) do C_Timer.After(t, function() Raise(c) end) end
+    end
+  end
 end
 
 function RL.DungeonOverlayToggle()
   if not RouteLiteDB then return end
   RouteLiteDB.dungeonOverlay = not RL.DungeonOverlayOn()
+  peek = false
   RL.DungeonOverlayUpdate(true)
   if RL.MapBoxRefresh then RL.MapBoxRefresh(true) end
   if RL.Print then RL.Print("Dungeon map over the world map: " .. (RL.DungeonOverlayOn() and "on" or "off (the game's map shows)")) end
 end
-function RL.DungeonOverlayShown() return (ov and ov:IsShown()) and true or false end
+function RL.DungeonOverlayShown() return (back and back:IsShown() and ov and ov:IsShown()) and true or false end
 function RL.DungeonOverlay() return ov end
 function RL.DungeonOverlayButton() return toggle end
 

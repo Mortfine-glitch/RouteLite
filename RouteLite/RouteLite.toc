@@ -2,7 +2,7 @@
 ## Title: RouteLite
 ## Notes: Minimal step-by-step leveling guide (step window + waypoint + available quests), Horde and Alliance. Quest data built in (decoded from QuestieDB, GPLv3): no other addon needed.
 ## Author: You
-## Version: 0.47.5
+## Version: 0.47.6
 ## OptionalDeps: Questie
 ## SavedVariables: RouteLiteMarketDB
 ## SavedVariablesPerCharacter: RouteLiteDB
