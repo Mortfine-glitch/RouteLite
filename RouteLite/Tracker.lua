@@ -326,6 +326,7 @@ local function TrackerLines(onlyHere)
       text = ("|cff%s[%d]|r "):format(RL.DiffColor and RL.DiffColor(q.level) or "ffd100", q.level) ..
         (q.complete and "|cff40ff40" or "|cffffd100") .. q.title .. "|r" .. (RL.ChainTag and RL.ChainTag(q.id) or ""),
       right = xp and RL.XPText(xp) or "", glow = lit, questId = q.id, isTitle = true, complete = q.complete and true or nil,
+      watch = { qid = q.id, head = not q.complete or nil },      -- 0.47.4: the waypoint goes when this step is done
       -- nothing to point at on this map? point at the quest where it really is, so the click still works
       target = Target(map, headTarget) or (RL.QuestAnywhere and RL.QuestAnywhere(q.id)) or nil,
     }
@@ -336,9 +337,10 @@ local function TrackerLines(onlyHere)
       lines[#lines + 1] = {
         text = "   " .. RL.IconText("complete") .. " |cff40ff40Turn in" .. ((turn and turn.npc) and (": " .. turn.npc) or "") .. "|r",
         right = d and Yd(d) or "", target = Target(map, p) or (RL.QuestAnywhere and RL.QuestAnywhere(q.id)) or nil, glow = lit,
+        watch = { qid = q.id },
       }
     else
-      for _, o in ipairs(q.objectives) do
+      for oi, o in ipairs(q.objectives) do
         local kind = KIND[o.type] or "talk"
         local sp = (not o.finished) and spots[kind] or nil
         local p, d = NearestPoint(map, sp and sp.pts)
@@ -346,6 +348,7 @@ local function TrackerLines(onlyHere)
           text = "   " .. RL.IconText(kind) .. " " .. (o.finished and "|cff40ff40" or "|cffffffff") .. (o.text or "") .. "|r",
           right = d and Yd(d) or "", target = Target(map, p) or (RL.QuestAnywhere and RL.QuestAnywhere(q.id)) or nil, glow = lit,
           prog = RL.ObjectiveCounts and { RL.ObjectiveCounts(o) } or nil,
+          watch = { qid = q.id, obj = oi },
         }
         if lines[#lines].prog and not lines[#lines].prog[1] then lines[#lines].prog = nil end
       end
@@ -403,7 +406,7 @@ local function WrapLine(line, maxChars)
   local out, cur, curLen, color = {}, "", 0, nil
   local indent = "     "
   local function flush()
-    out[#out + 1] = { text = cur .. (color and "|r" or ""), onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId }
+    out[#out + 1] = { text = cur .. (color and "|r" or ""), onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch }
     if #out == 1 then out[1].isTitle, out[1].complete, out[1].prog = line.isTitle, line.complete, line.prog end
     cur = indent .. (color or ""); curLen = #indent
   end
@@ -422,7 +425,7 @@ local function WrapLine(line, maxChars)
     for i in word:gmatch("()|r") do lastClose = i end
     if lastClose > lastOpen then color = nil end
   end
-  if curLen > 0 then out[#out + 1] = { text = cur, onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId } end
+  if curLen > 0 then out[#out + 1] = { text = cur, onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch } end
   out[1].right = line.right
   return out
 end
@@ -617,11 +620,11 @@ function RL.TrackerRefresh()
       -- a line with no figures on the right gets the whole row, so nothing is cut short
       row.text:SetWidth((l.right and l.right ~= "") and 246 or (RL.BLOCK_W - 26))
       row.text:SetText(l.text or ""); row.right:SetText(l.right or ""); row.target = l.target; row.onClick = l.onClick; row:Show()
-      row.questId = l.questId
+      row.questId = l.questId; row.watch = l.watch
       if RL.SkinTrackerRow then RL.SkinTrackerRow(row, l) end
       if row.glow then if l.glow then row.glow:Show() else row.glow:Hide() end end
     else
-      row:Hide(); row.target = nil; row.onClick = nil; row.questId = nil
+      row:Hide(); row.target = nil; row.onClick = nil; row.questId = nil; row.watch = nil
       if RL.SkinTrackerRow then RL.SkinTrackerRow(row, nil) end
       if row.glow then row.glow:Hide() end
     end
@@ -719,7 +722,7 @@ local function EnsureUI()
         local txt = self.text and self.text.GetText and self.text:GetText()
         if type(txt) == "string" then txt = (txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) else txt = nil end
         -- the arrow names what you clicked, so it is obvious it left the guide's route for your pick
-        RL.SetManualWaypoint(self.target.map, self.target.x, self.target.y, txt or "Your waypoint", "you picked this")
+        RL.SetManualWaypoint(self.target.map, self.target.x, self.target.y, txt or "Your waypoint", "you picked this", self.watch)
       elseif self.target and RL.SetWaypoint then RL.SetWaypoint(self.target) end
     end)
     rows[i] = b

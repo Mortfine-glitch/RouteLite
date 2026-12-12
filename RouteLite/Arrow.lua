@@ -443,10 +443,65 @@ function RL.ArrowClearManual()
 end
 function RL.ArrowManual() return manual end
 
-function RL.SetManualWaypoint(map, x, y, l1, l2)
+function RL.SetManualWaypoint(map, x, y, l1, l2, watch)
   if RL.SetWaypoint then RL.SetWaypoint({ map = map, x = x, y = y }) end
-  RL.ArrowSetManual({ map = map, x = x, y = y, l1 = l1, l2 = l2 })
+  RL.ArrowSetManual({ map = map, x = x, y = y, l1 = l1, l2 = l2, watch = watch })
 end
+
+-- 0.47.4: a waypoint picked on a quest line goes away once that line is done: the objective finished, every objective done
+-- (for the quest title), or the quest left the log (turned in or abandoned). The map pin goes too, if it is still ours.
+local function WatchDone(w)
+  local id = w.qid
+  if not (id and C_QuestLog) then return false end
+  local idx = C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(id)
+  if not idx or idx == 0 then return true end
+  if w.obj then
+    local objs = C_QuestLog.GetQuestObjectives and C_QuestLog.GetQuestObjectives(id)
+    local o = type(objs) == "table" and objs[w.obj]
+    if o and o.finished then return true end
+  end
+  if w.head and C_QuestLog.IsComplete and C_QuestLog.IsComplete(id) then return true end
+  return false
+end
+
+local function PinIsOurs(m)
+  if not (C_Map and C_Map.HasUserWaypoint and C_Map.GetUserWaypoint) then return false end
+  local okH, has = pcall(C_Map.HasUserWaypoint)
+  if not (okH and has) then return false end
+  local ok, p = pcall(C_Map.GetUserWaypoint)
+  if not (ok and type(p) == "table" and p.uiMapID == m.map and p.position) then return false end
+  local x, y
+  if p.position.GetXY then x, y = p.position:GetXY() else x, y = p.position.x, p.position.y end
+  return x and y and math.abs(x * 100 - m.x) < 0.2 and math.abs(y * 100 - m.y) < 0.2
+end
+
+function RL.ArrowCheckDone()
+  if not (manual and manual.watch) or not WatchDone(manual.watch) then return false end
+  local m = manual
+  manual = nil
+  if PinIsOurs(m) and C_Map.ClearUserWaypoint then
+    RL.waypointStamp = (GetTime and GetTime()) or 0
+    pcall(C_Map.ClearUserWaypoint)
+  end
+  local name = (m.l1 or "your waypoint"):gsub("|T.-|t", ""):gsub("^%s+", ""):gsub(":?%s*%d+%s*/%s*%d+%s*$", "")
+  if RL.Print then RL.Print(("Done: %s. Waypoint removed."):format(name)) end
+  RL.ArrowRetarget()
+  return true
+end
+
+local doneEvents = CreateFrame("Frame")
+for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_REMOVED", "UNIT_QUEST_LOG_CHANGED" }) do
+  pcall(doneEvents.RegisterEvent, doneEvents, e)
+end
+local donePending = false
+doneEvents:SetScript("OnEvent", function()
+  -- nothing to watch, nothing to do; else one check on the next frame per burst of events
+  if not (manual and manual.watch) or donePending then return end
+  if C_Timer and C_Timer.After then
+    donePending = true
+    C_Timer.After(0, function() donePending = false; RL.ArrowCheckDone() end)
+  else RL.ArrowCheckDone() end
+end)
 
 -- A pin the player puts on the map (Ctrl-click): the arrow follows it too. The pins RouteLite sets itself are recognised by
 -- the time stamp RL.SetWaypoint leaves, and ignored here (they are handled by RL.SetManualWaypoint, or are only the guide's
