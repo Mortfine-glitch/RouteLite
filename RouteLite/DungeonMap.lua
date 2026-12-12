@@ -342,6 +342,7 @@ end
 function RL.DungeonMapCommand(arg)
   arg = (arg or ""):lower()
   if arg == "check" then return RL.DungeonPinsCheck() end
+  if arg == "overlay" then return RL.DungeonOverlayToggle() end
   local d
   if arg == "" then d = RL.CurrentDungeon and RL.CurrentDungeon()
   else
@@ -351,11 +352,9 @@ function RL.DungeonMapCommand(arg)
   return RL.DungeonMapOpen(d)
 end
 
--- inside a dungeon, opening the world map also opens the dungeon map window (dungeon mode)
+-- inside a dungeon, opening the world map draws the dungeon map over it (0.47.5: an overlay, no more extra window)
 function RL.DungeonMapOnShow()
-  if not (RL.DungeonModeEnabled and RL.DungeonModeEnabled()) then return end
-  local d = RL.CurrentDungeon and RL.CurrentDungeon()
-  if d then RL.DungeonMapShow(d) end
+  if RL.DungeonOverlayUpdate then RL.DungeonOverlayUpdate(true) end
 end
 do
   local hooked
@@ -576,38 +575,47 @@ function RL.DungeonMapSideLines(d, page)
   return out
 end
 
-local function Build()
-  win = CreateFrame("Frame", "RouteLiteDungeonMap", UIParent, "BackdropTemplate")
-  win:SetSize(MW + SIDE + 24, MH + 58)
-  win:SetPoint("CENTER")
-  win:SetFrameStrata("DIALOG")
-  if RL.PanelBind then RL.PanelBind("dungeonmap", win) end
-  if RL.Style then RL.Style(win, 0.95) end
-  win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  win.title:SetPoint("TOPLEFT", 10, -8)
-  win.tabs = {}
-  win.map = CreateFrame("Frame", nil, win)
-  win.map:SetSize(MW, MH); win.map:SetPoint("TOPLEFT", 8, -50)
-  if win.map.SetClipsChildren then win.map:SetClipsChildren(true) end
-  win.map.bg = win.map:CreateTexture(nil, "BACKGROUND")
-  win.map.bg:SetAllPoints(win.map); win.map.bg:SetColorTexture(0, 0, 0, 0.6)
-  win.map.none = win.map:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-  win.map.none:SetPoint("CENTER"); win.map.none:SetText("No map picture for this dungeon: its bosses are listed on the right.")
-  win.tiles, win.marks = {}, {}
-  win.side = {}
-  for i = 1, 26 do
-    local fs = win:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    fs:SetPoint("TOPLEFT", win, "TOPLEFT", MW + 16, -30 - (i - 1) * 14)
-    fs:SetWidth(SIDE - 4); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
-    win.side[i] = fs
+-- 0.47.5: two views share this code: the window (/rlite dmap, the dungeon list) and the overlay drawn on the world map
+-- inside a dungeon. Both are the same layout; the overlay is see-through and scaled to fit the world map.
+local ov
+local function Build(parent, name, overlay)
+  local v = CreateFrame("Frame", name, parent, "BackdropTemplate")
+  v:SetSize(MW + SIDE + 24, MH + 58)
+  v:SetPoint("CENTER")
+  if overlay then
+    v.bg = v:CreateTexture(nil, "BACKGROUND"); v.bg:SetAllPoints(v); v.bg:SetColorTexture(0, 0, 0, 0.55)
+    v.overlay = true
+  else
+    v:SetFrameStrata("DIALOG")
+    if RL.PanelBind then RL.PanelBind("dungeonmap", v) end
+    if RL.Style then RL.Style(v, 0.95) end
   end
-  win:Hide()
+  v.title = v:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  v.title:SetPoint("TOPLEFT", 10, -8)
+  v.tabs = {}
+  v.map = CreateFrame("Frame", nil, v)
+  v.map:SetSize(MW, MH); v.map:SetPoint("TOPLEFT", 8, -50)
+  if v.map.SetClipsChildren then v.map:SetClipsChildren(true) end
+  v.map.bg = v.map:CreateTexture(nil, "BACKGROUND")
+  v.map.bg:SetAllPoints(v.map); v.map.bg:SetColorTexture(0, 0, 0, 0.6)
+  v.map.none = v.map:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+  v.map.none:SetPoint("CENTER"); v.map.none:SetText("No map picture for this dungeon: its bosses are listed on the right.")
+  v.tiles, v.marks = {}, {}
+  v.side = {}
+  for i = 1, 26 do
+    local fs = v:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("TOPLEFT", v, "TOPLEFT", MW + 16, -30 - (i - 1) * 14)
+    fs:SetWidth(SIDE - 4); fs:SetJustifyH("LEFT"); fs:SetWordWrap(false)
+    v.side[i] = fs
+  end
+  v:Hide()
+  return v
 end
 
-local function Mark(i)
-  local m = win.marks[i]
+local function Mark(v, i)
+  local m = v.marks[i]
   if m then return m end
-  m = CreateFrame("Button", nil, win.map)
+  m = CreateFrame("Button", nil, v.map)
   m:SetSize(20, 20)
   m.bg = m:CreateTexture(nil, "ARTWORK"); m.bg:SetAllPoints(m)
   m.bg:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask")
@@ -627,17 +635,17 @@ local function Mark(i)
     GameTooltip:Show()
   end)
   m:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-  win.marks[i] = m
+  v.marks[i] = m
   return m
 end
 
-function RL.DungeonMapWindowRefresh()
+local function Refresh(win)
   if not (win and win:IsShown() and win.dungeon) then return end
   local d = win.dungeon
   local pages = RL.DungeonMapPages(d)
   win.page = math.min(win.page or 1, math.max(1, #pages))
   local page = pages[win.page]
-  win.title:SetText(d.name .. "  |cff9d9d9d(map)|r")
+  win.title:SetText(d.name .. (win.overlay and "  |cff9d9d9d(RouteLite map)|r" or "  |cff9d9d9d(map)|r"))
   -- tabs
   for _, t in ipairs(win.tabs) do t:Hide() end
   local x = 8
@@ -645,7 +653,7 @@ function RL.DungeonMapWindowRefresh()
     local t = win.tabs[i]
     if not t then
       t = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-      t:SetScript("OnClick", function(self) win.page = self.index; RL.DungeonMapWindowRefresh() end)
+      t:SetScript("OnClick", function(self) win.page = self.index; Refresh(win) end)
       win.tabs[i] = t
     end
     t.index = i
@@ -670,7 +678,7 @@ function RL.DungeonMapWindowRefresh()
   -- the marks
   for _, m in ipairs(win.marks) do m:Hide() end
   for i, k in ipairs(#tiles > 0 and RL.DungeonMapMarks(d, page) or {}) do
-    local m = Mark(i)
+    local m = Mark(win, i)
     m.mark = k
     if k.kind == "boss" then
       m:SetSize(20, 20); m.text:SetText(tostring(k.n))
@@ -687,15 +695,89 @@ function RL.DungeonMapWindowRefresh()
   for i, fs in ipairs(win.side) do fs:SetText(lines[i] or "") end
 end
 
+function RL.DungeonMapWindowRefresh() Refresh(win); Refresh(ov) end
+
 function RL.DungeonMapWindow() return win end
 
 -- opens the window on a dungeon (inside one, the floor list starts at the first)
 function RL.DungeonMapShow(d)
   if not d then return false end
-  if not win then Build() end
+  if not win then win = Build(UIParent, "RouteLiteDungeonMap") end
   if win.dungeon ~= d then win.page = 1 end
   win.dungeon = d
   win:Show()
-  RL.DungeonMapWindowRefresh()
+  Refresh(win)
   return true
 end
+
+-- ===== 0.47.5: the overlay on the world map =====
+-- Inside a dungeon, M shows the RouteLite dungeon map drawn over the world map, in its frame: it moves and closes with
+-- it. The "RouteLite" button in the map's corner hides it to see the game's own map under it (remembered).
+local toggle
+function RL.DungeonOverlayOn() return not (RouteLiteDB and RouteLiteDB.dungeonOverlay == false) end
+
+local function Container(wm) return wm.ScrollContainer or wm end
+
+local function Fit(v, c)
+  local cw, ch = c.GetWidth and c:GetWidth() or 0, c.GetHeight and c:GetHeight() or 0
+  if cw <= 0 or ch <= 0 then return end
+  local s = math.min(cw / (MW + SIDE + 24), ch / (MH + 58))
+  if s > 0 and v.SetScale then v:SetScale(s) end
+end
+
+local function ToggleText()
+  if not toggle then return end
+  toggle:SetText(RL.DungeonOverlayOn() and "RouteLite: on" or "RouteLite: off")
+end
+
+local function BuildToggle(c)
+  toggle = CreateFrame("Button", "RouteLiteDungeonOverlayButton", c, "UIPanelButtonTemplate")
+  toggle:SetSize(110, 20)
+  toggle:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 8, 8)   -- clear of the game's own map buttons (floors, filters)
+  toggle:SetScript("OnClick", function() RL.DungeonOverlayToggle() end)
+  toggle:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+    GameTooltip:SetText("RouteLite dungeon map", 1, 0.82, 0)
+    GameTooltip:AddLine("Click to show or hide it over the game's own map.", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
+  toggle:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+end
+
+function RL.DungeonOverlayUpdate(force)
+  local wm = rawget(_G, "WorldMapFrame")
+  local open = type(wm) == "table" and wm.IsShown and wm:IsShown()
+  local d = open and (not RL.DungeonModeEnabled or RL.DungeonModeEnabled()) and RL.CurrentDungeon and RL.CurrentDungeon() or nil
+  if not d then
+    if ov then ov:Hide() end
+    if toggle then toggle:Hide() end
+    return
+  end
+  local c = Container(wm)
+  if not toggle then BuildToggle(c) end
+  if not ov then ov = Build(c, "RouteLiteDungeonOverlay", true) end
+  local lvl = (c.GetFrameLevel and c:GetFrameLevel()) or 1
+  ov:SetFrameLevel(lvl + 20); toggle:SetFrameLevel(lvl + 40)
+  ToggleText(); toggle:Show()
+  if not RL.DungeonOverlayOn() then ov:Hide(); return end
+  if ov.dungeon ~= d then ov.page = 1; force = true end
+  ov.dungeon = d
+  if not ov:IsShown() then ov:Show(); force = true end
+  Fit(ov, c)
+  if force then Refresh(ov) end
+end
+
+function RL.DungeonOverlayToggle()
+  if not RouteLiteDB then return end
+  RouteLiteDB.dungeonOverlay = not RL.DungeonOverlayOn()
+  RL.DungeonOverlayUpdate(true)
+  if RL.MapBoxRefresh then RL.MapBoxRefresh(true) end
+  if RL.Print then RL.Print("Dungeon map over the world map: " .. (RL.DungeonOverlayOn() and "on" or "off (the game's map shows)")) end
+end
+function RL.DungeonOverlayShown() return (ov and ov:IsShown()) and true or false end
+function RL.DungeonOverlay() return ov end
+function RL.DungeonOverlayButton() return toggle end
+
+-- entering or leaving a dungeon with the map open, or the map resized
+if RL.MapWatchAdd then RL.MapWatchAdd(function() RL.DungeonOverlayUpdate() end, 0.5) end

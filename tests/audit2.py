@@ -119,6 +119,7 @@ extra = {
  "0.41 reglages: helpers": "RL.SettingsOpen('helpers')",
  "0.41 reglages: market": "RL.SettingsOpen('market')",
  "0.41 reglages: tracker": "RL.SettingsOpen('quest tracker')",
+ "0.47.5 carte de donjon sur la carte du monde": "SC = CreateFrame('Frame'); SC._w = 800; SC._h = 534; WorldMapFrame = CreateFrame('Frame', 'WorldMapFrame'); WorldMapFrame.ScrollContainer = SC; WorldMapFrame:Show(); RL.CurrentDungeon = function() for _, d in ipairs(RL.DungeonCatalog) do if d.name == 'Wailing Caverns' then return d end end end; RL.DungeonMapOnShow()",
  "0.47.3 barre a tirer (reglages)": "S = RL.SettingsOpen('helpers'); local b = S.scrollBar; if b and b.shown then b.hit._top = 500; CURSOR_Y = 500 - b.h / 2; b.hit._s.OnMouseDown(b.hit, 'LeftButton'); CURSOR_Y = 500 - b.trackH; b.hit._s.OnUpdate(b.hit, 0.02); b.hit._s.OnMouseUp(b.hit, 'LeftButton') end",
  "0.37.8 barre de defilement": "RL.WindowOpen('a378', 'Scroll test', function() local t = {} for i = 1, 90 do t[i] = { text = 'A long line of text number ' .. i .. ' that runs to the right edge of the window', right = '99 / 99' } end return t end); RouteLiteWina378._s.OnMouseWheel(RouteLiteWina378, -40)"
 }

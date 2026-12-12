@@ -121,6 +121,8 @@ function RL.MapBoxRefresh(force)
   local parent = Visible(wm)
   if not box then box = Build(parent) end
   if not (RL.MapBoxOn() and wm.IsShown and wm:IsShown()) then box:Hide(); shownKey = nil; return end
+  -- 0.47.5: the dungeon overlay already lists the bosses and quests
+  if RL.DungeonOverlayShown and RL.DungeonOverlayShown() then box:Hide(); shownKey = nil; return end
   local z, how = RL.MapBoxZone(wm)
   -- the mouse went onto the box (to click it): keep the zone it showed
   if not z and how == "hover" and box:IsShown() and box.IsMouseOver and box:IsMouseOver() then z = box.zone end

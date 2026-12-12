@@ -1,4 +1,4 @@
-RouteLite 0.47.4  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.5  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,12 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.5   Inside a dungeon, M now draws the RouteLite dungeon map right over the world map (picture, floor
+                  tabs, bosses, entrance, quest NPCs, and your quests and bosses on the right) instead of opening a
+                  second window. It moves and closes with the map. The "RouteLite: on/off" button in the map's lower
+                  left corner hides it to show the game's own map (remembered; also /rlite dmap overlay).
+                  /rlite dmap NAME and the dungeon list still open the separate window.
+
   New in 0.47.4   Fix: a waypoint you set by clicking a quest line in the tracker now goes away by itself once that
                   objective is done, the quest is complete (title line), or the quest is turned in or abandoned. The
                   map pin goes too, unless you moved it yourself.
