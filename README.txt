@@ -1,4 +1,4 @@
-RouteLite 0.47.3  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.4  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,10 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.4   Fix: a waypoint you set by clicking a quest line in the tracker now goes away by itself once that
+                  objective is done, the quest is complete (title line), or the quest is turned in or abandoned. The
+                  map pin goes too, unless you moved it yourself.
+
   New in 0.47.3   Scroll bars you can drag: hold the gold thumb and pull it, or click anywhere on the bar to jump
                   there. Works on every list (Quests here, Dungeons, Places, Training, the zone picker, detached
                   windows), the quest tracker and the settings; the thumb brightens under the mouse and the wheel
