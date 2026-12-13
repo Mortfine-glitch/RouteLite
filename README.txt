@@ -19,8 +19,8 @@ WHAT YOU GET
   New in 0.48.1   Only the quests WoW Forever really has: about 1,000 Classic quests Forever does not have (old
                   starts like "Betrayed" in Orgrimmar, unfinished <NYI> quests, raid, PvP and event quests) are left
                   out of every list, and Forever's own quest givers are used where they changed. Data from DonData
-                  (All The Things' Forever data, MIT, and player reports, GPLv3). Settings > Quests > "Only quests
-                  WoW Forever has", or /rlite forever show | hide.
+                  (All The Things' Forever data, MIT, and player reports, GPLv3). RouteLite is for WoW Forever
+                  only, so this is always on (as is leaving out Season of Discovery content).
 
   New in 0.48.0   Flight times built in: every flight of WoW Forever has its time from the start (from the addon
                   InFlight, MIT licence), so the arrow counts a flight down and the trip planner weighs it right

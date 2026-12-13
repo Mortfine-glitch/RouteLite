@@ -13,18 +13,13 @@ ok("the Forever data is loaded", lua("RL.DATA.FOREVER ~= nil and RL.DATA.FOREVER
 ok("Betrayed (3504, Orgrimmar) is not offered", lua("Has(1454, 3504)") is False)
 ok("   Ag'tor's Betrayed (3505, Azshara) is kept", lua("RL.NotInForever(3505)") is False)
 ok("   counted in /rlite forever", lua("RL.ForeverOutCount() > 500") is True, lua("RL.ForeverOutCount()"))
-run("PRINTED = {}; RL.ForeverCommand('show')")
-ok("/rlite forever show: back in the list", lua("Has(1454, 3504)") is True)
-ok("   chat says so", "shown" in clean(lua("PRINTED[#PRINTED]")))
-run("RL.ForeverCommand('hide')")
-ok("/rlite forever hide: gone again", lua("Has(1454, 3504)") is False)
+run("PRINTED = {}; RL.ForeverCommand()")
+ok("/rlite forever says what is left out", "left out" in clean(lua("PRINTED[#PRINTED]")))
+ok("always on: RouteLite is for WoW Forever only", lua("RL.ForeverFilterOn() and RL.ExclusionsOn()") is True)
 lib = "RL.Lib()"
 ok("a giver Forever changed is used (The Hunter's Path, Mulgore: 3061)",
    lua("(function() local b = RL.Lib().Quest.startedBy(6066); return b and b[1] and b[1][1] end)()") == 3061)
-run("RouteLiteDB.showNotForever = true")
-ok("   the old one with the filter off", lua("(function() local b = RL.Lib().Quest.startedBy(6066); return b and b[1] and b[1][1] end)()") == 3407)
-run("RouteLiteDB.showNotForever = nil")
-ok("Settings > Quests has the switch", "Only quests WoW Forever has" in lua("(function() local o = {} for _, l in ipairs(RL.SettingsTopicLines('Quests')) do o[#o+1] = l.label end return table.concat(o, '|') end)()"))
+ok("no switch in Settings (always on)", "Only quests WoW Forever has" not in lua("(function() local o = {} for _, l in ipairs(RL.SettingsTopicLines('Quests')) do o[#o+1] = l.label end return table.concat(o, '|') end)()"))
 ok("credits and the ATT licence are shipped", os.path.isfile(os.path.join(ADDON, "Data", "ATT-LICENSE.txt"))
    and "DonData" in open(os.path.join(ADDON, "Data", "CREDITS.txt")).read())
 import sys
