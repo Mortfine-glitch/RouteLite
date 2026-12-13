@@ -100,9 +100,38 @@ function RL.QuestTipLines(needs, npc)
   return out
 end
 
+-- 0.48.2: the texts already in a tooltip (the game's own quest lines on Forever: "Super Sticky / - 0/12 ...")
+function RL.TooltipTexts(tip)
+  local out = {}
+  local name = tip and tip.GetName and Readable(tip:GetName())
+  local n = tip and tip.NumLines and Readable(tip:NumLines())
+  if type(name) ~= "string" or type(n) ~= "number" then return out end
+  for i = 1, n do
+    local fs = _G[name .. "TextLeft" .. i]
+    local t = fs and fs.GetText and Readable(fs:GetText())
+    if type(t) == "string" then
+      t = t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")
+      out[t] = true
+    end
+  end
+  return out
+end
+
 local function AddLines(tip, needs, npc)
   if not (tip and tip.AddLine) then return end
-  for _, l in ipairs(RL.QuestTipLines(needs, npc)) do tip:AddLine(l.text, l.r, l.g, l.b) end
+  -- a quest the game already lists in this tooltip is not listed again
+  -- (only its Forever drop chance is added under it)
+  local have, keep, extra = RL.TooltipTexts(tip), {}, {}
+  for _, n in ipairs(needs or {}) do
+    if not (n.title and have[n.title]) then keep[#keep + 1] = n
+    else
+      local d = npc and n.item and not n.done and RL.ForeverDropOf and RL.ForeverDropOf(n.item, npc)
+      if d then extra[#extra + 1] = ("%s drop chance on Forever (%d looted)"):format(RL.PctText(d.pct), d.n) end
+    end
+  end
+  if #keep == 0 and #extra == 0 then return end
+  for _, l in ipairs(RL.QuestTipLines(keep, npc)) do tip:AddLine(l.text, l.r, l.g, l.b) end
+  for _, t in ipairs(extra) do tip:AddLine(t, 0.55, 0.8, 1) end
   if tip.Show then tip:Show() end
 end
 

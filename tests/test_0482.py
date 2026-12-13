@@ -38,5 +38,15 @@ ok("   the quest tooltip shows the hint and the item start", "Hint: Go into Ston
 mt = lua("""(function() local o = {} for _, l in ipairs(RL.QuestMapTipLines({ { kind = 'avail', id = 2, title = "Sharptalon's Claw", level = 31 } })) do o[#o+1] = l.text end return table.concat(o, '|') end)()""")
 ok("the quest map pin says the quest starts from an item", "Starts from the item Sharptalon's Claw" in mt, mt)
 ok("the files are ASCII", all(ord(c) < 128 for f in ("Data/ForeverExtra.lua", "ForeverInfo.lua") for c in open(os.path.join(ADDON, f)).read()))
+run("""GT = { _n = 0, GetName = function() return 'RLTestTip' end, NumLines = function(self) return self._n end,
+  AddLine = function(self, t) self._n = self._n + 1; _G['RLTestTipTextLeft' .. self._n] = { GetText = function() return t end } end, Show = function() end }
+GT:AddLine('Tar Lurker'); GT:AddLine('|cffffd100Super Sticky|r'); GT:AddLine(' - 0/12 Super Sticky Tar')
+local before = GT._n
+function RL.QuestNeedsNpc() return { { quest = 4504, title = 'Super Sticky', text = '0/12 Super Sticky Tar' } } end
+RL.HelperOn = function() return true end; function UnitGUID() return 'Creature-0-1-2-3-6518-0' end
+RL.QuestTipUnit(GT, 'mouseover'); ADDED = GT._n - before
+GT._n = 1; RL.QuestTipUnit(GT, 'mouseover'); ADDED2 = GT._n - 1""")
+ok("a quest the game already shows in the mob tooltip is not added twice (Super Sticky)", lua("ADDED") == 0, lua("ADDED"))
+ok("   it is added when the game does not show it", lua("ADDED2") == 2, lua("ADDED2"))
 import sys
 sys.exit(summary())
