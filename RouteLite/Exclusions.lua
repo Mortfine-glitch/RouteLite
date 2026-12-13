@@ -28,17 +28,22 @@ function RL.IsExcludedQuestName(name)
   return false
 end
 
--- 0.48.1: quests WoW Forever does not have (Data/Forever.lua, from DonData: All The Things' Forever data and player
--- reports). Always on: RouteLite is for WoW Forever only.
+-- 0.48.1: Classic + Forever quests (Data/Forever.lua, from DonData: All The Things' Forever data and player reports).
+-- "always": quests Forever re-numbered (duplicates), never offers or never finished; always left out.
+-- "strict": Classic quests Forever's data does not list; left out only with the strict switch (off by default).
 function RL.ForeverFilterOn() return true end
+function RL.ForeverStrictOn() return RouteLiteDB ~= nil and RouteLiteDB.foreverStrict == true end
 function RL.NotInForever(id)
   local f = RL.DATA and RL.DATA.FOREVER
-  return f ~= nil and RL.ForeverFilterOn() and f.gone[id] ~= nil
+  if not f then return false end
+  if f.always and f.always[id] then return true end
+  return RL.ForeverStrictOn() and f.strict ~= nil and f.strict[id] ~= nil
 end
 local foreverOut = 0
 function RL.ForeverOutCount() return foreverOut end
 
 local cache = {}
+local function CacheReset() cache = {}; foreverOut = 0 end
 function RL.IsExcludedQuest(lib, id)
   if RL.NotInForever(id) then
     if cache[id] == nil then foreverOut = foreverOut + 1; cache[id] = "f" end
@@ -58,11 +63,29 @@ function RL.IsExcludedNpcName(name)
   return RL.ExclusionsOn() and type(name) == "string" and NPC_NAMES[name] == true
 end
 
-function RL.ForeverCommand()
+local function Count(t) local n = 0 for _ in pairs(t or {}) do n = n + 1 end return n end
+function RL.ForeverStrictToggle(v)
+  if not RouteLiteDB then return end
+  if v == nil then v = not RL.ForeverStrictOn() end
+  RouteLiteDB.foreverStrict = v and true or nil
+  CacheReset()
+  for _, name in ipairs({ "AvailRebuild", "PlacesReset", "DungeonsReset" }) do
+    if RL[name] then pcall(RL[name]) end
+  end
+  for _, name in ipairs({ "AvailRefresh", "TrackerRefresh", "ZonesRefresh", "QuestMapRefresh", "SettingsRefresh" }) do
+    if RL[name] then pcall(RL[name]) end
+  end
+  if RL.ArrowRetarget then pcall(RL.ArrowRetarget) end
+  RL.Print(("Only quests in Forever's data (strict): %s."):format(RL.ForeverStrictOn() and "on" or "off"))
+end
+
+function RL.ForeverCommand(arg)
+  arg = (arg or ""):lower()
+  if arg == "strict" or arg == "on" then return RL.ForeverStrictToggle(true) end
+  if arg == "all" or arg == "off" then return RL.ForeverStrictToggle(false) end
   local f = RL.DATA and RL.DATA.FOREVER
-  local n = 0
-  for _ in pairs((f and f.gone) or {}) do n = n + 1 end
-  RL.Print(("RouteLite is for WoW Forever: %d Classic quests Forever does not have are left out, and Forever's own quest givers are used (data from DonData)."):format(n))
+  RL.Print(("Classic + Forever quests: %d quests Forever re-numbered, never offers or never finished are always left out, and Forever's own quest givers are used (data from DonData)."):format(Count(f and f.always)))
+  RL.Print(("Strict: %s. %d more Classic quests are not in Forever's data; /rlite forever strict leaves them out, /rlite forever all shows them."):format(RL.ForeverStrictOn() and "on" or "off", Count(f and f.strict)))
 end
 
 function RL.ExclusionsCommand()

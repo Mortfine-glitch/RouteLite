@@ -55,4 +55,5 @@ Forever.lua (0.48.1) lists the quests of this data that WoW Forever does not hav
 changed. It was built by RouteLite's tools/foreverquests.py from DonData (github.com/WoW-Forever-Addons/dondata, by
 DonCoohd, MIT): its Forever quest list from All The Things (MIT, licence in ATT-LICENSE.txt) and its Extra_Quests
 file (GPLv3: quests All The Things lacks, from the CMaNGOS classic-db, ForeverDB and player recordings, and quests
-players reported their giver never offers). RouteLite is for WoW Forever only, so they are always left out.
+players reported their giver never offers). Quests Forever re-numbered, never offers or never finished are
+always left out; the other Classic quests its data does not list are left out only with the strict switch.

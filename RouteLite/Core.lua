@@ -693,6 +693,8 @@ local function TopicLines(topic)
       "Grey (and green) quests give little XP: hidden from Quests here, the arrow, the map and the giver preview. Your log is never touched.")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end,
       "Prints your zone and how the nearby quests are matched, in chat.", "Show")
+    L[#L + 1] = Toggle("Only quests in Forever's data (strict)", function() return F("ForeverStrictOn") end, function() F("ForeverStrictToggle") end,
+      "Off: Classic + Forever quests. On: also hides about 780 Classic quests Forever's data does not list (some may still exist in Forever).")
     -- 0.47.9: quests you cannot take, hidden by hand (right-click in the quest list) or learned from their giver
     L[#L + 1] = Section("Hidden quests")
     L[#L + 1] = Toggle("Learn from quest givers", function() return F("LearnGiversOn") end, function() F("LearnGiversToggle") end,
@@ -1530,6 +1532,6 @@ SlashCmdList.ROUTELITE = function(msg)
   elseif cmd == "" and RL.GuideHidden() then
     RL.ShowAll()                                   -- typing /rlite with the window hidden simply brings it back
   else
-    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
+    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
   end
 end
