@@ -74,7 +74,12 @@ function RL.QuestSpots(questId, map)
           local itemId = type(o) == "table" and o[1]
           if itemId then
             label = label or Call(lib.Item, "name", itemId)
-            local npcs = Call(lib.Item, "npcDrops", itemId)
+            -- 0.48.2: the mobs with the best drop rate on Forever first (within half of the best); all droppers when
+            -- none of them is on this map
+            local good = RL.ForeverGoodDroppers and RL.ForeverGoodDroppers(itemId)
+            local before = #pts
+            for _, n in ipairs(good or {}) do NpcPts(lib, n, map, pts) end
+            local npcs = (#pts == before) and Call(lib.Item, "npcDrops", itemId) or nil
             if type(npcs) == "table" then for _, n in ipairs(npcs) do NpcPts(lib, n, map, pts) end end
             local objs = Call(lib.Item, "objectDrops", itemId)
             if type(objs) == "table" and lib.Object then for _, n in ipairs(objs) do ObjPts(lib, n, map, pts) end end

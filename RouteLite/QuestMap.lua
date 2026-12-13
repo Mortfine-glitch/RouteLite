@@ -72,7 +72,9 @@ function RL.QuestMapTipLines(list)
     if not seen[key] then
       seen[key] = true
       out[#out + 1] = { text = ("[%d] %s"):format(d.level or 0, d.title or ""), r = 1, g = 0.82, b = 0 }
-      if d.kind == "avail" then out[#out + 1] = { text = "  Quest to pick up", r = 1, g = 1, b = 1 }
+      local hint = RL.QuestHint and RL.QuestHint(d.id)
+      if d.kind == "avail" then
+        out[#out + 1] = { text = "  " .. ((RL.ForeverStartText and RL.ForeverStartText(d.id)) or "Quest to pick up"), r = 1, g = 1, b = 1 }
       elseif d.kind == "turnin" then out[#out + 1] = { text = "  Turn in" .. (d.npc and (": " .. d.npc) or ""), r = 0.25, g = 1, b = 0.25 }
       else
         local verb = (d.obj == "loot" and "Loot from: ") or (d.obj == "object" and "Use: ") or "Kill: "
@@ -83,6 +85,7 @@ function RL.QuestMapTipLines(list)
           end
         end
       end
+      if hint then out[#out + 1] = { text = "  Hint: " .. hint, r = 0.55, g = 0.8, b = 1, wrap = true } end
     end
   end
   out[#out + 1] = { text = "Click: arrow here", r = 0.6, g = 0.6, b = 0.6 }
@@ -110,7 +113,7 @@ local function Pin(i)
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     local lines = RL.QuestMapTipLines(RL.QuestMapPinsAt(self))
     for i, l in ipairs(lines) do
-      if i == 1 then GameTooltip:SetText(l.text, l.r, l.g, l.b) else GameTooltip:AddLine(l.text, l.r, l.g, l.b) end
+      if i == 1 then GameTooltip:SetText(l.text, l.r, l.g, l.b) else GameTooltip:AddLine(l.text, l.r, l.g, l.b, l.wrap) end
     end
     GameTooltip:Show()
   end)

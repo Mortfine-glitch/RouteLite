@@ -57,3 +57,14 @@ DonCoohd, MIT): its Forever quest list from All The Things (MIT, licence in ATT-
 file (GPLv3: quests All The Things lacks, from the CMaNGOS classic-db, ForeverDB and player recordings, and quests
 players reported their giver never offers). Quests Forever re-numbered, never offers or never finished are
 always left out; the other Classic quests its data does not list are left out only with the strict switch.
+
+ForeverExtra.lua (0.48.2) is built by RouteLite's tools/foreverextra.py from DonData by DonCoohd
+(https://github.com/WoW-Forever-Addons/dondata), read as text:
+  - drop rates of quest items measured on WoW Forever: DonData's Quest_Rates.lua, which is ForeverDB's QuestRates.lua.
+    Data from ForeverDB.net (https://foreverdb.net), Copyright (C) 2026 ForeverDB.net, licensed under the GPLv3 with
+    ForeverDB's attribution term (GPL-3.0 section 7(b)): the credit line stays at the top of the file. Copy of the
+    GPLv3 in gpl-3.0.md.
+  - quests that start from an item or an object, and who drops the item: DonData's Item_Starts.lua (MIT, DonData's
+    LICENSE; built from All The Things (MIT, ATT-LICENSE.txt), the CMaNGOS classic-db (GPLv3) and ForeverDB (GPLv3)).
+  - hints for quests whose way is hard to see: DonData's Quest_Hints.lua (MIT), English text only.
+DonData's own licence (MIT) is in DonData-LICENSE.txt next to this file.

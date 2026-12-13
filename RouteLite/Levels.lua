@@ -86,14 +86,21 @@ function RL.QuestKills(id, level)
   local lv = RL.DATA.MOBLVL or {}
   local xp, kills, parts = 0, 0, {}
   for _, o in ipairs(k) do
-    local m = lv[o[1]]
+    local npc, chance, forever = o[1], o[3], false
+    -- 0.48.2: a drop ForeverDB measured on Forever uses Forever's rate and its best mob (Data\ForeverExtra.lua)
+    if chance and RL.ForeverDropFor then
+      local fn, fc = RL.ForeverDropFor(id, npc, lv)
+      if fn then npc, chance, forever = fn, fc, true end
+    end
+    local m = lv[npc]
     if type(m) == "table" then
       local n = o[2]
-      if o[3] then n = math.ceil(o[2] * 100 / math.max(1, o[3])) end
+      if chance then n = math.ceil(o[2] * 100 / math.max(0.1, chance)) end
       local mlvl = math.floor(((m[1] or 1) + (m[2] or m[1] or 1)) / 2)
       local each = (m[3] == 0) and 0 or RL.MobXP(mlvl, level, m[3] == 1)
       xp, kills = xp + each * n, kills + n
-      parts[#parts + 1] = { npc = o[1], kills = n, each = each, drop = o[3] ~= nil, level = mlvl, elite = m[3] == 1 }
+      parts[#parts + 1] = { npc = npc, kills = n, each = each, drop = chance ~= nil, level = mlvl, elite = m[3] == 1,
+        count = o[2], chance = chance, forever = forever }
     end
   end
   if kills == 0 then return nil end
@@ -107,7 +114,6 @@ function RL.QuestKillLines(id, level)
   if not xp then return nil end
   local lv, names = RL.DATA.MOBLVL or {}, RL.DATA.N or {}
   local lines = {}
-  local k = RL.DATA.KILLS[tonumber(id)]
   for i, p in ipairs(parts) do
     local n = names[p.npc]
     local name = (type(n) == "table" and n[1]) or ("mob " .. p.npc)
@@ -116,8 +122,9 @@ function RL.QuestKillLines(id, level)
     if p.elite then lvText = lvText .. " elite" end
     local each = (p.each > 0) and (RL.XPShort(p.each) .. " XP each, " .. RL.XPShort(p.each * p.kills) .. " XP") or "no XP (grey)"
     if p.drop then
-      local o = k and k[i]
-      lines[#lines + 1] = ("%d items from %s (level %s, %d%% drop): about %d kills, %s"):format(o and o[2] or 0, name, lvText, o and o[3] or 0, p.kills, each)
+      local pct = RL.PctText and RL.PctText(p.chance or 0) or (math.floor((p.chance or 0) + 0.5) .. "%")
+      lines[#lines + 1] = ("%d items from %s (level %s, %s drop%s): about %d kills, %s"):format(p.count or 0, name, lvText, pct,
+        p.forever and " on Forever" or "", p.kills, each)
     else
       lines[#lines + 1] = ("Kill %d %s (level %s): %s"):format(p.kills, name, lvText, each)
     end

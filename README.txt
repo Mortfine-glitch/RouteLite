@@ -1,4 +1,4 @@
-RouteLite 0.48.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.48.2  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,15 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.48.2   Forever's own numbers. Quest item drop rates measured on WoW Forever (762 items, from
+                  ForeverDB.net) replace the Classic ones in the quest tooltips ("69% drop on Forever"); a mob's
+                  tooltip says its drop chance, an item's tooltip lists where it drops, and the route sends you to
+                  the mobs with the best rate first. Quests that start from an item or an object now show in the
+                  quest list, marked (item) or (object), at the mob that drops the item or at the object, and their
+                  tooltip says where the item comes from. Hints for quests whose way is hard to see show in the
+                  quest tooltip and on the quest map pin. Data from DonData (MIT) and ForeverDB.net
+                  (https://foreverdb.net, GPLv3).
+
   New in 0.48.1   Classic + Forever quests. About 250 quests Forever re-numbered (duplicates), never offers or
                   never finished are left out of every list, Forever's own quest givers are used where they changed,
                   and Forever's "Praise from the Emerald Circle" is added. Settings > Quests has a new switch, "Only

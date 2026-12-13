@@ -54,7 +54,12 @@ function RL.QuestTipsRebuild()
         local ok, d = pcall(lib.Item.npcDrops, item)
         drops = ok and type(d) == "table" and d or nil
       end
-      for _, npc in ipairs(drops or {}) do Add(byNpc, tonumber(npc), need) end
+      local seenNpc = {}
+      for _, npc in ipairs(drops or {}) do seenNpc[tonumber(npc) or 0] = true; Add(byNpc, tonumber(npc), need) end
+      -- 0.48.2: the mobs ForeverDB saw drop it on Forever too (some are Forever's own mobs)
+      for _, d in ipairs((RL.ForeverDrops and RL.ForeverDrops(item)) or {}) do
+        if not seenNpc[d.npc] then seenNpc[d.npc] = true; Add(byNpc, d.npc, need) end
+      end
     end
   end
 end
@@ -74,8 +79,9 @@ function RL.NpcIdFromGUID(guid)
   return tonumber(id)
 end
 
--- lines for a tooltip: "Quest title" in gold, then the objective, grey when done
-function RL.QuestTipLines(needs)
+-- lines for a tooltip: "Quest title" in gold, then the objective, grey when done; with npc (a mob's tooltip), the
+-- chance this mob drops the item on Forever when ForeverDB measured it (0.48.2)
+function RL.QuestTipLines(needs, npc)
   local out, seen = {}, {}
   for _, n in ipairs(needs or {}) do
     local key = n.quest .. ":" .. (n.text or "")
@@ -85,14 +91,18 @@ function RL.QuestTipLines(needs)
       if n.text and n.text ~= "" then
         out[#out + 1] = { text = "  " .. n.text, r = n.done and 0.6 or 1, g = n.done and 0.6 or 1, b = n.done and 0.6 or 1 }
       end
+      local d = npc and n.item and not n.done and RL.ForeverDropOf and RL.ForeverDropOf(n.item, npc)
+      if d then
+        out[#out + 1] = { text = ("  %s drop chance on Forever (%d looted)"):format(RL.PctText(d.pct), d.n), r = 0.55, g = 0.8, b = 1 }
+      end
     end
   end
   return out
 end
 
-local function AddLines(tip, needs)
+local function AddLines(tip, needs, npc)
   if not (tip and tip.AddLine) then return end
-  for _, l in ipairs(RL.QuestTipLines(needs)) do tip:AddLine(l.text, l.r, l.g, l.b) end
+  for _, l in ipairs(RL.QuestTipLines(needs, npc)) do tip:AddLine(l.text, l.r, l.g, l.b) end
   if tip.Show then tip:Show() end
 end
 
@@ -101,7 +111,7 @@ function RL.QuestTipUnit(tip, unit)
   local guid = UnitGUID and Readable(UnitGUID(unit or "mouseover"))
   local npc = RL.NpcIdFromGUID(guid)
   local needs = npc and RL.QuestNeedsNpc(npc)
-  if needs then AddLines(tip, needs) end
+  if needs then AddLines(tip, needs, npc) end
 end
 
 -- 0.43.4: quest-giver preview. Hovering an NPC: the quests you can take from them now (! up to 5), the quests of your
@@ -163,6 +173,12 @@ function RL.QuestTipItem(tip, itemId)
   if not RL.HelperOn("tips") then return end
   local needs = itemId and RL.QuestNeedsItem(itemId)
   if needs then AddLines(tip, needs) end
+  -- 0.48.2: where it drops on Forever, for a quest item ForeverDB measured
+  local fl = itemId and RL.ForeverDropLines and RL.ForeverDropLines(itemId)
+  if fl and tip and tip.AddLine then
+    for _, l in ipairs(fl) do tip:AddLine(l, 0.55, 0.8, 1) end
+    if tip.Show then tip:Show() end
+  end
 end
 
 local function ItemIdFromLink(link)

@@ -282,7 +282,28 @@ function RL.CheckRoute()
   RouteLiteDB.check = bad
 end
 
-RL.Lib, RL.FirstSpawn = Lib, FirstSpawn
+-- 0.48.2: the same for an object (a quest that starts at an object)
+local function FirstObjectSpawn(lib, objIds)
+  if not (lib and lib.Object and lib.Object.spawns) then return nil end
+  for _, oid in ipairs(objIds) do
+    local ok, spawns = pcall(lib.Object.spawns, oid)
+    if ok and type(spawns) == "table" then
+      local zones = {}
+      for z in pairs(spawns) do zones[#zones + 1] = z end
+      table.sort(zones)
+      for _, z in ipairs(zones) do
+        local map = AREA_TO_MAP[z]
+        local p = type(spawns[z]) == "table" and spawns[z][1]
+        if map and type(p) == "table" and p[1] and p[2] then
+          local okN, nm = pcall(lib.Object.name, oid)
+          return { map = map, x = p[1], y = p[2], npc = okN and nm or nil }
+        end
+      end
+    end
+  end
+end
+
+RL.Lib, RL.FirstSpawn, RL.FirstObjectSpawn = Lib, FirstSpawn, FirstObjectSpawn
 RL.AREA_TO_MAP = AREA_TO_MAP
 
 -- QuestieDB ships its own complete area -> map table (about a thousand zones and subzones, including the new

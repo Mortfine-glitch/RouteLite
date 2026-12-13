@@ -142,9 +142,15 @@ local function Process(lib, id, rm, cm)
   if type(classes) == "number" and classes ~= 0 and not HasBit(classes, cm) then stats.class = stats.class + 1; return end
   local by = c(q.startedBy)
   local npcs = type(by) == "table" and type(by[1]) == "table" and by[1]
-  if not npcs or #npcs == 0 then stats.nostart = stats.nostart + 1; return end
-  if OtherSideOnly(lib, npcs) then stats.side = stats.side + 1; return end
-  local spot = RL.FirstSpawn(lib, npcs)
+  local start
+  if not npcs or #npcs == 0 then
+    -- 0.48.2: a quest that starts from an item or an object (Data\ForeverExtra.lua): listed at the mob that drops the
+    -- item or at the object; a world drop, or a mob or object with no place in the data, is left out
+    start = RL.ForeverItemStartSpot and RL.ForeverItemStartSpot(lib, id, by)
+    if not start then stats.nostart = stats.nostart + 1; return end
+    npcs = {}
+  elseif OtherSideOnly(lib, npcs) then stats.side = stats.side + 1; return end
+  local spot = start or RL.FirstSpawn(lib, npcs)
   if not spot then stats.nomap = stats.nomap + 1; return end
   stats.kept = stats.kept + 1
   index[#index + 1] = {
@@ -155,6 +161,7 @@ local function Process(lib, id, rm, cm)
     area = (function() local z = c(q.zoneOrSort); if type(z) == "number" and z > 0 then return z end end)(),
     nextQ = (function() local n = c(q.nextQuestInChain); if type(n) == "table" then n = n[1] end; return tonumber(n) or 0 end)(),
     skill = RL.QuestSkill(id, c(q.requiredSkill)),
+    start = start and start.kind or nil,
   }
 end
 
@@ -691,6 +698,7 @@ local function EnsureUI()
       if not (self.questId and GameTooltip) then return end
       local lines = RL.XPEnabled() and RL.QuestKillLines and RL.QuestKillLines(self.questId)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.questName or "Quest", 1, 0.82, 0)
+      if RL.ForeverTipAdd then RL.ForeverTipAdd(GameTooltip, self.questId) end      -- 0.48.2: item start, hint
       if lines then
         for _, l in ipairs(lines) do GameTooltip:AddLine(l, 1, 1, 1, true) end
         GameTooltip:AddLine("XP per kill at your level, without rested XP.", 0.6, 0.6, 0.6, true)
@@ -777,6 +785,7 @@ function RL.AvailRefresh()
       e.name = e.name or QuestName(lib, e.id)
       local tag = RL.ChainTag and RL.ChainTag(e.id) or ""
       if tag == "" and e.chain then tag = " |cff00ccff(chain)|r" end      -- until the chain numbers are ready
+      if e.start then tag = tag .. (e.start == "o" and " |cffffd100(object)|r" or " |cffffd100(item)|r") end
       local function Ic(kind) return RL.IconText and (RL.IconText(kind) .. " ") or "" end
       local lv = RL.LevelTag(e)
       local pad = item.grouped and "   " or ""
