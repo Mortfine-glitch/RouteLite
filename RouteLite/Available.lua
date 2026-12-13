@@ -162,7 +162,10 @@ local function Process(lib, id, rm, cm)
     nextQ = (function() local n = c(q.nextQuestInChain); if type(n) == "table" then n = n[1] end; return tonumber(n) or 0 end)(),
     skill = RL.QuestSkill(id, c(q.requiredSkill)),
     start = start and start.kind or nil,
+    season = RL.QuestSeason and RL.QuestSeason(id, c(q.zoneOrSort)) or nil,
   }
+  local e = index[#index]
+  if e.season and RL.SeasonNoteGivers then RL.SeasonNoteGivers(npcs) end
 end
 
 -- Chain start: no prerequisite quest, and another quest follows it
@@ -265,6 +268,8 @@ local function Status(e, level, done, inlog)
   if done[e.id] or inlog[e.id] then return "have" end
   -- 0.47.9: a quest you hid, or that its giver did not offer you (Hidden.lua): gone from every list, the arrow and the map
   if RL.QuestHidden and RL.QuestHidden(e.id) then return "hidden" end
+  -- 0.48.3: a holiday quest outside its event (Seasons.lua)
+  if e.season and RL.SeasonOn and not RL.SeasonOn(e.season, e.givers) then return "season" end
   if e.maxLvl > 0 and level > e.maxLvl then return "toohigh" end
   if e.skill and not RL.HasQuestSkill(e.skill) then return "skill" end
   for _, x in ipairs(e.excl) do if done[x] or inlog[x] then return "excl" end end
@@ -905,6 +910,7 @@ function RL.QuestBaseEntry(lib, id, rm, cm)
     area = (type(area) == "number" and area > 0) and area or nil,
     sort = (type(area) == "number" and area < 0) and area or nil,     -- a category (profession, class, event) instead of a zone
     skill = RL.QuestSkill(id, c(q.requiredSkill)),
+    season = RL.QuestSeason and RL.QuestSeason(id, area) or nil,
   }
 end
 

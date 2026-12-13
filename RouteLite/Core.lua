@@ -695,6 +695,8 @@ local function TopicLines(topic)
       "Prints your zone and how the nearby quests are matched, in chat.", "Show")
     L[#L + 1] = Toggle("Only quests in Forever's data (strict)", function() return F("ForeverStrictOn") end, function() F("ForeverStrictToggle") end,
       "Off: Classic + Forever quests. On: also hides about 780 Classic quests Forever's data does not list (some may still exist in Forever).")
+    L[#L + 1] = Choice("Seasonal quests", function() return F("SeasonLabel") end, function() F("SeasonToggle") end,
+      "Holiday quests (Winter Veil, Hallow's End, Darkmoon Faire...) show only while the game's calendar says the event runs, or once you meet their giver. Or always.")
     -- 0.47.9: quests you cannot take, hidden by hand (right-click in the quest list) or learned from their giver
     L[#L + 1] = Section("Hidden quests")
     L[#L + 1] = Toggle("Learn from quest givers", function() return F("LearnGiversOn") end, function() F("LearnGiversToggle") end,
@@ -1481,6 +1483,8 @@ SlashCmdList.ROUTELITE = function(msg)
     F("DungeonMapCommand", arg)
   elseif cmd == "forever" then
     if RL.ForeverCommand then RL.ForeverCommand(arg) end
+  elseif cmd == "season" then
+    if RL.SeasonCommand then RL.SeasonCommand(arg) end
   elseif cmd == "camp" then
     if RL.CampCommand then RL.CampCommand(arg) end
   elseif cmd == "fromlog" then

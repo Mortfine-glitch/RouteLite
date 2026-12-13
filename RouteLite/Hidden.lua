@@ -151,7 +151,7 @@ function RL.LearnFromGiver(event)
   for _, e in ipairs(r.now) do
     -- a grey quest may only be out of sight (the game's low-level quest setting), never learned from
     local grey = RL.QuestIsGrey and RL.QuestIsGrey(RL.QuestLevelOf(e), level)
-    if not grey and level >= (e.lvl or 0) and not IsOffered(o, e.id) then missing[#missing + 1] = e.id end
+    if not grey and not e.season and level >= (e.lvl or 0) and not IsOffered(o, e.id) then missing[#missing + 1] = e.id end
   end
   for _, id in ipairs(missing) do RL.QuestHide(id, "giver", name) end
 end

@@ -1,4 +1,4 @@
-RouteLite 0.48.2  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.48.3  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,12 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.48.3   Holiday quests only during their holiday. Winter Veil, Hallow's End, Darkmoon Faire, Lunar
+                  Festival, Midsummer, Love is in the Air and Children's Week quests leave the quest list, the arrow
+                  and the map while the game's calendar says the event is not running. Until the calendar answers,
+                  they show once you meet their giver. Settings > Quests > "Seasonal quests": only during the event
+                  (default) or always. /rlite season says which holidays run today.
+
   New in 0.48.2   Forever's own numbers. Quest item drop rates measured on WoW Forever (762 items, from
                   ForeverDB.net) replace the Classic ones in the quest tooltips ("69% drop on Forever"); a mob's
                   tooltip says its drop chance, an item's tooltip lists where it drops, and the route sends you to
