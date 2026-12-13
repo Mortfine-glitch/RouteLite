@@ -28,10 +28,25 @@ function RL.IsExcludedQuestName(name)
   return false
 end
 
+-- 0.48.1: quests WoW Forever does not have (Data/Forever.lua, from DonData: All The Things' Forever data and player
+-- reports). On by default; /rlite forever show | hide.
+function RL.ForeverFilterOn() return not (RouteLiteDB and RouteLiteDB.showNotForever == true) end
+function RL.NotInForever(id)
+  local f = RL.DATA and RL.DATA.FOREVER
+  return f ~= nil and RL.ForeverFilterOn() and f.gone[id] ~= nil
+end
+local foreverOut = 0
+function RL.ForeverOutCount() return foreverOut end
+
 local cache = {}
 function RL.IsExcludedQuest(lib, id)
+  if RL.NotInForever(id) then
+    if cache[id] == nil then foreverOut = foreverOut + 1; cache[id] = "f" end
+    return true
+  end
   if not RL.ExclusionsOn() then return false end
   local c = cache[id]
+  if c == "f" then c = nil end
   if c ~= nil then return c end
   local ok, name = pcall(lib.Quest.name, id)
   c = (ok and RL.IsExcludedQuestName(name)) or false
@@ -41,6 +56,23 @@ end
 
 function RL.IsExcludedNpcName(name)
   return RL.ExclusionsOn() and type(name) == "string" and NPC_NAMES[name] == true
+end
+
+function RL.ForeverCommand(arg)
+  local sub = (arg or ""):match("^%s*(%S*)")
+  local f = RL.DATA and RL.DATA.FOREVER
+  if sub == "show" or sub == "hide" then
+    if RouteLiteDB then RouteLiteDB.showNotForever = (sub == "show") or nil end
+    for k in pairs(cache) do cache[k] = nil end
+    foreverOut = 0
+    if RL.AvailRebuild then RL.AvailRebuild() end
+    if RL.PlacesReset then RL.PlacesReset() end
+    if RL.DungeonsReset then RL.DungeonsReset() end
+  end
+  local n = 0
+  for _ in pairs((f and f.gone) or {}) do n = n + 1 end
+  RL.Print(("Quests WoW Forever does not have: %s (%d in the data, from DonData). Forever's own quest givers: %s. /rlite forever show | hide"):format(
+    RL.ForeverFilterOn() and "hidden" or "shown", n, RL.ForeverFilterOn() and "used" or "not used"))
 end
 
 function RL.ExclusionsCommand(arg)

@@ -50,3 +50,9 @@ FlightTimes.lua (0.48) gives how long each flight takes in WoW Forever, from fli
 flight masters' names. It was converted by RouteLite's tools/flighttimes.py from the Classic Era and WoW Forever tables
 of the addon InFlight's Defaults.lua (TotalPackage, Deranjata, LudiusMaximus), under the MIT licence; a copy of that
 licence is in InFlight-LICENSE.txt next to this file. The flights you time yourself always win over these.
+
+Forever.lua (0.48.1) lists the quests of this data that WoW Forever does not have, and the quest givers Forever
+changed. It was built by RouteLite's tools/foreverquests.py from DonData (github.com/WoW-Forever-Addons/dondata, by
+DonCoohd, MIT): its Forever quest list from All The Things (MIT, licence in ATT-LICENSE.txt) and its Extra_Quests
+file (GPLv3: quests All The Things lacks, from the CMaNGOS classic-db, ForeverDB and player recordings, and quests
+players reported their giver never offers). /rlite forever show brings the left-out quests back.

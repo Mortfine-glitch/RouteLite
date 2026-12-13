@@ -66,6 +66,12 @@ local function Read(kind, id, pos)
   end
   local row = STORE[kind][id]
   local v = row and row[pos]
+  -- 0.48.1: the quest givers WoW Forever changed (Forever.lua, from DonData), objects and items kept
+  if kind == "Quest" and pos == 2 and D.FOREVER and D.FOREVER.givers[id] and RL.ForeverFilterOn and RL.ForeverFilterOn() then
+    local out = { D.FOREVER.givers[id] }
+    if type(v) == "table" then out[2], out[3] = v[2], v[3] end
+    return out
+  end
   if v ~= nil and PACKED[kind] == pos then
     local cache = unpacked[kind]
     local c = cache[id]
