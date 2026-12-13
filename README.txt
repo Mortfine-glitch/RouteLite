@@ -1,4 +1,4 @@
-RouteLite 0.47.9  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.48.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,13 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.48.0   Flight times built in: every flight of WoW Forever has its time from the start (from the addon
+                  InFlight, MIT licence), so the arrow counts a flight down and the trip planner weighs it right
+                  without timing it first. Your own timed flights still win. New helpers (Settings > Helpers):
+                  a round campfire icon counts down the minute until Camp Benefits start and chat warns you 5
+                  minutes before they end; a sleeping bag icon shows Well Rested filling up and says when it
+                  reaches 3% (/rlite camp target N to change it, /rlite camp test to place the icons).
+
   New in 0.47.9   Route from your quest log: turn on "Plan from my quest log" (Route tab, or Settings > Guide &
                   route, or /rlite fromlog). RouteLite lists every zone and city your log quests still need, in the
                   best travel order, and plans their objectives and turn-ins without new pickups ("Pick up quests on

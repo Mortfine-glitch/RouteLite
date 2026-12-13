@@ -45,3 +45,8 @@ the game's own dungeon map tiles. These positions come from Dungeon Journal by E
 with the author's permission (thank you!). They were converted by RouteLite's tools/djmaps.py; no image or code of Dungeon
 Journal is included. The idea of finding a dungeon's map by its name and map art, and of drawing dungeon maps in a
 window of their own on Forever, also comes from Dungeon Journal.
+
+FlightTimes.lua (0.48) gives how long each flight takes in WoW Forever, from flight master to flight master, and the
+flight masters' names. It was converted by RouteLite's tools/flighttimes.py from the Classic Era and WoW Forever tables
+of the addon InFlight's Defaults.lua (TotalPackage, Deranjata, LudiusMaximus), under the MIT licence; a copy of that
+licence is in InFlight-LICENSE.txt next to this file. The flights you time yourself always win over these.

@@ -123,6 +123,7 @@ extra = {
  "0.47.3 barre a tirer (reglages)": "S = RL.SettingsOpen('helpers'); local b = S.scrollBar; if b and b.shown then b.hit._top = 500; CURSOR_Y = 500 - b.h / 2; b.hit._s.OnMouseDown(b.hit, 'LeftButton'); CURSOR_Y = 500 - b.trackH; b.hit._s.OnUpdate(b.hit, 0.02); b.hit._s.OnMouseUp(b.hit, 'LeftButton') end",
  "0.47.9 route depuis le journal (onglet Route)": "MAPNOW = 1425; LEVEL = 49; RL.CancelDestination(); LOG = { { isHeader = true, title = 'The Hinterlands' }, { questID = 101, title = 'Hunt the Savages', level = 48 }, { isHeader = true, title = 'Stranglethorn Vale' }, { questID = 201, title = 'The Green Hills of Stranglethorn', level = 40 } }; C_QuestLog.GetNumQuestLogEntries = function() return #LOG end; C_QuestLog.GetInfo = function(i) return LOG[i] end; RL.LogZonesReset(); RL.LogTourReset(); RouteLiteDB.logRoute = true; RL.TrackerShow('route'); RL.TrackerRefresh()",
  "0.47.9 reglages: quetes cachees": "RouteLiteDB.hiddenQuests = { [101] = { how = 'giver', npc = 'Belgrom Rockmaul' }, [201] = { how = 'hand' } }; RL.SettingsOpen('quests')",
+ "0.48.0 icones feu de camp et sac de couchage": "RL.CampCommand('test')",
  "0.37.8 barre de defilement": "RL.WindowOpen('a378', 'Scroll test', function() local t = {} for i = 1, 90 do t[i] = { text = 'A long line of text number ' .. i .. ' that runs to the right edge of the window', right = '99 / 99' } end return t end); RouteLiteWina378._s.OnMouseWheel(RouteLiteWina378, -40)"
 }
 base = open(os.path.join(HERE, 'audit.py')).read()

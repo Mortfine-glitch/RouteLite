@@ -1477,6 +1477,8 @@ SlashCmdList.ROUTELITE = function(msg)
     if RL.RestockCommand then RL.RestockCommand(arg) else Print("Merchant module not loaded.") end
   elseif cmd == "dmap" then
     F("DungeonMapCommand", arg)
+  elseif cmd == "camp" then
+    if RL.CampCommand then RL.CampCommand(arg) end
   elseif cmd == "fromlog" then
     if RL.LogRouteCommand then RL.LogRouteCommand(arg) end
   elseif cmd == "hidden" then
@@ -1526,6 +1528,6 @@ SlashCmdList.ROUTELITE = function(msg)
   elseif cmd == "" and RL.GuideHidden() then
     RL.ShowAll()                                   -- typing /rlite with the window hidden simply brings it back
   else
-    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod [show|hide] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
+    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod [show|hide] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
   end
 end

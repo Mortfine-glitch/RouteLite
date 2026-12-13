@@ -122,12 +122,41 @@ end
 
 local function Key(from, to) return tostring(from) .. " > " .. tostring(to) end
 
--- Seconds a flight takes, from your own measures (the way back counts when only that one was timed); nil when unknown
+-- 0.48.0: built-in times (Data/FlightTimes.lua, from InFlight) by flight master name. The flight map names a flight
+-- master "Crossroads, The Barrens"; the data says "Crossroads": the part before the comma is matched, on your side only.
+local nameIds, nameSide
+local function NodeId(text)
+  if type(text) ~= "string" then return nil end
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  local names = RL.DATA and RL.DATA.FLIGHT_NAMES and side and RL.DATA.FLIGHT_NAMES[side]
+  if not names then return nil end
+  if nameSide ~= side then
+    nameIds, nameSide = {}, side
+    for id, n in pairs(names) do nameIds[n:lower()] = id end
+  end
+  local short = text:match("^(.-),") or text
+  return nameIds[text:lower()] or nameIds[short:lower()]
+end
+
+-- the built-in time of a flight (the way back when only that one is known), nil when the data does not have it
+function RL.FlightTimeBuiltIn(from, to)
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  local t = RL.DATA and RL.DATA.FLIGHT_TIMES and side and RL.DATA.FLIGHT_TIMES[side]
+  if not t then return nil end
+  local a, b = NodeId(from), NodeId(to)
+  if not (a and b) then return nil end
+  return (t[a] and t[a][b]) or (t[b] and t[b][a]) or nil
+end
+
+-- Seconds a flight takes: your own measure first (the way back counts when only that one was timed), else the
+-- built-in time (0.48.0); nil when unknown
 function RL.FlightTime(from, to)
   local t = RouteLiteDB and RouteLiteDB.flightTimes
-  if type(t) ~= "table" then return nil end
-  local e = t[Key(from, to)] or t[Key(to, from)]
-  return (type(e) == "table" and tonumber(e.s)) or nil
+  if type(t) == "table" then
+    local e = t[Key(from, to)] or t[Key(to, from)]
+    if type(e) == "table" and tonumber(e.s) then return tonumber(e.s) end
+  end
+  return RL.FlightTimeBuiltIn(from, to)
 end
 
 local function CurrentNode()
@@ -178,7 +207,8 @@ function RL.FlightTick()
         e.s = (e.s * n + secs) / (n + 1); e.n = n + 1
       else
         t[Key(f.from, f.to)] = { s = secs, n = 1 }
-        RL.Print(("Flight %s to %s: %s. Recorded: next time the arrow counts it down."):format(f.from, f.to, RL.Clock and RL.Clock(secs) or math.floor(secs)))
+        -- a flight the built-in times already knew is recorded quietly
+        if not RL.FlightTimeBuiltIn(f.from, f.to) then RL.Print(("Flight %s to %s: %s. Recorded: next time the arrow counts it down."):format(f.from, f.to, RL.Clock and RL.Clock(secs) or math.floor(secs))) end
       end
       local fl = DB()
       if fl then fl.version = (fl.version or 0) + 1 end    -- the planner rebuilds its flight links with the real time
@@ -367,8 +397,13 @@ function RL.FlightsCommand(arg)
   end
   local timed = 0
   for _ in pairs((RouteLiteDB and RouteLiteDB.flightTimes) or {}) do timed = timed + 1 end
-  RL.Print(("Flight paths: %d place%s known, %d flight%s recorded, %d timed. %s"):format(nodes, nodes == 1 and "" or "s", edges, edges == 1 and "" or "s",
-    timed, (NumTaxiNodes and TaxiNodeGetType) and "Open a flight master to record more." or "This client does not offer the flight map to addons."))
+  local built = 0
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  for _, row in pairs((RL.DATA and RL.DATA.FLIGHT_TIMES and side and RL.DATA.FLIGHT_TIMES[side]) or {}) do
+    for _ in pairs(row) do built = built + 1 end
+  end
+  RL.Print(("Flight paths: %d place%s known, %d flight%s recorded, %d timed by you, %d built-in times. %s"):format(nodes, nodes == 1 and "" or "s", edges, edges == 1 and "" or "s",
+    timed, built, (NumTaxiNodes and TaxiNodeGetType) and "Open a flight master to record more." or "This client does not offer the flight map to addons."))
 end
 
 function RL.HearthCommand(arg)

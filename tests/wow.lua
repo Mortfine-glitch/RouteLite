@@ -167,6 +167,11 @@ function CreateFrame(kind, name, parent, template)
   function f:SetScale(s) self._scale = s end
   function f:GetScale() return self._scale or 1 end
   function f:SetHitRectInsets() end
+  -- 0.48.0: cooldown rings (Camp.lua)
+  function f:SetCooldown(s, d) self._cd = { s, d } end
+  function f:SetHideCountdownNumbers() end
+  function f:SetDrawEdge() end
+  function f:GetCenter() return 500, 400 end
   function f:SetPropagateKeyboardInput() end
   function f:GetChildren() return table.unpack(self._kids or {}) end
   function f:GetRegions() return table.unpack(self._children or {}) end

@@ -10,8 +10,9 @@
 local _, RL = ...
 
 local DEFAULTS = { xpbar = true, tips = true, giver = true, plates = true, sell = true, repair = true, restock = true, warn = true,
-                   timed = true, rares = true, rareSound = true, ahtips = true, ahsell = true }
-local ORDER = { "xpbar", "tips", "giver", "plates", "sell", "repair", "restock", "warn", "timed", "rares", "rareSound", "ahtips", "ahsell" }
+                   timed = true, rares = true, rareSound = true, ahtips = true, ahsell = true,
+                   campfire = true, sleepbag = true }
+local ORDER = { "xpbar", "tips", "giver", "plates", "sell", "repair", "restock", "warn", "timed", "rares", "rareSound", "campfire", "sleepbag", "ahtips", "ahsell" }
 local LABEL = {
   xpbar = "Quest XP on the game's XP bar", tips = "Quest lines on mob and item tooltips",
   giver = "Quest preview on quest givers",
@@ -19,6 +20,7 @@ local LABEL = {
   restock = "Restock your list at merchants", warn = "Warn when a quest item is sold or deleted",
   timed = "Countdown on timed quests", rares = "Alert when a rare or treasure is near", rareSound = "   with a sound",
   ahtips = "Auction house price on item tooltips", ahsell = "Fill the auction house sell price",
+  campfire = "Campfire countdown", sleepbag = "Sleeping bag progress",
 }
 local TIP = {
   xpbar = "A green part on the game's own XP bar shows the XP of the quests in your log that are ready to turn in. Hover the bar for the numbers. The game's bar is never hidden or changed.",
@@ -32,6 +34,8 @@ local TIP = {
   timed = "The time left on a timed quest, in RouteLite's tracker, with a warning in chat at 5 and 1 minute.",
   rares = "A small box when a rare mob or a treasure shows up on the minimap or on a nameplate. Click it to put the arrow on it.",
   rareSound = "Plays a short sound with the rare alert.",
+  campfire = "Sit at a campfire: a round icon counts down the minute until its benefits start, then warns you in chat 5 minutes before they end.",
+  sleepbag = "Rest in a sleeping bag: a round icon shows your Well Rested percent filling up, and says when it reaches 3%.",
   ahtips = "The price of the latest auction house scan, on one line. Hold Shift: what your stack, everything you own and a full stack are worth.",
   ahsell = "Old auction house only: when you put an item in the sell box, its price is set to the cheapest buyout seen minus 1 copper. The newer auction house (WoW Forever) already suggests the cheapest price by itself.",
 }
