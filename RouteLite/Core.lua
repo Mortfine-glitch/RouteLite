@@ -487,9 +487,22 @@ local function BuildMenu()
     end
   end
   -- 0.41.4: Settings first, then the windows by what they are for
-  button("Settings...", "Settings",
+  local setBtn = button("Settings...", "Settings",
     "Every RouteLite setting in one window, by topic: guide, quest tracker, arrow, quest list, helpers, market, look and more.",
     function() if RL.SettingsOpen then RL.SettingsOpen() end end, true)
+  -- 0.47.9: "Report a bug" shares the Settings line, so the Menu stays as short as it was
+  setBtn:SetWidth(132)
+  do
+    local fs0 = setBtn.GetFontString and setBtn:GetFontString()
+    if fs0 and fs0.SetWidth then fs0:SetWidth(122) end
+    local rb = CreateFrame("Button", "RouteLiteMenuBugButton", menu, "UIPanelButtonTemplate")
+    rb:SetSize(96, 20); rb:SetPoint("TOPLEFT", 146, y + 22); rb:SetText("Report a bug")
+    local fs1 = rb.GetFontString and rb:GetFontString()
+    if fs1 and fs1.SetWidth then fs1:SetWidth(90) end
+    rb:SetScript("OnClick", function() if RL.BugReportOpen then RL.BugReportOpen() end; menu:Hide() end)
+    AddTooltip(rb, "Report a bug",
+      "Opens a ready-made report (version, where you are, your character, the step, recent errors) to copy into Discord or GitHub.")
+  end
   y = y - 4; add(nil, 4)
   header("Leveling", 18)
   button("Quests to do here", "Quest list",
@@ -687,6 +700,21 @@ local function TopicLines(topic)
       "Grey (and green) quests give little XP: hidden from Quests here, the arrow, the map and the giver preview. Your log is never touched.")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end,
       "Prints your zone and how the nearby quests are matched, in chat.", "Show")
+    -- 0.47.9: quests you cannot take, hidden by hand (right-click in the quest list) or learned from their giver
+    L[#L + 1] = Section("Hidden quests")
+    L[#L + 1] = Toggle("Learn from quest givers", function() return F("LearnGiversOn") end, function() F("LearnGiversToggle") end,
+      "When a quest giver does not offer a quest RouteLite expected (you have the level), that quest is hidden for this character.")
+    local hidden = (RL.HiddenQuestList and RL.HiddenQuestList()) or {}
+    if #hidden == 0 then
+      L[#L + 1] = Note("No hidden quests. Right-click a quest in the quest list to hide one you cannot take.")
+    else
+      L[#L + 1] = Action(("Show all %d again"):format(#hidden), function() F("QuestUnhideAll") end,
+        "Brings every hidden quest back into your lists.", "Show all")
+      for _, q in ipairs(hidden) do
+        L[#L + 1] = Action(q.name, function() F("QuestUnhide", q.id) end,
+          q.how == "giver" and ((q.npc or "Its giver") .. " did not offer it to you.") or "You hid it.", "Show")
+      end
+    end
   elseif topic == "Arrow" then
     L[#L + 1] = Toggle("Direction arrow", function() return F("ArrowIsOn") end, function() F("ArrowToggle") end,
       "An arrow pointing at where to go next. Its colour follows the skin.")
@@ -775,6 +803,9 @@ local function TopicLines(topic)
       "General, Whispers, Guild, Party, Loot and Trade/LFG tabs. Your other tabs and the Combat Log are left alone.", "Set up")
     L[#L + 1] = Action("Remove RouteLite chat tabs", function() F("ChatRemove") end, "Closes the Whispers, Guild, Party, Loot and Trade/LFG tabs and puts things back in the main tab.", "Remove")
   elseif topic == "Advanced" then
+    L[#L + 1] = Section("Problems")
+    L[#L + 1] = Action("Report a bug", function() F("BugReportOpen") end,
+      "A ready-made report (version, where you are, your character, the step, recent errors) to copy into Discord or GitHub.", "Report")
     L[#L + 1] = Section("Checks")
     L[#L + 1] = Action("Check route names", function() F("CheckRoute") end, "Checks every quest and NPC name the route uses. Result in chat.", "Check")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end, "Your zone and how nearby quests are matched, in chat.", "Show")
@@ -1456,6 +1487,10 @@ SlashCmdList.ROUTELITE = function(msg)
     if RL.RestockCommand then RL.RestockCommand(arg) else Print("Merchant module not loaded.") end
   elseif cmd == "dmap" then
     F("DungeonMapCommand", arg)
+  elseif cmd == "hidden" then
+    if RL.HiddenCommand then RL.HiddenCommand(arg) end
+  elseif cmd == "bug" or cmd == "report" then
+    if RL.BugReportOpen then RL.BugReportOpen() end
   elseif cmd == "chat" then
     F("ChatCommand", arg)
   elseif cmd == "mem" or cmd == "memory" then

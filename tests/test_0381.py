@@ -65,5 +65,6 @@ ok("each quest line of Quests here has a tooltip", lua("ROW ~= nil"))
 run("ROW.questId = 7; ROW.questName = 'Kobold Camp Cleanup'; ROW._s.OnEnter(ROW)")
 ok("   hovering a kill quest lists its mobs and XP", lua("TT[1]") == "Kobold Camp Cleanup" and lua("TT[2]").startswith("Kill 10"), lua("TT[2]"))
 run("TT = {}; ROW.questId = 783; ROW._s.OnEnter(ROW)")
-ok("   nothing for a quest with no kills", lua("#TT") == 0)
+# 0.47.9: every quest line now has a tooltip (right-click to hide), but no kill lines for a quest with no kills
+ok("   nothing for a quest with no kills", not any(str(lua("TT[%d]" % i) or "").startswith("Kill") for i in range(1, 6)), lua("#TT"))
 summary()

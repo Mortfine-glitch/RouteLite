@@ -256,6 +256,8 @@ end
 
 local function Status(e, level, done, inlog)
   if done[e.id] or inlog[e.id] then return "have" end
+  -- 0.47.9: a quest you hid, or that its giver did not offer you (Hidden.lua): gone from every list, the arrow and the map
+  if RL.QuestHidden and RL.QuestHidden(e.id) then return "hidden" end
   if e.maxLvl > 0 and level > e.maxLvl then return "toohigh" end
   if e.skill and not RL.HasQuestSkill(e.skill) then return "skill" end
   for _, x in ipairs(e.excl) do if done[x] or inlog[x] then return "excl" end end
@@ -669,7 +671,13 @@ local function EnsureUI()
     b.text:SetPoint("LEFT"); b.text:SetJustifyH("LEFT"); b.text:SetWidth(RL.BLOCK_W - 94); b.text:SetWordWrap(false)
     b.xp = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.xp:SetPoint("RIGHT"); b.xp:SetJustifyH("RIGHT"); b.xp:SetWidth(74)
-    b:SetScript("OnClick", function(self)
+    if b.RegisterForClicks then b:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    b:SetScript("OnClick", function(self, button)
+      -- 0.47.9: right-click a quest you cannot take: it is hidden for this character (Settings > Quests to undo)
+      if button == "RightButton" then
+        if self.questId and RL.QuestHide then RL.QuestHide(self.questId, "hand") end
+        return
+      end
       if self.target and RL.SetManualWaypoint then
         local txt = self.text and self.text.GetText and self.text:GetText()
         if type(txt) == "string" then txt = (txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) else txt = nil end
@@ -680,12 +688,14 @@ local function EnsureUI()
     end)
     -- 0.38.1: hover a quest that has you kill mobs for their XP per kill
     b:SetScript("OnEnter", function(self)
-      if not (self.questId and GameTooltip and RL.XPEnabled() and RL.QuestKillLines) then return end
-      local lines = RL.QuestKillLines(self.questId)
-      if not lines then return end
+      if not (self.questId and GameTooltip) then return end
+      local lines = RL.XPEnabled() and RL.QuestKillLines and RL.QuestKillLines(self.questId)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.questName or "Quest", 1, 0.82, 0)
-      for _, l in ipairs(lines) do GameTooltip:AddLine(l, 1, 1, 1, true) end
-      GameTooltip:AddLine("XP per kill at your level, without rested XP.", 0.6, 0.6, 0.6, true)
+      if lines then
+        for _, l in ipairs(lines) do GameTooltip:AddLine(l, 1, 1, 1, true) end
+        GameTooltip:AddLine("XP per kill at your level, without rested XP.", 0.6, 0.6, 0.6, true)
+      end
+      GameTooltip:AddLine("Right-click: hide this quest (you cannot take it).", 0.6, 0.6, 0.6, true)
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
