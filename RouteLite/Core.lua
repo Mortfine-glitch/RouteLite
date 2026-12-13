@@ -660,6 +660,12 @@ local function TopicLines(topic)
     L[#L + 1] = Toggle("Dungeon mode", function() return F("DungeonModeEnabled") end, function() F("DungeonModeToggle") end,
       "Inside a dungeon, your tracker shows only that dungeon's quests.")
     L[#L + 1] = Action("Restart the guide", function() GoTo(1) end, "Goes back to step 1 of the route you are on.", "Restart")
+    -- 0.47.9
+    L[#L + 1] = Section("Route from my quest log")
+    L[#L + 1] = Toggle("Plan from my quest log", function() return F("LogRouteOn") end, function() F("LogRouteToggle") end,
+      "The route goes through every zone your log quests need, in the best travel order, and does their objectives and turn-ins.")
+    L[#L + 1] = Toggle("Pick up quests on the way", function() return F("LogPickupsOn") end, function() F("LogPickupsToggle") end,
+      "With the route from your log: also take the new quests whose giver is close to where the route goes.")
     L[#L + 1] = Section("Start routes (levels 1-" .. tostring(RL.START_ROUTE_MAX or 12) .. ")")
     local keys = {}
     for k in pairs(RL.routes or {}) do if RL.RouteForMySide(k) then keys[#keys + 1] = k end end
@@ -687,6 +693,21 @@ local function TopicLines(topic)
       "Grey (and green) quests give little XP: hidden from Quests here, the arrow, the map and the giver preview. Your log is never touched.")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end,
       "Prints your zone and how the nearby quests are matched, in chat.", "Show")
+    -- 0.47.9: quests you cannot take, hidden by hand (right-click in the quest list) or learned from their giver
+    L[#L + 1] = Section("Hidden quests")
+    L[#L + 1] = Toggle("Learn from quest givers", function() return F("LearnGiversOn") end, function() F("LearnGiversToggle") end,
+      "When a quest giver does not offer a quest RouteLite expected (you have the level), that quest is hidden for this character.")
+    local hidden = (RL.HiddenQuestList and RL.HiddenQuestList()) or {}
+    if #hidden == 0 then
+      L[#L + 1] = Note("No hidden quests. Right-click a quest in the quest list to hide one you cannot take.")
+    else
+      L[#L + 1] = Action(("Show all %d again"):format(#hidden), function() F("QuestUnhideAll") end,
+        "Brings every hidden quest back into your lists.", "Show all")
+      for _, q in ipairs(hidden) do
+        L[#L + 1] = Action(q.name, function() F("QuestUnhide", q.id) end,
+          q.how == "giver" and ((q.npc or "Its giver") .. " did not offer it to you.") or "You hid it.", "Show")
+      end
+    end
   elseif topic == "Arrow" then
     L[#L + 1] = Toggle("Direction arrow", function() return F("ArrowIsOn") end, function() F("ArrowToggle") end,
       "An arrow pointing at where to go next. Its colour follows the skin.")
@@ -1456,6 +1477,10 @@ SlashCmdList.ROUTELITE = function(msg)
     if RL.RestockCommand then RL.RestockCommand(arg) else Print("Merchant module not loaded.") end
   elseif cmd == "dmap" then
     F("DungeonMapCommand", arg)
+  elseif cmd == "fromlog" then
+    if RL.LogRouteCommand then RL.LogRouteCommand(arg) end
+  elseif cmd == "hidden" then
+    if RL.HiddenCommand then RL.HiddenCommand(arg) end
   elseif cmd == "chat" then
     F("ChatCommand", arg)
   elseif cmd == "mem" or cmd == "memory" then
@@ -1501,6 +1526,6 @@ SlashCmdList.ROUTELITE = function(msg)
   elseif cmd == "" and RL.GuideHidden() then
     RL.ShowAll()                                   -- typing /rlite with the window hidden simply brings it back
   else
-    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod [show|hide] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
+    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod [show|hide] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
   end
 end

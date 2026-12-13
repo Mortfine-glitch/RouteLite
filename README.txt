@@ -1,4 +1,4 @@
-RouteLite 0.47.8  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.47.9  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,15 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.47.9   Route from your quest log: turn on "Plan from my quest log" (Route tab, or Settings > Guide &
+                  route, or /rlite fromlog). RouteLite lists every zone and city your log quests still need, in the
+                  best travel order, and plans their objectives and turn-ins without new pickups ("Pick up quests on
+                  the way" adds only the givers close to the route). When nothing of your log is left where you are,
+                  the trip to the next zone starts by itself. Grey quests and quests with no known spot are listed
+                  apart. Also: right-click a quest in the quest list to hide one you cannot take, and RouteLite
+                  hides a quest by itself when its giver does not offer it to you (Settings > Quests > Hidden
+                  quests to bring them back, /rlite hidden).
+
   New in 0.47.8   Fix: the map pin from a quest line you clicked stayed on the map. When you reached the spot before
                   the objective was done, the arrow let go and nothing removed the pin afterwards. Now a quest line's
                   pin stays while you work there and goes when that objective is done, a quest giver's pin goes once

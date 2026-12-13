@@ -455,6 +455,7 @@ local function UnusedQuests(plan)
     if not used[q.id] then
       local grey = RL.QuestIsGrey ~= nil and RL.QuestIsGrey(q.level)
       local away = not QuestIsHere(q, hereName, map) and not (d and q.zone == d.name)
+        and not (RL.LogTourHas and RL.LogTourHas(q.id))      -- 0.47.9: on the "From my log" tour, it is on your route
       if grey or away then out[#out + 1] = { q = q, grey = grey } end
     end
   end
@@ -548,6 +549,8 @@ local function RouteLines()
   local plan = RL.RoutePlan and RL.RoutePlan()
   local function withCleanup(lines)
     for _, l in ipairs(CleanupLines(plan)) do lines[#lines + 1] = l end
+    -- 0.47.9: the "From my log" tour (or the line that turns it on) closes the Route tab
+    if RL.LogRouteLines then for _, l in ipairs(RL.LogRouteLines()) do lines[#lines + 1] = l end end
     return lines
   end
   if not plan or #plan.legs == 0 then

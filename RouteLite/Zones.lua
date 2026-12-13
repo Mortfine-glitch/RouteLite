@@ -294,6 +294,91 @@ function RL.LogZones()
   return byMap
 end
 function RL.LogZonesReset() logCache = nil; questMaps = {} end
+
+-- 0.47.9: for the "From my log" route (LogRoute.lua): the zones AND cities where each log quest still needs you
+-- (objectives, or the turn-in once it is complete). { [map] = { map, zone, n, turnins, grey, xp, ids } }, plus the log
+-- quests that could be placed nowhere. Kept like LogZones: read again 1 s after a log change, every 5 s otherwise.
+local tourCache, PLACES
+function RL.LogTourMaps()
+  local ver = RL.LogVersion and RL.LogVersion() or 0
+  if tourCache then
+    local age = Now() - tourCache.t
+    if age < 1 or (tourCache.ver == ver and age < 5 and tourCache.here == C_Map.GetBestMapForUnit("player")) then return tourCache.v, tourCache.lost end
+  end
+  if not PLACES then
+    PLACES = {}
+    for _, z in ipairs(ZONE_LIST) do PLACES[#PLACES + 1] = z end
+    for _, m in ipairs({ 1454, 1458, 1456, 1453, 1455, 1457 }) do PLACES[#PLACES + 1] = CITY[m] end
+  end
+  local byMap, lost, level = {}, {}, UnitLevel("player")
+  local here = RL.ZoneOfMap(C_Map.GetBestMapForUnit("player"))
+  for _, q in ipairs((RL.TrackerQuests and RL.TrackerQuests()) or {}) do
+    local qk = "T" .. q.id .. ":" .. (q.complete and 1 or 0) .. ":" .. (q.zone or "")
+    local maps = questMaps[qk]
+    if not maps then
+      maps = {}
+      for _, z in ipairs(PLACES) do
+        if RL.ForMySide(z.side) and LogWorkIn(q, z) then maps[#maps + 1] = z.map end
+      end
+      questMaps[qk] = maps
+    end
+    if #maps == 0 then lost[#lost + 1] = q end
+    -- one zone per quest: a mob or an item found all over the world would put it in every zone. The zone you are in
+    -- when it works there, else the zone of its log header, else the zone with the most spots for it.
+    local pick
+    for _, m in ipairs(maps) do if m == here then pick = m end end
+    if not pick and q.zone then
+      local hm = RL.MapByName(q.zone)
+      for _, m in ipairs(maps) do if m == hm then pick = m end end
+    end
+    if not pick and #maps > 0 then
+      local pk = "P" .. qk
+      pick = questMaps[pk]
+      if not pick then
+        local best = -1
+        for _, m in ipairs(maps) do
+          local n = 0
+          if q.complete then
+            local t = RL.QuestTurnIn and RL.QuestTurnIn(q.id, m)
+            n = t and t.pts and #t.pts or 0
+          else
+            for _, sp in pairs((RL.QuestSpots and RL.QuestSpots(q.id, m)) or {}) do n = n + ((type(sp) == "table" and sp.pts and #sp.pts) or 0) end
+          end
+          if n > best then best, pick = n, m end
+        end
+        questMaps[pk] = pick
+      end
+    end
+    local grey = RL.QuestIsGrey ~= nil and (q.level or 0) > 0 and RL.QuestIsGrey(q.level, level)
+    for _, m in ipairs(pick and { pick } or {}) do
+      local b = byMap[m]
+      if not b then b = { map = m, zone = ZONE_BY_MAP[m] or CITY[m], n = 0, turnins = 0, grey = 0, xp = 0, ids = {} }; byMap[m] = b end
+      if grey then b.grey = b.grey + 1
+      else
+        b.n = b.n + 1
+        b.ids[#b.ids + 1] = q.id
+        if q.complete then b.turnins = b.turnins + 1 end
+        b.xp = b.xp + (RL.QuestXPRaw and RL.QuestXPRaw(q.id, q.level, level) or 0)
+      end
+    end
+  end
+  tourCache = { ver = ver, t = Now(), v = byMap, lost = lost, here = C_Map.GetBestMapForUnit("player") }
+  return byMap, lost
+end
+function RL.LogTourReset() tourCache = nil end
+
+-- the zone or city a map belongs to (a cave, a building or a town with a map of its own reports its own map ID)
+function RL.ZoneOfMap(map)
+  local m, hops = map, 0
+  while m and m ~= 0 and hops < 8 do
+    if ZONE_BY_MAP[m] or CITY[m] then return m end
+    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(m)
+    m = info and info.parentMapID
+    hops = hops + 1
+  end
+  return map
+end
+function RL.PlaceInfo(map) return ZONE_BY_MAP[map] or CITY[map] end
 function RL.LogInZone(map) return map and RL.LogZones()[map] or nil end
 
 -- "(2 in log)" after a zone's name

@@ -69,11 +69,25 @@ local function BuildStops(map)
     end
   end
 
+  -- 0.47.9: "From my log" (LogRoute.lua): no new pickups, or (option) only givers close to the stops of your log
+  local fromLog = RL.LogRouteOn and RL.LogRouteOn()
+  local onTheWay
+  if fromLog and RL.LogPickupsOn and RL.LogPickupsOn() then
+    local pts = {}
+    for _, st in ipairs(stops) do for _, c in ipairs(st.cands or {}) do pts[#pts + 1] = c end end
+    onTheWay = function(e)
+      for _, c in ipairs(pts) do
+        if math.abs(c[1] - e.x) < 6 and math.abs(c[2] - e.y) < 6 then return true end
+      end
+      return false
+    end
+  end
+
   -- 2) quests available here (same scope as the "Available Now" list), planned as pick up -> objectives -> turn in
-  if RL.AvailGather then
+  if RL.AvailGather and (not fromLog or onTheWay) then
     for _, it in ipairs(RL.AvailGather("now")) do
       local e = it.e
-      if it.st == "ok" and not it.hard and not skipped[e.id] then
+      if it.st == "ok" and not it.hard and not skipped[e.id] and (not onTheWay or onTheWay(e)) then
         local title = RL.AvailQuestName and RL.AvailQuestName(e) or ("Quest " .. e.id)
         local pickup = add({ kind = "available", quest = e.id, title = title, npc = e.npc, cands = { { e.x, e.y } }, deps = {}, xp = RL.QuestXPById(e.id, e.lvl) })
         QuestChain(add, e.id, title, e.lvl, pickup, nil, false, map)
