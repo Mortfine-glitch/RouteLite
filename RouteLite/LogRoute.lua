@@ -88,8 +88,26 @@ end
 local lastAuto
 function RL.LogRouteUpdate(force)
   if not RL.LogRouteOn() then return end
-  if RL.JourneyActive and RL.JourneyActive() then return end
   local map = C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+  if RL.JourneyActive and RL.JourneyActive() then
+    -- 0.54.2: a trip this route started by itself is dropped as soon as the zone you are in has log quests to do
+    -- (Jacob: questing in Azshara while it kept sending him to Un'Goro). A trip you picked yourself stays.
+    local d = RouteLiteDB and RouteLiteDB.dest
+    if not (map and d and d.auto) then return end
+    local t = RL.LogTour()
+    local first = t.order[1]
+    if first and first.map == t.here and d.map ~= t.here then
+      RouteLiteDB.dest = nil
+      lastAuto = tostring(t.here) .. ">" .. tostring(d.map)
+      if RL.AvailSetShown then RL.AvailSetShown(true) end
+      if RL.ArrowRetarget then pcall(RL.ArrowRetarget) end
+      if RL.Refresh then pcall(RL.Refresh) end
+      if RL.TrackerRefresh then pcall(RL.TrackerRefresh) end
+      RL.Print(("From your log: %d quest%s to do here first. The trip to %s comes back when they are done.")
+        :format(first.n, first.n == 1 and "" or "s", d.name or "the next zone"))
+    end
+    return
+  end
   if not map then return end                       -- inside an instance: nothing to plan
   local t = RL.LogTour()
   local nextB = t.order[1]
@@ -100,7 +118,10 @@ function RL.LogRouteUpdate(force)
   local z = nextB.zone or { map = nextB.map, name = RL.MapName(nextB.map), min = 1, max = 60 }
   RL.Print(("From your log: nothing left to do here. Next: %s (%d quest%s%s)."):format(z.name, nextB.n, nextB.n == 1 and "" or "s",
     nextB.turnins > 0 and (", " .. nextB.turnins .. " to turn in") or ""))
-  if RL.SetDestination then RL.SetDestination(z) end
+  if RL.SetDestination then
+    RL.SetDestination(z)
+    if RouteLiteDB and RouteLiteDB.dest then RouteLiteDB.dest.auto = true end     -- 0.54.2: started by the route itself
+  end
 end
 
 local pending = false

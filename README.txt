@@ -1,4 +1,4 @@
-RouteLite 0.54.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.54.2  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,9 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.54.2   "Plan from my quest log": a trip the route started by itself is dropped as soon as the zone
+                  you are in has log quests to do (it kept sending you to the next zone). A trip you pick stays.
+
   New in 0.54.1   Disenchant results now show for every enchanter: when the game writes "Disenchantable" on the
                   tooltip, that is enough. /rlite de [item] says what RouteLite sees.
                   Market list: the change is from the middle price of the days before, so one odd cheap day no
