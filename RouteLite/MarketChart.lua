@@ -42,6 +42,13 @@ function RL.MarketViewData()
         local cached = not (C_Item and C_Item.IsItemDataCachedByID) or C_Item.IsItemDataCachedByID(id)
         local n, qq
         if cached and GetItemInfo then n, _, qq = GetItemInfo(id) end
+        -- 0.54.1: items the game has no name for yet (Forever's own items, like 254034): the auction house knows it
+        if (not n or n == "") and C_AuctionHouse and C_AuctionHouse.GetItemKeyInfo then
+          local ok, info = pcall(C_AuctionHouse.GetItemKeyInfo, { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 })
+          if ok and type(info) == "table" and type(info.itemName) == "string" and info.itemName ~= "" then
+            n, qq = info.itemName, info.quality
+          end
+        end
         if n and n ~= "" then
           name, q = n, qq or q
           realm.items[id] = RL.MarketEncode(name, q, days)
@@ -49,13 +56,21 @@ function RL.MarketViewData()
           known = false
         end
       end
-      local pct = (#days > 1 and first > 0) and (last - first) * 100 / first or 0
-      local most = 0
-      for _, d in ipairs(days) do most = math.max(most, d[6] or 0) end
+      -- 0.54.1: the change is from the middle price of the days before (one odd cheap day no longer makes +400%)
+      local prev = {}
+      for i = 1, #days - 1 do prev[#prev + 1] = days[i][5] end
+      table.sort(prev)
+      local base = #prev > 0 and prev[math.floor((#prev + 1) / 2)] or first
+      local pct = (#days > 1 and base > 0) and (last - base) * 100 / base or 0
+      local listed = {}
+      for _, d in ipairs(days) do listed[#listed + 1] = d[6] or 0 end
+      table.sort(listed)
+      local midListed = listed[math.floor((#listed + 1) / 2)] or 0
+      -- too little to trust the change: under 3 days (new), usually under 3 listed (rare), or a jump of 300% or more (spike)
+      local thin = (#days < 3 and "new") or (midListed < 3 and "rare") or (math.abs(pct) >= 300 and "spike") or nil
       data[#data + 1] = { id = id, name = known and name or ("item " .. id), noname = not known or nil, q = q or 1, days = days,
-                          cls = cls, sub = sub, last = last, pct = pct,
-                          -- 0.54: too little to trust the change: under 3 days, under 3 listed, or a 500% jump
-                          thin = (#days < 3 or most < 3 or math.abs(pct) >= 500) or nil }
+                          cls = cls, sub = sub, last = last, pct = pct, thin = thin,
+                          weekPct = (#days > 1 and first > 0) and (last - first) * 100 / first or 0 }
     end
   end
   return data
@@ -64,7 +79,7 @@ end
 local SORTS = {
   name = function(a, b) if a.name ~= b.name then return a.name < b.name end return a.id < b.id end,
   moves = function(a, b)
-    local x, y = a.thin and 0 or math.abs(a.pct), b.thin and 0 or math.abs(b.pct)
+    local x, y = (a.thin or a.noname) and -1 or math.abs(a.pct), (b.thin or b.noname) and -1 or math.abs(b.pct)
     if x ~= y then return x > y end
     return a.name < b.name
   end,
@@ -274,12 +289,12 @@ function RL.MarketScanClick(button)
   RL.MarketCatScan(); return "cat"
 end
 
--- the change shown in the list: grey when small, "new" when there is too little to say (fewer than 3 days, under 3
--- listed, or a jump of 500% or more, which comes from one odd listing)
+-- the change shown in the list: grey when small; "new" (under 3 days), "rare" (usually under 3 listed) or "spike" (300%
+-- or more) when there is too little to trust it. Those go last when sorting by moves.
 function RL.MarketMoveText(it)
   if not it then return "" end
-  if it.thin then return "|cff7fb8e0new|r" end
-  local p = math.floor(it.pct + (it.pct >= 0 and 0.5 or -0.5))
+  if it.thin then return "|cff7fb8e0" .. (it.thin == true and "new" or it.thin) .. "|r" end
+  local p = math.floor(math.abs(it.pct) + 0.5) * (it.pct < 0 and -1 or 1)
   local col = math.abs(it.pct) < 5 and "|cff6f6858" or (it.pct > 0 and "|cff7ee07e" or "|cffe07a6a")
   return ("%s%s%d%%|r"):format(col, p > 0 and "+" or "", p)
 end
@@ -523,7 +538,7 @@ local function DrawGraph(v, it, style)
   local function Y(p) return bot + (p - lo) / (hi - lo) * (top - bot) end
   local step = (W - L) / n
   local function X(i) return L + (i - 0.5) * step end
-  local up = (it.pct or 0) >= 0
+  local up = (it.weekPct or it.pct or 0) >= 0
   local r, g, b = 0.49, 0.88, 0.49
   if not up then r, g, b = 0.88, 0.48, 0.42 end
   for k = 0, 2 do
@@ -613,8 +628,9 @@ local function DrawChart(v, it)
     v.name:SetText(("|cff%s%s|r"):format(QCOL[it.q] or "ffffff", it.name))
     v.price:SetText(Coins(it.last))
     if #days > 1 then
-      local col = it.pct >= 0 and "|cff7ee07e+" or "|cffe07a6a"
-      v.change:SetText(("%s%.1f%%|r |cff9d9d9d%s|r"):format(col, it.pct, #days >= DAYS and "this week" or ("over " .. #days .. " days")))
+      local wp = it.weekPct or it.pct
+      local col = wp >= 0 and "|cff7ee07e+" or "|cffe07a6a"
+      v.change:SetText(("%s%.1f%%|r |cff9d9d9d%s|r"):format(col, wp, #days >= DAYS and "this week" or ("over " .. #days .. " days")))
     else
       v.change:SetText("|cff9d9d9done day so far|r")
     end
@@ -732,11 +748,15 @@ local asked, nameWait = {}, false
 function RL.MarketAskName(id)
   if asked[id] then return end
   asked[id] = true
+  if C_AuctionHouse and C_AuctionHouse.GetItemKeyInfo then
+    pcall(C_AuctionHouse.GetItemKeyInfo, { itemID = id, itemLevel = 0, itemSuffix = 0, battlePetSpeciesID = 0 })
+  end
   if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id)
   elseif GetItemInfo then GetItemInfo(id) end
 end
 local nameEv = CreateFrame("Frame")
 pcall(nameEv.RegisterEvent, nameEv, "GET_ITEM_INFO_RECEIVED")
+pcall(nameEv.RegisterEvent, nameEv, "ITEM_KEY_ITEM_INFO_RECEIVED")      -- 0.54.1: names the auction house sends
 nameEv:SetScript("OnEvent", function(_, _, id)
   if not (id and asked[id]) or nameWait then return end
   nameWait = true

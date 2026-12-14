@@ -18,6 +18,10 @@ INSTALL (2 minutes)
 WHAT YOU GET
   New in 0.54.1   Disenchant results now show for every enchanter: when the game writes "Disenchantable" on the
                   tooltip, that is enough. /rlite de [item] says what RouteLite sees.
+                  Market list: the change is from the middle price of the days before, so one odd cheap day no
+                  longer makes +400%. Jumps of 300% or more say "spike", items usually listed once or twice say
+                  "rare"; both go after the real moves. Items the game has no name for (Forever's own items)
+                  take their name from the auction house.
 
   New in 0.54.0   A clean look. Buttons are flat and take the skin's colours in every window (Settings > Look >
                   Flat buttons brings the game's red buttons back). The Menu is a list of rows with short hints.

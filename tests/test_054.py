@@ -21,7 +21,7 @@ g, s, c = lua("RL.MarketCoinParts(22755)")
 ok("a price is cut in gold, silver and copper columns", clean(g) == "2" and clean(s) == "27" and clean(c) == "55", (g, s, c))
 g, s, c = lua("RL.MarketCoinParts(4000)")
 ok("   no copper: its column stays empty", clean(g) == "" and clean(s) == "40" and c == "", (g, s, c))
-ok("a real move shows its %", clean(lua("(function() for _, it in ipairs(RL.MarketViewData()) do if it.id == 2770 then return RL.MarketMoveText(it) end end end)()")) == "-38%")
+ok("a real move shows its %", clean(lua("(function() for _, it in ipairs(RL.MarketViewData()) do if it.id == 2770 then return RL.MarketMoveText(it) end end end)()")) == "-23%")
 ok("too little data says new, not +100%", clean(lua("(function() for _, it in ipairs(RL.MarketViewData()) do if it.id == 14047 then return RL.MarketMoveText(it) end end end)()")) == "new")
 ok("a small move is grey", "6f6858" in lua("RL.MarketMoveText({ pct = 2.4 })"))
 ok("the header has the price once and the change beside it", "SilverIcon" in lua("V.price:GetText()") and "this week" in clean(lua("V.change:GetText()")), lua("V.change:GetText()"))
@@ -44,6 +44,14 @@ ok("one Scan button: by category when a full scan must wait", lua("RL.MarketScan
 run("RL.MarketCanScan = function() return true end")
 ok("   a full scan when the game allows it", lua("RL.MarketScanClick('LeftButton')") == "full")
 ok("   right-click: always by category", lua("RL.MarketScanClick('RightButton')") == "cat")
+
+run("""for d = 6, 0, -1 do RL.MarketRecord(3590, 'Spiky Thing', 1, d == 0 and 2500 or 500, 20, NOW - d * 86400) end
+for d = 6, 0, -1 do RL.MarketRecord(3591, 'Lonely Thing', 1, 1000 + d, 1, NOW - d * 86400) end
+RL.marketVersion = RL.marketVersion + 1""")
+def mv(i): return clean(lua("(function() for _, it in ipairs(RL.MarketViewData()) do if it.id == %d then return RL.MarketMoveText(it) end end end)()" % i))
+ok("0.54.1: a 400%% jump says spike", mv(3590) == "spike", mv(3590))
+ok("   an item usually listed once says rare", mv(3591) == "rare", mv(3591))
+ok("   by moves they go after the real moves", lua("(function() local l = RL.MarketViewList('', 'moves'); return l[1].id end)()") == 2770)
 
 print("=== flat buttons ===")
 run("""B = CreateFrame('Button', nil, W, 'UIPanelButtonTemplate')

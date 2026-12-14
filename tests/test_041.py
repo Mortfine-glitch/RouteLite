@@ -44,7 +44,7 @@ ok("   price falling: the last day's change is red", "e07a6a" in lua("V.slots[7]
 ok("   with the price and change", "SilverIcon" in lua("V.price:GetText()") and "-37.5%" in clean(lua("V.change:GetText()")), lua("V.change:GetText()"))
 ok("   the week's low and high", "1|TInterface" in lua("V.stats:GetText()") and "60|TInterface" in lua("V.stats:GetText()"), lua("V.stats:GetText()"))
 ok("   prices in coins in the table", "MoneyFrame" in lua("V.slots[1].cells[3]:GetText()"))
-ok("   the list row has its week's change", "-38%" in clean(lua("(function() for i = 1, 3 do if V.rows[i].id == 2770 then return V.rows[i].pct:GetText() end end end)()")))
+ok("   the list row has its week's change", "-23%" in clean(lua("(function() for i = 1, 3 do if V.rows[i].id == 2770 then return V.rows[i].pct:GetText() end end end)()")))
 run("TIPS = {}; GameTooltip.AddDoubleLine = function(self, a, b) TIPS[#TIPS + 1] = a .. '=' .. b end; V.slots[7].hit._s.OnEnter(V.slots[7].hit)")
 ok("hovering a day shows first / high / low / last / listed", "Last=1|TInterface" in lua("table.concat(TIPS, ',')") and "Listed=50" in lua("table.concat(TIPS, ',')"))
 run("AuctionHouseFrame:SetDisplayMode({ 'Buy' })")
