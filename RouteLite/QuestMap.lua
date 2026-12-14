@@ -33,8 +33,12 @@ function RL.QuestMapObjectiveFor(objectives, label)
   end
   return nil
 end
-local PIN_ICON = { slay = "Interface\\AddOns\\RouteLite\\Media\\Pin_slay", object = "Interface\\AddOns\\RouteLite\\Media\\Pin_object",
-                   loot = "Interface\\AddOns\\RouteLite\\Media\\Pin_loot" }
+-- 0.55.3: WoW-like (Jacob): the game's own icons, made round, in the gold ring of the minimap buttons. Game files only,
+-- so nothing new for the game to load.
+local PIN_ICON = { slay = "Interface\\Icons\\Ability_DualWield", object = "Interface\\Icons\\INV_Misc_Gear_01",
+                   loot = "Interface\\Icons\\INV_Misc_Bag_10" }
+local PIN_RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
+local PIN_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 RL.MAP_PIN_ICON = PIN_ICON
 
 function RL.QuestieRunning()
@@ -201,6 +205,19 @@ local function Pin(i)
   p = CreateFrame("Button", nil, layer)
   p.tex = p:CreateTexture(nil, "OVERLAY")
   p.tex:SetAllPoints(p)
+  -- 0.55.3: for the pins of one thing: a round icon and the minimap buttons' gold ring around it
+  p.icon = p:CreateTexture(nil, "ARTWORK")
+  p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0); p.icon:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
+  if p.CreateMaskTexture then
+    local ok, m = pcall(p.CreateMaskTexture, p)
+    if ok and m then
+      m:SetAllPoints(p.icon); m:SetTexture(PIN_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+      if p.icon.AddMaskTexture then p.icon:AddMaskTexture(m) end
+    end
+  end
+  p.ring = p:CreateTexture(nil, "OVERLAY")
+  p.ring:SetTexture(PIN_RING)
+  p.icon:Hide(); p.ring:Hide()
   p:SetScript("OnEnter", function(self)
     if not (self.data and GameTooltip) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -254,6 +271,7 @@ function RL.QuestMapRefresh(force)
     local p = Pin(i)
     p.data, p.map = d, map
     p:ClearAllPoints()
+    p.icon:Hide(); p.ring:Hide()
     if d.kind == "rare" then
       p:SetSize(size * 0.8, size * 0.8)
       p.tex:SetTexture(RL.RARE_ICON)
@@ -261,9 +279,13 @@ function RL.QuestMapRefresh(force)
     elseif d.kind == "obj" then
       p:SetSize(size * 0.75, size * 0.75)
       if d.one then
-        p:SetSize(size * 0.85, size * 0.85)
-        p.tex:SetTexture(PIN_ICON[d.obj or "slay"] or PIN_ICON.slay)
-        if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 1) end
+        local s = size * 0.8
+        p:SetSize(s, s)
+        p.tex:SetTexture(nil)
+        p.icon:SetTexture(PIN_ICON[d.obj or "slay"] or PIN_ICON.slay); p.icon:Show()
+        -- the ring art is 52 wide for a 20 wide icon, the icon's corner 6 in from the ring's
+        local k = s / 20
+        p.ring:ClearAllPoints(); p.ring:SetSize(52 * k, 52 * k); p.ring:SetPoint("TOPLEFT", p, "TOPLEFT", -6 * k, 6 * k); p.ring:Show()
       else
         p.tex:SetTexture(RL.IconPath and RL.IconPath(d.obj or "slay") or nil)
         if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.9) end

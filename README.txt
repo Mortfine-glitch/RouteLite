@@ -1,4 +1,4 @@
-RouteLite 0.55.2  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.55.3  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,8 +16,11 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.55.3   The objective pins look like WoW: the game's own icons (gear, crossed swords, bag), round, in
+                  the gold ring of the minimap buttons. Game files only: no restart needed.
+
   New in 0.55.2   A map pin for each thing to kill, click or loot. Each tablet, chest or mob of a quest has its own
-                  pin (one per spawn area), with RouteLite's own icons: a cog for things to click (an item that comes
+                  pin (one per spawn area), with icons by kind: a cog for things to click (an item that comes
                   from an object counts), a sword for mobs to kill, a bag for items that drop from mobs. The tooltip
                   shows that thing's own objective; once it is done its pins go away. Settings > World map >
                   A pin for each objective (off: one pin per area for the whole quest, as before).
