@@ -70,7 +70,7 @@ P = RL.QuestMapPins(1425)""")
 kinds = lua("(function() local t = {} for _, p in ipairs(P) do t[p.kind] = (t[p.kind] or 0) + 1 end return (t.avail or 0) .. ',' .. (t.turnin or 0) .. ',' .. (t.obj or 0) end)()")
 ok("1 quest to pick up (too hard left out), 1 turn-in, 4 objective dots", kinds == "1,1,4", kinds)
 ok("on by default", lua("RL.QuestMapOn()") is True)
-run("RL.QuestMapRefresh(true)")
+run("RL.HelperSet('rareMap', false); RL.QuestMapRefresh(true)")   # 0.49: without the rare skulls
 shown = lua("(function() local n = 0 for _, p in ipairs(RL.QuestMapPinFrames()) do if p:IsShown() then n = n + 1 end end return n end)()")
 ok("the map shows 6 icons", shown == 6, shown)
 run("PA = nil; for _, p in ipairs(RL.QuestMapPinFrames()) do if p:IsShown() and p.data.kind == 'avail' then PA = p end end")

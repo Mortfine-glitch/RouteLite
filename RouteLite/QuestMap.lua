@@ -60,6 +60,12 @@ function RL.QuestMapPins(map)
       end
     end
   end
+  -- 0.49: Forever's rares (Data\ForeverPlaces.lua), under the quest icons
+  if RL.HelperOn and RL.HelperOn("rareMap") and RL.FRaresOnMap then
+    for _, r in ipairs(RL.FRaresOnMap(map)) do
+      out[#out + 1] = { kind = "rare", x = r.x, y = r.y, id = r.npc, title = r.name, npc = r.npc }
+    end
+  end
   return out
 end
 
@@ -71,6 +77,10 @@ function RL.QuestMapTipLines(list)
     local key = d.kind .. ":" .. (d.id or 0)
     if not seen[key] then
       seen[key] = true
+      if d.kind == "rare" then
+        out[#out + 1] = { text = d.title or "Rare", r = 0.75, g = 0.75, b = 1 }
+        for _, l in ipairs(RL.FRareLines and RL.FRareLines(d.npc) or {}) do out[#out + 1] = { text = "  " .. l, r = 1, g = 1, b = 1 } end
+      else
       out[#out + 1] = { text = ("[%d] %s"):format(d.level or 0, d.title or ""), r = 1, g = 0.82, b = 0 }
       local hint = RL.QuestHint and RL.QuestHint(d.id)
       if d.kind == "avail" then
@@ -86,6 +96,7 @@ function RL.QuestMapTipLines(list)
         end
       end
       if hint then out[#out + 1] = { text = "  Hint: " .. hint, r = 0.55, g = 0.8, b = 1, wrap = true } end
+      end
     end
   end
   out[#out + 1] = { text = "Click: arrow here", r = 0.6, g = 0.6, b = 0.6 }
@@ -150,7 +161,8 @@ function RL.QuestMapRefresh(force)
   local list = RL.QuestMapPins(map)
   -- objectives first, so the ! and ? are drawn over them
   table.sort(list, function(a, b)
-    local ra, rb = (a.kind == "obj") and 1 or 2, (b.kind == "obj") and 1 or 2
+    local ra = (a.kind == "rare") and 0 or (a.kind == "obj") and 1 or 2
+    local rb = (b.kind == "rare") and 0 or (b.kind == "obj") and 1 or 2
     if ra ~= rb then return ra < rb end
     return (a.id or 0) < (b.id or 0)
   end)
@@ -160,7 +172,11 @@ function RL.QuestMapRefresh(force)
     local p = Pin(i)
     p.data, p.map = d, map
     p:ClearAllPoints()
-    if d.kind == "obj" then
+    if d.kind == "rare" then
+      p:SetSize(size * 0.8, size * 0.8)
+      p.tex:SetTexture(RL.RARE_ICON)
+      if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.95) end
+    elseif d.kind == "obj" then
       p:SetSize(size * 0.75, size * 0.75)
       p.tex:SetTexture(RL.IconPath and RL.IconPath(d.obj or "slay") or nil)
       if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.9) end

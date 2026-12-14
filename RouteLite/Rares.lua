@@ -46,7 +46,12 @@ function RL.RareAlert(what)
     b.title:SetText("|cffc0c0ffRare nearby:|r " .. what.name)
   end
   local sub = {}
+  -- 0.49: what ForeverDB knows of this rare (Data\ForeverPlaces.lua): its level when the unit gave none, its respawn
+  local fr = what.kind ~= "treasure" and RL.FRareByName and RL.FRare and RL.FRare(RL.FRareByName(what.name))
+  if not what.level and fr then what.level, what.elite = (fr[2] ~= fr[3] and fr[3] > 0) and (fr[2] .. "-" .. fr[3]) or fr[2], fr[4] == 1 end
   if what.level then sub[#sub + 1] = ("Level %s%s"):format(what.level, what.elite and " elite" or "") end
+  local rs = fr and RL.FRareRespawnText(fr, true)
+  if rs then sub[#sub + 1] = rs end
   b.target = (what.map and what.x and what.y) and { map = what.map, x = what.x, y = what.y, name = what.name } or nil
   sub[#sub + 1] = b.target and "Click: put the arrow on it" or "Look around you"
   b.sub:SetText(table.concat(sub, "  |  "))

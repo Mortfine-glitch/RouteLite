@@ -35,6 +35,7 @@ local CATS = {
   { "bank",       "Banker",                       "Your bank." },
   { "auction",    "Auctioneer",                   "The auction house." },
   { "battle",     "Battlemaster",                 "Enter battlegrounds." },
+  { "rare",       "Rare mobs",                    "Forever's rares: level, respawn time and loot on hover (data from ForeverDB.net)." },
   { "spirit",     "Spirit healers",               "Where a ghost can come back to life without its body." },
   { "vendor",     "Any vendor",                   "Every NPC that sells something." },
 }
@@ -49,7 +50,7 @@ local ALIASES = {
   food = "food", drink = "food", water = "food", general = "general", goods = "general", poison = "poison", poisons = "poison",
   profession = "profession", professions = "profession", weapon = "weapon", weapons = "weapon", stable = "stable",
   bank = "bank", banker = "bank", auction = "auction", ah = "auction", auctioneer = "auction", battle = "battle",
-  battlemaster = "battle", pvp = "battle", spirit = "spirit", healer = "spirit", graveyard = "spirit", vendor = "vendor", vendors = "vendor", shop = "vendor",
+  battlemaster = "battle", pvp = "battle", rare = "rare", rares = "rare", spirit = "spirit", healer = "spirit", graveyard = "spirit", vendor = "vendor", vendors = "vendor", shop = "vendor",
 }
 
 -- Forever's camping needs these three reagent-class items; they are sold almost everywhere and are not class reagents
@@ -224,6 +225,7 @@ function RL.PlacesEnsure(cb)
     if pos <= #npcIds then
       C_Timer.After(0, RL.PlacesStep)
     else
+      pcall(RL.PlacesAddForever)
       state.phase = "done"
       for _, fn in ipairs(state.waiting) do pcall(fn) end
       state.waiting = {}
@@ -234,6 +236,31 @@ function RL.PlacesEnsure(cb)
   items()
   return state.phase == "done"
 end
+
+-- 0.49: what Forever's data adds (Data\ForeverPlaces.lua): a service place where the quest data has none of that kind
+-- within 3 map percent (a Forever inn, flight master, trainer...), and the rares
+local NEAR = 3
+function RL.PlacesAddForever()
+  local function Add(rec)
+    for cat in pairs(rec.cats) do
+      local list = state.members[cat]
+      if not list then list = {}; state.members[cat] = list end
+      list[#list + 1] = rec
+    end
+  end
+  local added = 0
+  for _, rec in ipairs(RL.FServicePlaces and RL.FServicePlaces(side) or {}) do
+    local cat = next(rec.cats)
+    local near = false
+    for _, o in ipairs(state.members[cat] or {}) do
+      if o.map == rec.map and math.abs(o.x - rec.x) <= NEAR and math.abs(o.y - rec.y) <= NEAR then near = true; break end
+    end
+    if not near then Add(rec); added = added + 1 end
+  end
+  for _, rec in ipairs(RL.FRarePlaces and RL.FRarePlaces() or {}) do Add(rec) end
+  state.foreverAdded = added
+end
+function RL.PlacesForeverAdded() return state.foreverAdded or 0 end
 
 -- forget everything found and search again next time (after the other-version filter was switched)
 function RL.PlacesReset()

@@ -1,4 +1,4 @@
-RouteLite 0.48.3  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.49.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,13 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.49.0   Forever's rares and services. A skull on the world map wherever one of Forever's 375 rares can
+                  stand; hover it for its level, respawn time and best loot, click it for the arrow (Settings >
+                  Helpers > "Forever's rares on the world map"). The rare alert adds the rare's respawn time. Places
+                  of interest has a "Rare mobs" list, and Forever's own inns, flight masters, banks, vendors and
+                  trainers fill the places the quest data missed. Data from DonData and ForeverDB.net
+                  (https://foreverdb.net, GPLv3).
+
   New in 0.48.3   Holiday quests only during their holiday. Winter Veil, Hallow's End, Darkmoon Faire, Lunar
                   Festival, Midsummer, Love is in the Air and Children's Week quests leave the quest list, the arrow
                   and the map while the game's calendar says the event is not running. Until the calendar answers,

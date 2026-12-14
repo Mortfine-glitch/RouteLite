@@ -10,15 +10,15 @@
 local _, RL = ...
 
 local DEFAULTS = { xpbar = true, tips = true, giver = true, plates = true, sell = true, repair = true, restock = true, warn = true,
-                   timed = true, rares = true, rareSound = true, ahtips = true, ahsell = true,
+                   timed = true, rares = true, rareSound = true, rareMap = true, ahtips = true, ahsell = true,
                    campfire = true, sleepbag = true }
-local ORDER = { "xpbar", "tips", "giver", "plates", "sell", "repair", "restock", "warn", "timed", "rares", "rareSound", "campfire", "sleepbag", "ahtips", "ahsell" }
+local ORDER = { "xpbar", "tips", "giver", "plates", "sell", "repair", "restock", "warn", "timed", "rares", "rareSound", "rareMap", "campfire", "sleepbag", "ahtips", "ahsell" }
 local LABEL = {
   xpbar = "Quest XP on the game's XP bar", tips = "Quest lines on mob and item tooltips",
   giver = "Quest preview on quest givers",
   plates = "Star on quest mobs' nameplates", sell = "Sell grey items at merchants", repair = "Repair at merchants",
   restock = "Restock your list at merchants", warn = "Warn when a quest item is sold or deleted",
-  timed = "Countdown on timed quests", rares = "Alert when a rare or treasure is near", rareSound = "   with a sound",
+  timed = "Countdown on timed quests", rares = "Alert when a rare or treasure is near", rareSound = "   with a sound", rareMap = "Forever's rares on the world map",
   ahtips = "Auction house price on item tooltips", ahsell = "Fill the auction house sell price",
   campfire = "Campfire countdown", sleepbag = "Sleeping bag progress",
 }
@@ -34,6 +34,7 @@ local TIP = {
   timed = "The time left on a timed quest, in RouteLite's tracker, with a warning in chat at 5 and 1 minute.",
   rares = "A small box when a rare mob or a treasure shows up on the minimap or on a nameplate. Click it to put the arrow on it.",
   rareSound = "Plays a short sound with the rare alert.",
+  rareMap = "A skull where each rare of Forever can stand, with its level, respawn time and best loot on hover (data from ForeverDB.net). Click: the arrow goes there.",
   campfire = "Sit at a campfire: a round icon counts down the minute until its benefits start, then warns you in chat 5 minutes before they end.",
   sleepbag = "Rest in a sleeping bag: a round icon shows your Well Rested percent filling up, and says when it reaches 3%.",
   ahtips = "The price of the latest auction house scan, on one line. Hold Shift: what your stack, everything you own and a full stack are worth.",
