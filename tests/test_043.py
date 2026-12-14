@@ -65,6 +65,7 @@ LOG = { { isHeader = true, title = 'The Hinterlands' }, { title = 'Done One', qu
 C_QuestLog.GetNumQuestLogEntries = function() return #LOG end; C_QuestLog.GetInfo = function(i) return LOG[i] end
 C_QuestLog.IsComplete = function(id) return id == 9100 end
 RL.QuestTurnIn = function(id, map) if id == 9100 and map == 1425 then return { pts = { { 14, 48 } }, npc = 'Gryphon Master' } end end
+RouteLiteDB.mapPinsEach = false  -- 0.55.2: this test is about the one-pin-per-area look
 RL.QuestSpots = function(id, map) if id == 9101 and map == 1425 then return { slay = { pts = { { 50, 50 }, { 52, 51 }, { 54, 50 }, { 55, 55 }, { 57, 52 } }, label = 'Vilebranch Scalper' } } end return {} end
 P = RL.QuestMapPins(1425)""")
 kinds = lua("(function() local t = {} for _, p in ipairs(P) do t[p.kind] = (t[p.kind] or 0) + 1 end return (t.avail or 0) .. ',' .. (t.turnin or 0) .. ',' .. (t.obj or 0) end)()")

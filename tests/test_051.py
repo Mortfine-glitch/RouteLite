@@ -39,7 +39,8 @@ ok("FullGuide.lua is ASCII", all(ord(c) < 128 for c in open(os.path.join(ADDON, 
 # 0.51: map markers, one per spawn area
 areas = lua("(function() local a = RL.SpotAreas({ {10,10}, {12,11}, {11,13}, {70,70}, {72,71}, {40,80} }); return #a .. ':' .. a[1].n .. ':' .. math.floor(a[1][1]) end)()")
 ok("spawn points are grouped into areas, biggest first (3 areas)", areas.startswith("3:3:") or areas.startswith("3:3"), areas)
-run("""RL.QuestSpots = function(id, map) return { slay = { pts = { {10,10} }, areas = { {11,11,n=3}, {71,70,n=2}, {40,80,n=1} }, label = 'Bloodpetal Lasher' } } end
+run("""RouteLiteDB.mapPinsEach = false
+RL.QuestSpots = function(id, map) return { slay = { pts = { {10,10} }, areas = { {11,11,n=3}, {71,70,n=2}, {40,80,n=1} }, label = 'Bloodpetal Lasher' } } end
 RL.TrackerQuests = function() return { { id = 4141, title = 'Larion and Muigin', level = 52, objectives = {} } } end""")
 n = lua("(function() local n = 0 for _, d in ipairs(RL.QuestMapPins(1449)) do if d.kind == 'obj' then n = n + 1 end end return n end)()")
 ok("the world map gets one marker per area (3)", n == 3, n)

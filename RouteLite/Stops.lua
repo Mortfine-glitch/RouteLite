@@ -9,7 +9,7 @@ local MAX_CANDS, MAX_RAW = 12, 400
 local spotCache, turnCache = {}, {}
 
 local anyCacheRef
-function RL.StopsClearCache() spotCache, turnCache = {}, {}; if anyCacheRef then for k in pairs(anyCacheRef) do anyCacheRef[k] = nil end end end
+function RL.StopsClearCache() spotCache, turnCache = {}, {}; if RL.QuestSpotsEachReset then RL.QuestSpotsEachReset() end; if anyCacheRef then for k in pairs(anyCacheRef) do anyCacheRef[k] = nil end end end
 
 local function Call(tbl, fname, ...)
   local f = tbl and tbl[fname]
@@ -92,6 +92,53 @@ function RL.QuestSpots(questId, map)
   spotCache[key] = out
   return out
 end
+
+-- 0.55.2: the same, one entry per thing to kill, use or loot: { { kind = "slay" | "object" | "loot", label, pts }, ... }
+-- An item that comes from objects (a tablet, a chest, a plant) is "object": you click it; from mobs it is "loot".
+local eachCache = {}
+function RL.QuestSpotsEach(questId, map)
+  local key = map .. ":" .. questId
+  if eachCache[key] then return eachCache[key] end
+  local out = {}
+  local lib = RL.Lib and RL.Lib()
+  local obj = lib and lib.Quest and Call(lib.Quest, "objectives", questId)
+  if type(obj) == "table" then
+    for _, o in ipairs(type(obj[1]) == "table" and obj[1] or {}) do
+      local id = type(o) == "table" and o[1]
+      if id and lib.Npc then
+        local pts = {}; NpcPts(lib, id, map, pts)
+        if #pts > 0 then out[#out + 1] = { kind = "slay", label = Call(lib.Npc, "name", id), pts = pts } end
+      end
+    end
+    for _, o in ipairs(type(obj[2]) == "table" and obj[2] or {}) do
+      local id = type(o) == "table" and o[1]
+      if id and lib.Object then
+        local pts = {}; ObjPts(lib, id, map, pts)
+        if #pts > 0 then out[#out + 1] = { kind = "object", label = Call(lib.Object, "name", id), pts = pts } end
+      end
+    end
+    for _, o in ipairs(type(obj[3]) == "table" and obj[3] or {}) do
+      local itemId = type(o) == "table" and o[1]
+      if itemId and lib.Item then
+        local label = Call(lib.Item, "name", itemId)
+        local fromObj, fromNpc = {}, {}
+        local objs = Call(lib.Item, "objectDrops", itemId)
+        if type(objs) == "table" and lib.Object then for _, n in ipairs(objs) do ObjPts(lib, n, map, fromObj) end end
+        local good = RL.ForeverGoodDroppers and RL.ForeverGoodDroppers(itemId)
+        for _, n in ipairs(good or {}) do NpcPts(lib, n, map, fromNpc) end
+        if #fromNpc == 0 then
+          local npcs = Call(lib.Item, "npcDrops", itemId)
+          if type(npcs) == "table" then for _, n in ipairs(npcs) do NpcPts(lib, n, map, fromNpc) end end
+        end
+        if #fromObj > 0 then out[#out + 1] = { kind = "object", label = label, pts = fromObj, item = itemId } end
+        if #fromNpc > 0 then out[#out + 1] = { kind = "loot", label = label, pts = fromNpc, item = itemId } end
+      end
+    end
+  end
+  eachCache[key] = out
+  return out
+end
+function RL.QuestSpotsEachReset() eachCache = {} end
 
 -- 0.47.7: true when the quest data knows this quest and it has nothing to kill, use or loot (go and talk)
 function RL.QuestHasNoObjectives(questId)

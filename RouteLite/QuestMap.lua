@@ -10,6 +10,32 @@ local ICON_AVAIL = "Interface\\GossipFrame\\AvailableQuestIcon"
 local ICON_TURNIN = "Interface\\GossipFrame\\ActiveQuestIcon"
 local MAX_PINS, OBJ_PER_QUEST = 120, 8
 local AREA_R = 6        -- map percent: spawn points closer than this to an area's first point are that area
+local PER_THING, OBJ_PER_QUEST_EACH = 6, 24   -- 0.55.2: one pin per thing
+
+-- 0.55.2: Settings > World map "A pin for each objective" (on by default); off: one pin per area for the whole quest
+function RL.MapPinsEach() return not (RouteLiteDB and RouteLiteDB.mapPinsEach == false) end
+function RL.MapPinsEachToggle()
+  if not RouteLiteDB then return end
+  RouteLiteDB.mapPinsEach = (not RL.MapPinsEach()) and nil or false
+  if RL.QuestMapRefresh then RL.QuestMapRefresh(true) end
+end
+-- the quest log objective a thing belongs to: its text holds the thing's name ("Tablet of Markri: 0/1")
+function RL.QuestMapObjectiveFor(objectives, label)
+  if type(objectives) ~= "table" or type(label) ~= "string" or label == "" then return nil end
+  local low = label:lower()
+  for _, o in ipairs(objectives) do
+    if type(o.text) == "string" and o.text:lower():find(low, 1, true) then return o end
+  end
+  -- "Kill: Bloodsail Swashbuckler" vs "Bloodsail Swashbuckler slain": the same words without an "s" at the end
+  local stem = low:gsub("s$", "")
+  for _, o in ipairs(objectives) do
+    if type(o.text) == "string" and o.text:lower():find(stem, 1, true) then return o end
+  end
+  return nil
+end
+local PIN_ICON = { slay = "Interface\\AddOns\\RouteLite\\Media\\Pin_slay", object = "Interface\\AddOns\\RouteLite\\Media\\Pin_object",
+                   loot = "Interface\\AddOns\\RouteLite\\Media\\Pin_loot" }
+RL.MAP_PIN_ICON = PIN_ICON
 
 function RL.QuestieRunning()
   if C_AddOns and C_AddOns.IsAddOnLoaded then
@@ -47,7 +73,26 @@ function RL.QuestMapPins(map)
       if p then out[#out + 1] = { kind = "turnin", x = p[1], y = p[2], id = q.id, title = q.title, level = q.level, npc = t.npc } end
     else
       local spots = RL.QuestSpots and RL.QuestSpots(q.id, map)
-      if type(spots) == "table" then
+      local each = RL.MapPinsEach() and RL.QuestSpotsEach and RL.QuestSpotsEach(q.id, map) or nil
+      if each and #each > 0 then
+        -- 0.55.2: one pin per thing (Jacob: like Questie), per spawn area of that thing.
+        -- An objective already done has no pins; the pin's tooltip shows only its own objective.
+        local n = 0
+        for _, e in ipairs(each) do
+          local o = RL.QuestMapObjectiveFor(q.objectives, e.label)
+          if not (o and o.finished) then
+            -- spawns close together are one area (a mob camp), a lone object is its own exact spot
+            local spots2 = RL.SpotAreas(e.pts)
+            local k = 0
+            for _, c in ipairs(spots2) do
+              if n >= OBJ_PER_QUEST_EACH or k >= PER_THING then break end
+              n, k = n + 1, k + 1
+              out[#out + 1] = { kind = "obj", obj = e.kind, x = c[1], y = c[2], id = q.id, title = q.title, level = q.level,
+                                what = e.label, objective = o, one = true, count = c.n }
+            end
+          end
+        end
+      elseif type(spots) == "table" then
         -- 0.51: one marker per spawn area (points close together are one area), biggest areas first, so a mob that
         -- stands in several places shows every place, not only its first spawns
         local n = 0
@@ -94,12 +139,19 @@ end
 -- 0.43.4: the tooltip of a spot lists every icon under the mouse (they often sit on top of each other), one block per
 -- quest: its name, then what to do there. Objectives show their progress ("Vilebranch Scalper slain: 4/30").
 function RL.QuestMapTipLines(list)
-  local out, seen = {}, {}
+  local out, seen, head = {}, {}, {}
   for _, d in ipairs(list) do
-    local key = d.kind .. ":" .. (d.id or 0)
+    local key = d.kind .. ":" .. (d.id or 0) .. (d.one and (":" .. tostring(d.what)) or "")
     if not seen[key] then
       seen[key] = true
-      if d.kind == "rare" then
+      local hk = d.kind .. ":" .. (d.id or 0)
+      local again = d.one and head[hk]
+      head[hk] = true
+      if again then
+        -- 0.55.2: another thing of a quest already listed: only its objective line
+        local o = d.objective
+        out[#out + 1] = { text = "  " .. ((o and o.text and o.text ~= "") and o.text or tostring(d.what or "")), r = 0.9, g = 0.9, b = 0.9 }
+      elseif d.kind == "rare" then
         out[#out + 1] = { text = d.title or "Rare", r = 0.75, g = 0.75, b = 1 }
         for _, l in ipairs(RL.FRareLines and RL.FRareLines(d.npc) or {}) do out[#out + 1] = { text = "  " .. l, r = 1, g = 1, b = 1 } end
       else
@@ -109,12 +161,20 @@ function RL.QuestMapTipLines(list)
         out[#out + 1] = { text = "  " .. ((RL.ForeverStartText and RL.ForeverStartText(d.id)) or "Quest to pick up"), r = 1, g = 1, b = 1 }
       elseif d.kind == "turnin" then out[#out + 1] = { text = "  Turn in" .. (d.npc and (": " .. d.npc) or ""), r = 0.25, g = 1, b = 0.25 }
       else
+        if d.one then
+          -- 0.55.2: a pin of one thing: that thing and its own objective line only
+          local verb = (d.obj == "loot" and "Loot from mobs: ") or (d.obj == "object" and "Click: ") or "Kill: "
+          local o = d.objective
+          out[#out + 1] = { text = "  " .. ((o and o.text and o.text ~= "") and o.text or (verb .. (d.what or ""))), r = 0.9, g = 0.9, b = 0.9 }
+          if o and d.what and d.obj ~= "slay" then out[#out + 1] = { text = "  " .. verb .. d.what, r = 0.6, g = 0.6, b = 0.6 } end
+        else
         local verb = (d.obj == "loot" and "Loot from: ") or (d.obj == "object" and "Use: ") or "Kill: "
         if d.what then out[#out + 1] = { text = "  " .. verb .. d.what, r = 1, g = 1, b = 1 } end
         for _, o in ipairs(d.objectives or {}) do
           if o.text and o.text ~= "" then
             out[#out + 1] = { text = "  " .. o.text, r = o.finished and 0.5 or 0.9, g = o.finished and 0.8 or 0.9, b = o.finished and 0.5 or 0.9 }
           end
+        end
         end
       end
       if hint then out[#out + 1] = { text = "  Hint: " .. hint, r = 0.55, g = 0.8, b = 1, wrap = true } end
@@ -171,7 +231,7 @@ function RL.QuestMapRefresh(force)
   local on = RL.QuestMapActive() and wm.IsShown and wm:IsShown() and map ~= nil
   local scaleKey = (canvas.GetEffectiveScale and math.floor((canvas:GetEffectiveScale() or 1) * 100)) or 0
   local same
-  if on then same = RL.SameKey(keyVals, map, RL.LogVersion and RL.LogVersion() or 0, scaleKey, RL.LowQuestMode())
+  if on then same = RL.SameKey(keyVals, map, RL.LogVersion and RL.LogVersion() or 0, scaleKey, RL.LowQuestMode(), RL.MapPinsEach())
   else same = RL.SameKey(keyVals, false) end
   if same and not force then return end
   shownKey = on or nil
@@ -200,8 +260,14 @@ function RL.QuestMapRefresh(force)
       if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.95) end
     elseif d.kind == "obj" then
       p:SetSize(size * 0.75, size * 0.75)
-      p.tex:SetTexture(RL.IconPath and RL.IconPath(d.obj or "slay") or nil)
-      if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.9) end
+      if d.one then
+        p:SetSize(size * 0.85, size * 0.85)
+        p.tex:SetTexture(PIN_ICON[d.obj or "slay"] or PIN_ICON.slay)
+        if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 1) end
+      else
+        p.tex:SetTexture(RL.IconPath and RL.IconPath(d.obj or "slay") or nil)
+        if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.9) end
+      end
     else
       p:SetSize(size, size)
       p.tex:SetTexture(d.kind == "avail" and ICON_AVAIL or ICON_TURNIN)

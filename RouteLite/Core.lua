@@ -866,6 +866,8 @@ local function TopicBody(topic)
   elseif topic == "World map" then
     L[#L + 1] = Toggle("Quest icons on the world map", function() return F("QuestMapOn") end, function() F("QuestMapToggle") end,
       "! where to pick up a quest, ? where to turn one in, dots for objectives. Off by itself while Questie runs.")
+    L[#L + 1] = Toggle("   A pin for each objective", function() return F("MapPinsEach") end, function() F("MapPinsEachToggle") end,
+      "Each thing to kill, click or loot gets its own pin, done ones go away. Off: one pin per area for the whole quest.")
     L[#L + 1] = Toggle("Zone box on the world map", function() return F("MapBoxOn") end, function() F("MapBoxToggle") end,
       "A small box in a corner of the world map: the zone's quests, your log quests, XP, the trip and the best grind spot.")
     L[#L + 1] = Toggle("Dungeon entrances on the map", function() return F("DungeonPinsOn") end, function() F("DungeonPinsToggle") end,
@@ -996,7 +998,7 @@ local RESET = {
   ["Guide & route"] = { db = { "maxAhead", "showXP", "dungeonMode", "guideMode", "logRoute", "logPickups" } },
   ["Quests"] = { db = { "hideBlizz", "trackerSort", "tabsMode", "lowQuests", "foreverStrict", "seasonAll", "learnGivers" }, helpers = { "timed" } },
   ["Arrow"] = { db = { "arrow", "gps", "arrowStyle", "ghostTarget" } },
-  ["World map"] = { db = { "questMap", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
+  ["World map"] = { db = { "questMap", "mapPinsEach", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
   ["XP bar"] = { db = { "xpbar", "skinXPBar" }, helpers = { "xpbar" } },
   ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
     "rareSound", "rareMap", "gear", "disenchant", "campfire", "sleepbag" } },
