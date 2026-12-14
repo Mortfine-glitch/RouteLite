@@ -1,4 +1,4 @@
-RouteLite 0.54.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.55.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,25 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.55.0   Hero Book replaces Sky Raid (Menu > Extras > Hero Book, or /rlite book): a short adventure in which
+                  you are the hero, to read between crafts. One page of story at a time, then two to five choices.
+                  - Make a hero: Fighter, Wizard or Rogue, a name, and the six abilities (the class's best spread or
+                    4d6 for each). Hover a class for what it does.
+                  - Risky choices say what they test and how hard ("Dex check - hard"); hover for your bonus and your
+                    chance. The roll is shown with its sum: d20 13 + Dex 3 + Stealth 4 = 20 vs 16, success.
+                    Advantage rolls two dice and keeps the best; the other die is shown too.
+                  - Fights: you and the foe with health bars, a log that explains every hit, and your class's moves
+                    (Second Wind and Action Surge, Fire Bolt, Magic Missile, Shield and Scorching Ray, Hide then
+                    strike with Sneak Attack), potions and, sometimes, running away.
+                  - Short rests (Rest: spend a hit die), long rests at camp pages, levels 1 to 3, a bag whose items
+                    open new choices. Fall in a fight and you wake at the last camp with half your gold.
+                  - Book 1, The Lantern Mine, on the Ember Coast: 61 pages, 4 chapters, 6 endings. It saves on every
+                    page, per character; Hero > Endings shows the ones you found (kept when you start over).
+                  - Back a page after a plain move (never after a roll, a fight or a purchase). Start over asks first.
+                  - /rlite book new (a new hero), /rlite book reset (hero and endings, asks first).
+                  Rules from the System Reference Document 5.2.1 by Wizards of the Coast LLC (CC-BY-4.0), cut down
+                  for one hero; the story, setting and names are RouteLite's own (Data/CREDITS.txt).
+                  Sky Raid is gone, with its scores and camp upgrades.
   New in 0.54.1   Disenchant results now show for every enchanter: when the game writes "Disenchantable" on the
                   tooltip, that is enough. /rlite de [item] says what RouteLite sees.
                   Market list: the change is from the middle price of the days before, so one odd cheap day no
@@ -307,7 +326,7 @@ WHAT YOU GET
 
   New in 0.41.5   The Menu starts with Settings..., then the windows in three groups: Leveling (quests to do here,
                   choose a zone, dungeons, what to train, places of interest), Gold and professions (farm and gold,
-                  market, professions) and Extras (calculator, Sky Raid).
+                  market, professions) and Extras (calculator, Hero Book since 0.55).
 
   New in 0.41.4   Market: the item's week as a table, and sparklines in the list (option 5 of the chart mockups):
                   - Each item in the list has a small line of its week's prices (green going up, red going down)

@@ -639,9 +639,10 @@ local function BuildMenu()
   button("Calculator", "Calculator",
     "A small calculator: type or click a sum, Enter for the result. /rlite calc 12*(3+4) answers in chat.",
     openOnly(RL.CalcFrame, function() if RL.CalcToggle then RL.CalcToggle() end end), true)
-  button("Sky Raid (mini-game)", "Sky Raid",
-    "A small game to pass the time while you craft: waves of winged creatures, a boon after each wave, upgrades between runs. Mouse only; it pauses when the mouse leaves its window.",
-    openOnly(RL.GameFrame, function() if RL.GameToggle then RL.GameToggle() end end), true)
+  button("Hero Book", "Hero Book",
+    "A short adventure in which you are the hero: read a page, pick what you do, roll the dice when it gets risky. It saves on every page, so close it whenever your craft is done.",
+    openOnly(RL.HeroBookFrame, function() if RL.HeroBookToggle then RL.HeroBookToggle() end end), true,
+    function() return RL.HeroBookHint and RL.HeroBookHint() or "" end)
 
   -- 0.41: everything below moved to the Settings window. The buttons are still built (and kept up to date) but the
   -- Menu no longer shows them: it is only the windows you open.
@@ -1533,6 +1534,8 @@ RL.WINDOW_HELP = {
   farm = { "Farm and gold", "What this farming session brings in, and gold per hour.",
     "Start, pause or start a new session at the top. Prices: your scans, else a vendor's." },
   calc = { "Calculator", "Type or click a sum, Enter for the result.", "In chat: /rlite calc 12*(3+4)" },
+  herobook = { "Hero Book", "A short adventure where you are the hero. Read the page, then pick what you do.",
+    "A check: a d20 plus your bonus must reach the number shown. Hover a choice for your chance. Every roll is explained." },
   settings = { "Settings", "Every setting, by topic on the left. Search finds a setting in any topic.",
     "Hover a line for what it does. Reset this page (at the bottom) puts a topic back as it was at install." },
   charts = { "Market charts", "Every item you priced. Click one for its week.",
@@ -1750,7 +1753,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
 end)
 
 -- 0.52: /rlite help shows the common commands; /rlite help all every one
-RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
 RL.HELP_SHORT = {
   "/rlite - the RouteLite menu",
   "/rlite settings - every setting, by topic",
@@ -1774,14 +1777,9 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
-  "A clean look: flat buttons in your skin's colours, the Menu as rows, lighter Settings, a clearer Market window.",
-  "Enchanters: item tooltips say what disenchanting gives (Shift for the chances).",
-  "Skin fonts: no more mixed lettering after a skin change or a refresh.",
-  "Shorter mob tooltips: many pages or objectives for the same thing are one line, at most 3 quests. Shift: everything.",
-  "Yes/no boxes before Forget, Remove and Reload, and a chat line saying what was done.",
-  "Settings: Reset this page, a count of what you changed, and a ? with help on each window.",
-  "Tooltips: one short line per topic; hold Shift for the details.",
-  "Market chart: pick its style (price line, range bars, candles, table or ticker), what it shows and how many days.",
+  "Hero Book replaces Sky Raid (Menu > Extras, or /rlite book): a short adventure in which you are the hero.",
+  "Pick a Fighter, Wizard or Rogue, read a page, choose, and roll a d20 when it gets risky. Every roll shows its sum.",
+  "Book 1, The Lantern Mine: 61 pages, 4 chapters, 6 endings to find. It saves on every page, per character.",
 }
 function RL.Version()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
@@ -1867,8 +1865,8 @@ SlashCmdList.ROUTELITE = function(msg)
     if RL.PlacesCommand then RL.PlacesCommand(arg) else NotReady("places of interest") end
   elseif cmd == "chain" then
     if RL.ChainCommand then RL.ChainCommand(arg) else NotReady("quest chains") end
-  elseif cmd == "game" or cmd == "skyraid" then
-    if RL.GameCommand then RL.GameCommand(arg) else NotReady("Sky Raid") end
+  elseif cmd == "book" or cmd == "herobook" or cmd == "game" then
+    if RL.HeroBookCommand then RL.HeroBookCommand(arg) else NotReady("Hero Book") end
   elseif cmd == "size" or cmd == "scale" then
     if RL.SizeCommand then RL.SizeCommand(arg) else NotReady("window sizes") end
   elseif cmd == "settings" or cmd == "options" or cmd == "config" then

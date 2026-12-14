@@ -467,6 +467,7 @@ RL.CREDITS = {
   "Class trainer spells: What's Training? (Sveng), MIT.",
   "Flight times: InFlight, MIT.",
   "Dungeon Journal pictures: ForeverDungeonJournal (Exehn), with permission.",
+  "Hero Book rules: System Reference Document 5.2.1 by Wizards of the Coast LLC, CC-BY-4.0. Story and setting: RouteLite's own.",
   "Full text: Data/CREDITS.txt and the LICENSE files in RouteLite's Data folder.",
 }
 function RL.CreditsPrint()
