@@ -169,14 +169,14 @@ page("moor_tower_lit", { ch = 2, place = "the dark watchtower",
   text = "You race up the stair with the flask, the flames circling. The wick takes, the great lens swings, and a beam of honest yellow light sweeps the moor. The cold flames shriek and scatter.\n\nOn the lamp's hook hangs the tower's signal horn.",
   on = { flag = "tower_lit", give = { horn = 1 }, xp = 300 },
   choices = { { t = "Go down to whoever is inside", go = "moor_tower_in" } } })
-page("moor_tower_in", { ch = 2, place = "the watchtower", camp = true,
+page("moor_tower_in", { who = "lamplighter", ch = 2, place = "the watchtower", camp = true,
   text = "A young woman in a Lamplighter's coat lies by the cold hearth, one leg bound. \"Corporal Ansa Reed,\" she whispers. \"The patrol... brass men came out of the spire. Took the others inside, alive. I ran.\" She looks ashamed. \"There's a camp of scholars at the spire's foot. Not all of them are mad.\"",
   choices = {
     { t = "Give her a potion and send her home", need = "potion", take = { potion = 1 }, set = "ansa_saved", go = "moor_ansa" },
     { t = "Promise to find the others, and go", go = "moor_barge" },
     { t = "Rest by the hearth (long rest)", rest = "long", go = "moor_tower_in" },
   } })
-page("moor_ansa", { ch = 2, place = "the dark watchtower",
+page("moor_ansa", { who = "lamplighter", ch = 2, place = "the dark watchtower",
   text = "The colour comes back to her face. She stands, tests the leg, and grips your arm. \"I'll get to Cinderford and tell Ivo. If you need us up there, make some noise. We'll come.\"",
   on = { xp = 150 },
   choices = { { t = "Go on toward the spire", go = "moor_barge" } } })
@@ -206,7 +206,7 @@ page("moor_hounds_seen", { ch = 2, place = "the Ashfall Moor",
 page("moor_hounds_won", { ch = 2, place = "the Ashfall Moor",
   text = "The hound breaks apart into embers and cooling ash. Ahead the spire fills the sky, and at its foot you can see tents and a thin line of smoke.",
   choices = { { t = "Go to the camp", go = "moor_camp" } } })
-page("moor_camp", { ch = 2, place = "the scholars' camp", camp = true,
+page("moor_camp", { pic = "ch_b2_camp", ch = 2, place = "the scholars' camp", camp = true,
   text = "At the foot of the spire a handful of grey tents shelter behind a fallen wall. A fire, a kettle, books stacked on crates. The scholars here look tired, not mad.\n\nAbove you the spire rises, enormous, its white stone veined with light. Three ways up: the great gate, the outer wall, and a chain lift on the east side.",
   on = { milestone = 4 },
   choices = {
@@ -216,7 +216,7 @@ page("moor_camp", { ch = 2, place = "the scholars' camp", camp = true,
     { t = "Take the Brass Hand's lift", go = "sp_lift" },
     { t = "Climb the outer wall", go = "sp_climb" },
   } })
-page("camp_ostric", { ch = 2, place = "the scholars' camp",
+page("camp_ostric", { who = "ostric", ch = 2, place = "the scholars' camp",
   text = "A thin man in grey looks up from his ledger: Ostric Vane, of the Ashen Circle. \"Magister Calda Veyne found a sunglass heart in the Saltmarsh and set it in Halcyra's engine. It burns, but too hot. The Warden woke to cool it, and she has bound the Warden to guard her instead. If the city rises, the moor dies. All of it.\"",
   alt = { { "past_sun", "Ostric Vane looks up from his ledger, and his face falls. \"You. I gave the Magister the heart you brought me. She set it in Halcyra's engine.\" He shuts the ledger. \"It burns too hot. The Warden woke to cool it, and she has bound the Warden to guard her instead. If the city rises, the moor dies. This is my doing. And yours.\"" },
           { "past_brass", "Ostric Vane looks up from his ledger. \"The Brass Hand sold the Magister a sunglass heart. Your heart, from Hollowmere, I think.\" He does not smile. \"She set it in Halcyra's engine. It burns too hot. The Warden woke to cool it, and she has bound the Warden to guard her. If the city rises, the moor dies.\"" } },
@@ -226,11 +226,11 @@ page("camp_ostric", { ch = 2, place = "the scholars' camp",
     { t = "Ask, though you broke your word", onlyIf = "f_ash_broke", check = { "cha", skill = "persuasion", diff = "hard" }, ok = "camp_ostric_ok", fail = "camp_ostric_fail", hideIf = "asked_ostric" },
     { t = "Back to the fire", go = "moor_camp" },
   } })
-page("camp_ostric_ok", { ch = 2, place = "the scholars' camp",
+page("camp_ostric_ok", { who = "ostric", ch = 2, place = "the scholars' camp",
   text = "Ostric unrolls a drawing of a giant of brass and glass. \"The Warden was built in pieces. Here, under the left arm, the seam was never finished. Strike there and it cracks.\" He hesitates. \"Its maker gave it a name. If you find the name, you may not have to fight it at all.\"",
   on = { flag = { "weak", "asked_ostric" }, xp = 200 },
   choices = { { t = "Back to the fire", go = "moor_camp" } } })
-page("camp_ostric_fail", { ch = 2, place = "the scholars' camp",
+page("camp_ostric_fail", { who = "ostric", ch = 2, place = "the scholars' camp",
   text = "\"I am not sure I trust you with that,\" Ostric says, and goes back to his ledger. \"The records are in the spire's library, if you can read them.\"",
   on = { flag = "asked_ostric" },
   choices = { { t = "Back to the fire", go = "moor_camp" } } })
@@ -348,7 +348,7 @@ page("sp_cells_fight", { ch = 3, place = "the cells",
 page("sp_cells_won", { ch = 3, place = "the cells",
   text = "The zealots go down. You find the lever, and the bars of light wink out.",
   choices = { { t = "Free the patrol", go = "sp_cells_free" } } })
-page("sp_cells_free", { ch = 3, place = "the cells",
+page("sp_cells_free", { who = "lamplighter", ch = 3, place = "the cells",
   text = "The four Lamplighters stumble out, blinking. Their leader, a broad woman with a burned cheek, takes your hand in both of hers. \"Hesper Vale. We owe you. We'll hold the stair behind you, so nothing comes up it while you deal with the Magister.\"",
   on = { flag = { "patrol", "cells_done" }, xp = 300 },
   choices = { { t = "Back to the stair", go = "sp_stair" } } })
@@ -482,21 +482,21 @@ local function Remember(h)
   if past == "brass" then f.f_brass = true elseif f.brass then f.f_brass_broke = true end
 end
 
--- the "Previously..." page: { who, what } lines from the flags Remember set
+-- the "Previously..." page: { who, what, icon } lines from the flags Remember set
 local function Remembered(h)
   local f = h.flags
   local out = {}
-  out[#out + 1] = { "The Lamplighters", f.f_lamp and "friends: Sergeant Brandt has a horn for you" or "know your name" }
+  out[#out + 1] = { "The Lamplighters", f.f_lamp and "friends: Sergeant Brandt has a horn for you" or "know your name", "icon_lamplighters" }
   out[#out + 1] = { "The Ashen Circle", (f.f_ash and "owe you: Ostric will tell you what he knows")
-    or (f.f_ash_broke and "you broke your word to Ostric") or "never met you" }
+    or (f.f_ash_broke and "you broke your word to Ostric") or "never met you", "icon_ashen_circle" }
   out[#out + 1] = { "The Brass Hand", (f.f_brass and "partners: Wren has a lift token for you")
-    or (f.f_brass_broke and "you cost them a fortune: the lift will cost you") or "never met you" }
+    or (f.f_brass_broke and "you cost them a fortune: the lift will cost you") or "never met you", "icon_brass_hand" }
   return out
 end
 
 HB.AddBook("aurenth", {
   title = "Ashes of Aurenth", num = 2, levels = "3-5", maxLevel = 5, after = "lantern",
-  cover = "cover_book2", banners = { "ch_b2_emberroad", "ch_b2_moor" },
+  cover = "cover_book2", banners = { "ch_b2_emberroad", "ch_b2_moor", "ch_b2_dome" },
   setting = "The Ember Coast",
   start = "cf_road",
   firstCamp = "cf_inn",

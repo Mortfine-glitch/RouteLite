@@ -4,6 +4,7 @@
 -- Choices: t = the words, go = the next page; check = { ability, skill =, diff = easy|medium|hard, advIf = flag or
 -- item that gives advantage } with ok/fail pages; fight = monsters with win (and flee) pages; need = an item;
 -- cost/give/take/set = a purchase or a deal; onlyIf/hideIf = a flag; cls = one class only; rest = "long".
+-- 0.56: who = the speaker's portrait (Media/HeroBook/portrait_<who>), pic = a picture over the page's words.
 local _, RL = ...
 
 local P = {}
@@ -23,21 +24,21 @@ page("notice", { ch = 1, place = "Hollowmere",
     { t = "Ask about the mine", go = "marta" },
     { t = "Go to the inn first", go = "inn" },
   } })
-page("marta", { ch = 1, place = "Hollowmere",
+page("marta", { who = "marta", ch = 1, place = "Hollowmere",
   text = "\"Three nights ago every lantern below went dark at once. The night shift never came up. My brother Harl is the foreman. He went down to find them and didn't come back either.\"\n\nShe holds out a brass lantern badge. \"Bring them home and it's fifty gold, and this town owes you.\"",
   choices = {
     { t = "Take the badge: you'll go down", set = "lamp", go = "square", hideIf = "lamp" },
     { t = "Ask what else is down there", check = { "wis", skill = "insight", diff = "medium" }, ok = "marta_ok", fail = "marta_fail", hideIf = "asked_marta" },
     { t = "Go to the inn and think it over", go = "inn" },
   } })
-page("marta_ok", { ch = 1, place = "Hollowmere",
+page("marta_ok", { who = "marta", ch = 1, place = "Hollowmere",
   text = "She hesitates, and you see the fear she has been hiding. \"Harl's men broke through a wall a week ago. Smooth stone behind it, smooth as glass, and a gold light. The old folk say Old Aurenth left things in these hills. I thought it was talk.\"",
   on = { flag = { "knows_vault", "asked_marta" } },
   choices = {
     { t = "Take the badge: you'll go down", set = "lamp", go = "square", hideIf = "lamp" },
     { t = "Go to the inn", go = "inn" },
   } })
-page("marta_fail", { ch = 1, place = "Hollowmere",
+page("marta_fail", { who = "marta", ch = 1, place = "Hollowmere",
   text = "\"Dark and water and a lot of rock,\" she says flatly, and you can tell that's all you'll get. \"Are you going or not?\"",
   on = { flag = "asked_marta" },
   choices = {
@@ -52,21 +53,21 @@ page("inn", { ch = 1, place = "the Copper Kettle", camp = true,
     { t = "Sleep here (long rest)", rest = "long", go = "inn" },
     { t = "Go out to the square", go = "square" },
   } })
-page("ostric", { ch = 1, place = "the Copper Kettle",
+page("ostric", { who = "ostric", ch = 1, place = "the Copper Kettle",
   text = "\"Ostric Vane, of the Ashen Circle.\" He closes the ledger. \"Under this town lies a vault of Old Aurenth, and in it a sunglass heart, a piece of the old empire's bottled sun. It is dying. Bring it to me before it goes dark and the Circle will teach you things no one else can.\"",
   choices = {
     { t = "Agree to bring him the heart", set = "ash", go = "inn", hideIf = "ash" },
     { t = "Ask what the heart really does", check = { "int", skill = "arcana", diff = "medium" }, ok = "ostric_ok", fail = "ostric_fail", hideIf = "asked_ostric" },
     { t = "Back to the room", go = "inn" },
   } })
-page("ostric_ok", { ch = 1, place = "the Copper Kettle",
+page("ostric_ok", { who = "ostric", ch = 1, place = "the Copper Kettle",
   text = "You know the old stories better than he expected. A sunglass heart powered the sky-cities; the vaults kept them safe. Lift it out gently and it sleeps. Break it, and everything it holds up comes down.\n\nOstric smiles thinly. \"Then you understand why it must be handled by experts.\"",
   on = { flag = { "knows_heart", "asked_ostric" } },
   choices = {
     { t = "Agree to bring him the heart", set = "ash", go = "inn", hideIf = "ash" },
     { t = "Back to the room", go = "inn" },
   } })
-page("ostric_fail", { ch = 1, place = "the Copper Kettle",
+page("ostric_fail", { who = "ostric", ch = 1, place = "the Copper Kettle",
   text = "\"Scholarly matters,\" he says, and opens the ledger again. The conversation is over.",
   on = { flag = "asked_ostric" },
   choices = { { t = "Back to the room", go = "inn" } } })
@@ -230,14 +231,14 @@ page("fl_across", { ch = 3, place = "the pump house", camp = true,
     { t = "Rest by the stove (long rest)", rest = "long", go = "fl_across" },
     { t = "Go on to the deep gallery", go = "deep" },
   } })
-page("fl_jory", { ch = 3, place = "the pump house",
+page("fl_jory", { who = "foreman", ch = 3, place = "the pump house",
   text = "Jory drinks and stands, testing the leg. \"I can walk. When the way's clear, I'll bring up whoever's left.\" He hands you his spare torch.",
   on = { give = { torch = 1 }, xp = 50 },
   choices = {
     { t = "Ask Jory what happened", go = "fl_talk", hideIf = "heard_jory" },
     { t = "Back to the stove", go = "fl_across" },
   } })
-page("fl_talk", { ch = 3, place = "the pump house",
+page("fl_talk", { who = "foreman", ch = 3, place = "the pump house",
   text = "\"Harl went into the wall alone. When he came out he was cold and his eyes were gold, and he told us to keep digging, to dig it out for her. The ones who refused, the water took. The ones who dug...\" He looks away. \"They're still digging.\"",
   on = { flag = "heard_jory" },
   choices = { { t = "Back to the stove", go = "fl_across" } } })
@@ -297,7 +298,7 @@ page("v_keeper", { ch = 4, place = "the Sunglass Vault",
     { t = "Take his place as the keeper", go = "end_keeper" },
     { t = "Break the binding and set him free", go = "v_free" },
   } })
-page("v_free", { ch = 4, place = "the Sunglass Vault",
+page("v_free", { who = "foreman", ch = 4, place = "the Sunglass Vault",
   text = "Your words, or your hand on the altar, cut whatever held him. The pick falls. The gold drains out of Harl's eyes, and for one moment he is only a tired foreman who smiles at you. Then he is dust, and the tapping stops for good. The heart dims to a sleeping glow.",
   on = { xp = 400 },
   choices = { { t = "Go home", go = "end_relit" } } })

@@ -23,7 +23,8 @@ WHAT YOU GET
                   Take a ready-made level 3 hero. Levels 4 and 5: choose how your abilities grow, then Extra
                   Attack (Fighter), Fireball (Wizard), Uncanny Dodge and Sneak Attack 3d6 (Rogue). Heroes lists
                   every hero you made; Campaign log shows each book finished. /rlite book shelf.
-                  Pictures by Jacob: a cover for each book and a picture at the start of each chapter
+                  Pictures by Jacob: book covers, chapter pictures, speakers' portraits, foes and bosses in
+                  fights, item icons in the bag and faction emblems
                   (Settings > Look > Hero Book pictures, or /rlite book pictures, to turn them off).
 
   New in 0.55.5   The quest dots and grind squares no longer fade on the world map: they are drawn at the level of

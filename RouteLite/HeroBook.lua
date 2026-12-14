@@ -27,6 +27,15 @@ local SOON = {
   { num = 4, title = "The Tide Charter", levels = "7-8", cover = "cover_book4" },
 }
 function RL.HeroBookPictures() return not (RouteLiteDB and RouteLiteDB.heroPictures == false) end
+-- fight pictures by monster (bosses are drawn bigger), and the bag's item icons
+local FOE_PIC = { goblin = "foe_goblin", spider = "foe_spider", ghoul = "foe_ghoul", ooze = "foe_ooze", zombie = "foe_zombie",
+  harl = "boss_harl", warden = "boss_ashen_warden", warden_weak = "boss_ashen_warden" }
+local ITEM_ICON = { potion = "icon_potion", torch = "icon_torch", oil = "icon_oil", picks = "icon_picks", key = "icon_key",
+  journal = "icon_journal", map = "icon_map" }
+local function Icon(name, size)
+  if not (name and RL.HeroBookPictures()) then return "" end
+  return ("|T%s%s:%d:%d|t "):format(MEDIA, name, size or 16, size or 16)
+end
 local function C(hex, s) return "|cff" .. hex .. s .. "|r" end
 
 local win, bar, views = nil, nil, {}
@@ -285,6 +294,7 @@ local function BuildPage()
   v.rollRes = FS(v.roll, "GameFontNormalLarge", 200, "RIGHT"); v.rollRes:SetPoint("TOPRIGHT", -8, -24); v.rollRes:SetWordWrap(false)
   v.rollSum = FS(v.roll, "GameFontHighlightSmall", IN - 16); v.rollSum:SetPoint("TOPLEFT", 8, -50); v.rollSum:SetWordWrap(false)
   v.banner = Pic(v, IN, math.floor(IN / 4)); v.banner:SetPoint("TOPLEFT", 12, -52); v.banner:Hide()
+  v.portrait = Pic(v, 52, 52); v.portrait:Hide()
   v.text = FS(v, "GameFontHighlight", IN); v.text:SetWordWrap(true)
   if v.text.SetJustifyV then v.text:SetJustifyV("TOP") end
   v.note = FS(v, "GameFontHighlightSmall", IN); v.note:SetWordWrap(true)
@@ -391,10 +401,14 @@ local function DrawPage()
   local lines = 0
   for para in (text .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#para / 60)) end
   local nCh = math.min(#HB.Choices(h), MAX_CHOICES)
-  local banner = not r and st.chFirst and st.chFirst[p.ch] == h.page and st.banners and st.banners[p.ch]
+  local banner = not r and (p.pic or (st.chFirst and st.chFirst[p.ch] == h.page and st.banners and st.banners[p.ch]))
   local bh = math.floor(IN / 4)
   if banner and (52 + bh + 6 + lines * 14 + 40 + nCh * 28 + 34) > H then banner = nil end
   if ShowPic(v.banner, banner or nil) then top = top - bh - 6 end
+  -- the speaker's portrait beside the words
+  local face = ShowPic(v.portrait, p.who and ("portrait_" .. p.who) or nil)
+  if face then v.portrait:ClearAllPoints(); v.portrait:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, top) end
+  v.text:SetWidth(face and (IN - 60) or IN)
   v.text:ClearAllPoints(); v.text:SetPoint("TOPLEFT", 12, top)
   v.text:SetText(text)
   -- the choices, from the bottom up over the footer
@@ -453,6 +467,7 @@ local function BuildFight()
     return c
   end
   v.me, v.foe = Card(12), Card(206)
+  v.pic = Pic(v, 96, 96); v.pic:Hide()
   v.log = FS(v, "GameFontHighlightSmall", IN); v.log:SetPoint("TOPLEFT", 12, -104); v.log:SetWordWrap(true)
   if v.log.SetJustifyV then v.log:SetJustifyV("TOP") end
   v.acts = {}
@@ -492,12 +507,21 @@ local function DrawFight()
   local acts = HB.FightActions(h)
   local rows = math.ceil(#acts / 2)
   local actTop = 34 + rows * 28
+  -- the foe's picture, right of the log (bosses bigger)
+  local pk = FOE_PIC[foe.key]
+  local ps = (HB.MONSTERS[foe.key] or {}).boss and 96 or 64
+  v.pic:SetSize(ps, ps)
+  v.pic:ClearAllPoints(); v.pic:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, -104)
+  local hasPic = ShowPic(v.pic, pk)
+  if hasPic and foe.hp <= 0 and v.pic.SetDesaturated then v.pic:SetDesaturated(true) end
+  v.log:SetWidth(hasPic and (IN - ps - 8) or IN)
+  local per = hasPic and math.floor((IN - ps - 8) / 6) or 62
   -- each line of the log may wrap: count about 62 letters to a line of the small font, newest lines first
   local room = math.max(4, math.floor((H - 104 - actTop - 8) / 13))
   local shown, used = {}, 0
   for i = #f.log, 1, -1 do
     local plain = f.log[i]:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
-    local n = math.max(1, math.ceil(#plain / 62))
+    local n = math.max(1, math.ceil(#plain / per))
     if used + n > room then break end
     used = used + n
     table.insert(shown, 1, f.log[i])
@@ -594,7 +618,7 @@ local function DrawSheet()
     if #keys == 0 then out[#out + 1] = C(GREY, "Your bag is empty.") end
     for _, k in ipairs(keys) do
       local it = HB.ITEMS[k] or { name = k, text = "", color = "ffffff" }
-      out[#out + 1] = ("%s%s  %s"):format(C(it.color, it.name), h.bag[k] > 1 and (" x" .. h.bag[k]) or "", C(GREY, it.text))
+      out[#out + 1] = ("%s%s%s  %s"):format(Icon(ITEM_ICON[k]), C(it.color, it.name), h.bag[k] > 1 and (" x" .. h.bag[k]) or "", C(GREY, it.text))
     end
   else
     out[#out + 1] = C(GREY, HB.Story(h).title)
@@ -807,7 +831,7 @@ local function DrawPreviously()
   for i, m in ipairs(v.mem) do
     local r = rows[i]
     if r then
-      m.who:ClearAllPoints(); m.who:SetPoint("TOPLEFT", 12, y); m.who:SetText(C(GOLD, r[1])); m.who:Show()
+      m.who:ClearAllPoints(); m.who:SetPoint("TOPLEFT", 12, y); m.who:SetText(Icon(r[3], 14) .. C(GOLD, r[1])); m.who:Show()
       m.what:ClearAllPoints(); m.what:SetPoint("TOPLEFT", 138, y); m.what:SetText(r[2]); m.what:Show()
       y = y - 16
     else
