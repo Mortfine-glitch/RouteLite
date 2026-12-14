@@ -1,7 +1,7 @@
 """0.56.0: Hero Book campaign. A bookshelf of books, one hero carried from book to book (level, XP, gold, bag, flags),
 a "Previously..." page with what the coast remembers, ready-made heroes, levels 4 and 5 (ability choice, Extra Attack,
 Fireball, Uncanny Dodge, Sneak Attack 3d6, proficiency +3), Book II "Ashes of Aurenth", and the 0.55 save migrated."""
-import re
+import os, re
 from harness import *
 fire("ADDON_LOADED", "RouteLite"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
 
@@ -142,11 +142,15 @@ ok("   no book III yet: no Continue choice", lua("(function() for _, it in ipair
 print("=== the window ===")
 run("RouteLiteDB.herobook = nil; HB.rand = function(n) return math.random(n) end; if RouteLiteHeroBook then RouteLiteHeroBook:Hide() end; RL.HeroBookToggle(); V = HB.Views()")
 ok("it opens on the bookshelf", lua("HB.View()") == "shelf")
-ok("   two book rows with levels and endings", "I. The Lantern Mine" in clean(lua("V.shelf.rows[1].title:GetText()")) and "Levels 3-5" in clean(lua("V.shelf.rows[2].info:GetText()")) and lua("V.shelf.rows[3]:IsShown()") is False)
+ok("   two book rows with levels and endings", "I. The Lantern Mine" in clean(lua("V.shelf.rows[1].title:GetText()")) and "Levels 3-5" in clean(lua("V.shelf.rows[2].info:GetText()")))
 ok("   book II says how to get in", "ready-made" in clean(lua("V.shelf.rows[2].status:GetText()")))
 ok("   the big button: New hero", clean(lua("V.shelf.go:GetText()")) == "New hero")
 ok("   the titles use the book lettering, kept over skins", lua("V.shelf.rows[1].title._fpath") == "Fonts\\MORPHEUS.TTF" and lua("V.shelf.rows[1].title._rlOwnFont") is True)
 ok("   the window wears the dark colours", lua("RouteLiteHeroBook._rlFillColor[1] < 0.06 and RouteLiteHeroBook._rlKeep == true") is True)
+ok("   each book has its cover (Jacob's pictures)", lua("V.shelf.rows[1].cover:IsShown()") is True and lua("V.shelf.rows[2].cover._tex") == "Interface\\AddOns\\RouteLite\\Media\\HeroBook\\cover_book2")
+ok("   books III and IV: greyed covers, still being written, no Open", "The Saltmarsh Debt" in clean(lua("V.shelf.rows[3].title:GetText()")) and lua("V.shelf.rows[4].cover._desat") is True and lua("V.shelf.rows[4].open:IsShown()") is False and "being written" in clean(lua("V.shelf.rows[4].status:GetText()")))
+ok("   every picture is in the addon", all(os.path.exists(os.path.join(ADDON, "Media", "HeroBook", n + ".blp")) for n in ["cover_book1", "cover_book2", "cover_book3", "cover_book4", "ch_b1_hollowmere", "ch_b1_workings", "ch_b1_flooded", "ch_b1_vault", "ch_b2_emberroad", "ch_b2_moor"]))
+ok("   and the pictures are small (under 300 KB together)", sum(os.path.getsize(os.path.join(ADDON, "Media", "HeroBook", f)) for f in os.listdir(os.path.join(ADDON, "Media", "HeroBook"))) < 300000)
 run("V.shelf.rows[1].open._s.OnClick(V.shelf.rows[1].open)")
 ok("Open book I: its cover", lua("HB.View()") == "intro")
 run("V.intro.shelf._s.OnClick(V.intro.shelf); V.shelf.rows[2].open._s.OnClick(V.shelf.rows[2].open)")
@@ -155,6 +159,12 @@ ok("   the coast's memory has three lines", lua("V.previously.mem[3].who:IsShown
 run("V.previously.cls.rogue._s.OnClick(V.previously.cls.rogue); V.previously.begin._s.OnClick(V.previously.begin)")
 ok("   Begin: a level 3 rogue on book II's first page", lua("HB.View()") == "page" and lua("HB.Hero().cls") == "rogue" and lua("HB.Hero().lvl") == 3 and "Cinderford" in lua("V.page.text:GetText()"))
 ok("   the title bar names the place", "North Road" in clean(lua("RouteLiteHeroBook.sub:GetText()")))
+ok("   a chapter's first page shows its picture above the words", lua("V.page.banner:IsShown()") is True and "ch_b2_emberroad" in lua("V.page.banner._tex") and lua("V.page.text._pt[3]") < -130)
+run("SlashCmdList.ROUTELITE('book pictures')")
+ok("/rlite book pictures: off, the words move up", lua("RouteLiteDB.heroPictures") is False and lua("V.page.banner:IsShown()") is False and lua("V.page.text._pt[3]") == -52)
+run("RL.HeroBookPicturesToggle(); HB.Enter(HB.Hero(), 'cf_inn'); HB.Draw()")
+ok("   on again; a page in the middle of a chapter has no picture", lua("RouteLiteDB.heroPictures") is None and lua("V.page.banner:IsShown()") is False)
+ok("Settings > Look has the switch", lua("(function() for _, n in ipairs(RL.SETTINGS_RESET.Look.db) do if n == 'heroPictures' then return true end end return false end)()") is True)
 run("H = HB.Hero(); HB.Enter(H, 'moor_camp'); HB.Draw()")
 ok("level 4: the ability choice opens by itself", lua("HB.View()") == "levelup" and lua("V.levelup.done:IsEnabled()") is False)
 ok("   three ways, with what changes", clean(lua("V.levelup.opts[1].label:GetText()")) == "Dex +2" and clean(lua("V.levelup.opts[3].label:GetText()")) == "Wis +2" and "to" in clean(lua("V.levelup.opts[1].what:GetText()")))

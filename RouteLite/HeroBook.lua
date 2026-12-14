@@ -19,6 +19,14 @@ local DARK = { bg = { 0.051, 0.043, 0.043 }, border = { 0.42, 0.165, 0.133, 1 },
   btn = { 0.11, 0.075, 0.068 }, btnHover = { 0.17, 0.10, 0.085 }, edge = { 0.42, 0.165, 0.133 }, edgeHover = { 0.85, 0.72, 0.48 } }
 local TITLE_FONT = "Fonts\\MORPHEUS.TTF"
 local ROMAN = { "I", "II", "III", "IV", "V", "VI" }
+-- Jacob's pictures (tests/tools/herobookart.py): covers 128x256, chapter banners 512x128
+local MEDIA = "Interface\\AddOns\\RouteLite\\Media\\HeroBook\\"
+-- books still being written: on the shelf, greyed, so the campaign's road is visible
+local SOON = {
+  { num = 3, title = "The Saltmarsh Debt", levels = "5-7", cover = "cover_book3" },
+  { num = 4, title = "The Tide Charter", levels = "7-8", cover = "cover_book4" },
+}
+function RL.HeroBookPictures() return not (RouteLiteDB and RouteLiteDB.heroPictures == false) end
 local function C(hex, s) return "|cff" .. hex .. s .. "|r" end
 
 local win, bar, views = nil, nil, {}
@@ -84,6 +92,22 @@ local function Box(parent)
   t:SetColorTexture(DARK.box[1], DARK.box[2], DARK.box[3], 1)
   return t
 end
+local function Pic(parent, w, h, layer)
+  local t = parent:CreateTexture(nil, layer or "ARTWORK")
+  t:SetSize(w, h)
+  return t
+end
+local function ShowPic(t, name, grey)
+  if name and RL.HeroBookPictures() then
+    t:SetTexture(MEDIA .. name)
+    if t.SetDesaturated then t:SetDesaturated(grey and true or false) end
+    if t.SetVertexColor then if grey then t:SetVertexColor(0.6, 0.6, 0.6, 1) else t:SetVertexColor(1, 1, 1, 1) end end
+    t:Show()
+    return true
+  end
+  t:Hide()
+  return false
+end
 local function BookNum(id) local st = HB.Book(id); return ROMAN[st and st.num or 1] or "?" end
 local function Tip(b, fn)
   b:SetScript("OnEnter", function(self)
@@ -141,12 +165,13 @@ local function BuildIntro()
   local v = NewView("intro")
   v.book = TitleFS(v, 20, IN); v.book:SetPoint("TOPLEFT", 12, -44)
   v.where = FS(v, "GameFontHighlightSmall", IN); v.where:SetPoint("TOPLEFT", 12, -66)
+  v.cover = Pic(v, 120, 240); v.cover:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, -44)
   v.blurb = FS(v, "GameFontHighlight", IN); v.blurb:SetPoint("TOPLEFT", 12, -90); v.blurb:SetWordWrap(true)
   v.blurb:SetText("A short adventure in which you are the hero. Read a page, pick what you do, and roll the dice when it gets risky. Every roll is shown with its sum, so you always know why it went that way.")
   v.more = FS(v, "GameFontHighlightSmall", IN); v.more:SetPoint("TOPLEFT", 12, -168); v.more:SetWordWrap(true)
   v.newBtn = Btn(v, 120, 24, "New hero", function() view = "create"; Draw() end)
   v.newBtn:SetPoint("TOPLEFT", 12, -214)
-  v.dice = Btn(v, 130, 24, "How dice work")
+  v.dice = Btn(v, 120, 24, "How dice work")
   v.dice:SetPoint("LEFT", v.newBtn, "RIGHT", 8, 0)
   Tip(v.dice, function() return "How dice work", {
     "Checks: roll a d20, add your ability modifier and, if you are trained, your skill bonus. Reach the number and you succeed.",
@@ -161,6 +186,8 @@ local function BuildIntro()
 end
 local function DrawIntro()
   local v, st = views.intro, HB.Book(HB.FirstBook())
+  local w = ShowPic(v.cover, st and st.cover) and (IN - 132) or IN
+  for _, fs in ipairs({ v.book, v.where, v.blurb, v.more, v.ends }) do fs:SetWidth(w) end
   v.book:SetText(st and st.title or "Hero Book")
   v.where:SetText(C(GREY, ("Book 1 of the Ember Coast  -  %d pages, %d endings"):format(st and #st.order or 0, st and #st.endings or 0)))
   v.more:SetText(C(GREY, "It saves on every page, so close it whenever your craft is done."))
@@ -257,6 +284,7 @@ local function BuildPage()
   v.rollDie = FS(v.roll, "GameFontHighlightLarge", 120); v.rollDie:SetPoint("TOPLEFT", 8, -24); v.rollDie:SetWordWrap(false)
   v.rollRes = FS(v.roll, "GameFontNormalLarge", 200, "RIGHT"); v.rollRes:SetPoint("TOPRIGHT", -8, -24); v.rollRes:SetWordWrap(false)
   v.rollSum = FS(v.roll, "GameFontHighlightSmall", IN - 16); v.rollSum:SetPoint("TOPLEFT", 8, -50); v.rollSum:SetWordWrap(false)
+  v.banner = Pic(v, IN, math.floor(IN / 4)); v.banner:SetPoint("TOPLEFT", 12, -52); v.banner:Hide()
   v.text = FS(v, "GameFontHighlight", IN); v.text:SetWordWrap(true)
   if v.text.SetJustifyV then v.text:SetJustifyV("TOP") end
   v.note = FS(v, "GameFontHighlightSmall", IN); v.note:SetWordWrap(true)
@@ -357,8 +385,18 @@ local function DrawPage()
   else
     v.roll:Hide()
   end
+  -- the chapter's picture on its first page, when the page's words and choices leave room for it
+  local st = HB.Story(h)
+  local text = HB.PageText(h, p)
+  local lines = 0
+  for para in (text .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#para / 60)) end
+  local nCh = math.min(#HB.Choices(h), MAX_CHOICES)
+  local banner = not r and st.chFirst and st.chFirst[p.ch] == h.page and st.banners and st.banners[p.ch]
+  local bh = math.floor(IN / 4)
+  if banner and (52 + bh + 6 + lines * 14 + 40 + nCh * 28 + 34) > H then banner = nil end
+  if ShowPic(v.banner, banner or nil) then top = top - bh - 6 end
   v.text:ClearAllPoints(); v.text:SetPoint("TOPLEFT", 12, top)
-  v.text:SetText(HB.PageText(h, p))
+  v.text:SetText(text)
   -- the choices, from the bottom up over the footer
   local list = HB.Choices(h)
   local n = math.min(#list, MAX_CHOICES)
@@ -608,9 +646,10 @@ local function BuildShelf()
     local r = CreateFrame("Frame", nil, v)
     r:SetPoint("TOPLEFT", 12, -64 - (i - 1) * 76); r:SetSize(IN, 70)
     local bg = Box(r); bg:SetAllPoints(r)
-    r.title = TitleFS(r, 16, IN - 100); r.title:SetPoint("TOPLEFT", 8, -7); r.title:SetWordWrap(false)
-    r.info = FS(r, "GameFontHighlightSmall", IN - 100); r.info:SetPoint("TOPLEFT", 8, -30); r.info:SetWordWrap(false)
-    r.status = FS(r, "GameFontHighlightSmall", IN - 100); r.status:SetPoint("TOPLEFT", 8, -48); r.status:SetWordWrap(false)
+    r.cover = Pic(r, 31, 62); r.cover:SetPoint("LEFT", r, "LEFT", 4, 0)
+    r.title = TitleFS(r, 16, IN - 100); r.title:SetWordWrap(false)
+    r.info = FS(r, "GameFontHighlightSmall", IN - 100); r.info:SetWordWrap(false)
+    r.status = FS(r, "GameFontHighlightSmall", IN - 100); r.status:SetWordWrap(false)
     r.open = Btn(r, 80, 24, "Open", function(self) if self.book then OpenBook(self.book) end end)
     r.open:SetPoint("RIGHT", r, "RIGHT", -8, 0)
     Tip(r.open, function(self) return self.tipTitle, self.tipLines end)
@@ -618,7 +657,7 @@ local function BuildShelf()
     v.rows[i] = r
   end
   v.more = FS(v, "GameFontHighlightSmall", IN); v.more:SetWordWrap(true)
-  v.more:SetText(C(GREY, "More books and side tales will join the shelf later."))
+  v.more:SetText(C(GREY, "Side tales will join the shelf later."))
   v.heroes = Btn(v, 96, 22, "Heroes", function() view = "heroes"; Draw() end)
   v.heroes:SetPoint("BOTTOMLEFT", 12, 12)
   Tip(v.heroes, function() return "Heroes", { "Every hero you made: pick who plays now." } end)
@@ -635,7 +674,21 @@ local function DrawShelf()
   for i, r in ipairs(v.rows) do
     local id = books[i]
     local st = id and HB.Book(id)
-    if st then
+    local soon = not st and SOON[i - #books]
+    local x = ShowPic(r.cover, st and st.cover or (soon and soon.cover), soon) and 42 or 8
+    for _, fs in ipairs({ r.title, r.info, r.status }) do fs:SetWidth(IN - 96 - x) end
+    r.title:ClearAllPoints(); r.title:SetPoint("TOPLEFT", x, -7)
+    r.info:ClearAllPoints(); r.info:SetPoint("TOPLEFT", x, -30)
+    r.status:ClearAllPoints(); r.status:SetPoint("TOPLEFT", x, -48)
+    if soon and not st then
+      r.title:SetText(C(GREY, ("%s. %s"):format(ROMAN[soon.num] or "?", soon.title)))
+      r.info:SetText(C(GREY, ("Levels %s"):format(soon.levels)))
+      r.status:SetText(C(GREY, "Still being written"))
+      r.open.book = nil; r.open:Hide()
+      r:Show()
+      y = -64 - i * 76
+    elseif st then
+      r.open:Show()
       local n, t = HB.EndingCount(id)
       r.title:SetText(("%s. %s"):format(BookNum(id), st.title))
       r.info:SetText(C(GREY, ("Levels %s  -  %d of %d endings"):format(st.levels or "?", n, t)))
@@ -672,9 +725,10 @@ end
 -- ===== Previously... (mockup board 8): the way into a later book =====
 local function BuildPreviously()
   local v = NewView("previously")
-  v.title = TitleFS(v, 20, IN); v.title:SetPoint("TOPLEFT", 12, -30)
-  v.sub = FS(v, "GameFontHighlightSmall", IN); v.sub:SetPoint("TOPLEFT", 12, -54)
-  v.text = FS(v, "GameFontHighlight", IN); v.text:SetPoint("TOPLEFT", 12, -74); v.text:SetWordWrap(true)
+  v.banner = Pic(v, IN, math.floor(IN / 4)); v.banner:SetPoint("TOPLEFT", 12, -28)
+  v.title = TitleFS(v, 20, IN)
+  v.sub = FS(v, "GameFontHighlightSmall", IN)
+  v.text = FS(v, "GameFontHighlight", IN); v.text:SetWordWrap(true)
   if v.text.SetJustifyV then v.text:SetJustifyV("TOP") end
   v.memHead = TitleFS(v, 13, IN)
   v.mem = {}
@@ -725,6 +779,10 @@ local function DrawPreviously()
   local carry = h and not prev.ready and HB.CanContinue(h, prev.book) and h.book ~= prev.book
   local mine = h and h.book == prev.book and not h.ended
   if mine then carry = false end
+  local top = ShowPic(v.banner, st.banners and st.banners[1]) and -(28 + math.floor(IN / 4) + 4) or -30
+  v.title:ClearAllPoints(); v.title:SetPoint("TOPLEFT", 12, top)
+  v.sub:ClearAllPoints(); v.sub:SetPoint("TOPLEFT", 12, top - 24)
+  v.text:ClearAllPoints(); v.text:SetPoint("TOPLEFT", 12, top - 44)
   v.title:SetText(st.title)
   v.sub:SetText(C(GREY, ("Book %s  -  Previously..."):format(BookNum(st.id))))
   -- the coast as this hero left it: a copy of the flags the book would set
@@ -741,8 +799,8 @@ local function DrawPreviously()
   if st.remember and not mine then st.remember(probe) end
   local opening = st.previously and ((carry and st.previously[h.ended]) or (mine and h.past and st.after and st.previously[h.past[st.after]])) or nil
   v.text:SetText(opening or (st.previously and st.previously._ready) or "")
-  local textH = math.max(60, math.ceil(#(v.text:GetText() or "") / 58) * 14 + 14)
-  local y = -74 - textH
+  local textH = math.max(56, math.ceil(#(v.text:GetText() or "") / 60) * 14 + 8)
+  local y = top - 44 - textH
   v.memHead:ClearAllPoints(); v.memHead:SetPoint("TOPLEFT", 12, y); v.memHead:SetText("What the coast remembers")
   y = y - 20
   local rows = st.remembered and st.remembered(probe) or {}
@@ -976,7 +1034,15 @@ function RL.HeroBookHint()
   return ("book %s, page %d - %s"):format(BookNum(h.book), HB.PageNumber(h.page, h), h.name)
 end
 
--- /rlite book [new|shelf|reset]
+-- Settings > Look > Hero Book pictures, or /rlite book pictures
+function RL.HeroBookPicturesToggle()
+  RouteLiteDB = RouteLiteDB or {}
+  if RL.HeroBookPictures() then RouteLiteDB.heroPictures = false else RouteLiteDB.heroPictures = nil end
+  if RL.Print then RL.Print(("Hero Book pictures: %s."):format(RL.HeroBookPictures() and "on" or "off")) end
+  if win and win:IsShown() then Draw() end
+end
+
+-- /rlite book [new|shelf|pictures|reset]
 function RL.HeroBookCommand(arg)
   arg = (arg or ""):lower()
   if arg == "reset" then
@@ -992,5 +1058,6 @@ function RL.HeroBookCommand(arg)
   if not win then Build() end
   if arg == "new" then view = "create"; win:Show(); Draw(); return end
   if arg == "shelf" then view = "shelf"; win:Show(); Draw(); return end
+  if arg == "pictures" then RL.HeroBookPicturesToggle(); return end
   RL.HeroBookToggle()
 end

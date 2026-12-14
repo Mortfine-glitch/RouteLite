@@ -134,6 +134,9 @@ function HB.AddBook(id, st)
   o[#o + 1] = id
   table.sort(o, function(a, b) return (RL.HB_BOOKS[a].num or 99) < (RL.HB_BOOKS[b].num or 99) end)
   if st.endings then st.endingOf = {}; for _, e in ipairs(st.endings) do st.endingOf[e.key] = e end end
+  -- the first page of each chapter (where its picture goes)
+  st.chFirst = {}
+  for _, pid in ipairs(st.order or {}) do local p = st.pages[pid]; if p and p.ch and not st.chFirst[p.ch] then st.chFirst[p.ch] = pid end end
   return st
 end
 function HB.Book(id) return id and RL.HB_BOOKS[id] or nil end

@@ -141,6 +141,9 @@ extra = {
  "0.56 hero book: journal": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('shelf'); local h = RL.HB.ReadyHero('rogue', 'aurenth', 'Brenna-Longname'); RL.HB.SetView('log')",
  "0.56 hero book: livre II page longue": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('shelf'); local h = RL.HB.ReadyHero('wizard', 'aurenth', 'Brenna'); h.flags.f_brass_broke = true; h.flags.f_brass = nil; RL.HB.Enter(h, 'cf_wren'); RL.HB.SetView('page')",
  "0.56 hero book: combat niveau 5": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('shelf'); local h = RL.HB.ReadyHero('wizard', 'aurenth', 'Brenna'); RL.HB.GainXP(h, 9000); RL.HB.ChooseAsi(h, 'main'); RL.HB.FightStart(h, { 'warden' }, 'cr_won', 'crown1'); RL.HB.SetView('fight')",
+ "0.56 hero book: etagere sans images": "RouteLiteDB.herobook = nil; RouteLiteDB.heroPictures = false; RL.HB.NewHero('Brenna-Longname', 'rogue'); RL.HeroBookCommand('shelf')",
+ "0.56 hero book: couverture avec image": "RouteLiteDB.herobook = nil; RouteLiteDB.heroPictures = nil; RL.HeroBookCommand('shelf'); RL.HB.SetView('intro')",
+ "0.56 hero book: page de chapitre avec image": "RouteLiteDB.herobook = nil; RouteLiteDB.heroPictures = nil; RL.HeroBookCommand('shelf'); local h = RL.HB.ReadyHero('rogue', 'aurenth', 'Brenna'); RL.HB.Enter(h, 'moor1'); RL.HB.SetView('page')",
  "0.37.8 barre de defilement": "RL.WindowOpen('a378', 'Scroll test', function() local t = {} for i = 1, 90 do t[i] = { text = 'A long line of text number ' .. i .. ' that runs to the right edge of the window', right = '99 / 99' } end return t end); RouteLiteWina378._s.OnMouseWheel(RouteLiteWina378, -40)"
 }
 base = open(os.path.join(HERE, 'audit.py')).read()

@@ -347,6 +347,7 @@ for i, id in ipairs(ORDER) do NUMBER[id] = i end
 
 RL.HB_STORY = {
   title = "The Lantern Mine", num = 1, levels = "1-3", maxLevel = 3, next = "aurenth",
+  cover = "cover_book1", banners = { "ch_b1_hollowmere", "ch_b1_workings", "ch_b1_flooded", "ch_b1_vault" },
   setting = "The Ember Coast",
   start = "road",
   firstCamp = "inn",
