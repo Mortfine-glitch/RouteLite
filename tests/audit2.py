@@ -52,10 +52,6 @@ extra = {
  "0.29 sections du suivi": "LOG = { { isHeader = true, title = 'Thunder Bluff' }, { questID = 1, title = 'Alpha', level = 35 }, { questID = 5, title = 'Old One', level = 20 }, { isHeader = true, title = 'The Barrens' }, { questID = 3, title = 'Charlie', level = 34 } }; "
    "C_QuestLog.GetNumQuestLogEntries = function() return #LOG end; C_QuestLog.GetInfo = function(i) return LOG[i] end; RL.TrackerShow('tracker')",
  "0.30 liste des skins, skin Magma": "RL.SkinSet('magma'); RL.SkinPickerToggle()",
- "0.31 sky raid: camp": "RouteLiteDB.skyraid = { shards = 200, best = 99999, bestWave = 10, upg = {} }; RL.GameToggle()",
- "0.31 sky raid: en jeu, pause": "RL.GameCommand('new'); RL.SR.state().score = 99999; RL.SR.state().wave = 10; RL.SR.Draw()",
- "0.31 sky raid: bonus": "RL.GameCommand('new'); local s = RL.SR.state(); s.foes = {}; RL.SR.Step(0.02); RL.SR.Draw()",
- "0.31 sky raid: fin de run": "RL.GameCommand('new'); RL.SR.state().wave = 7; RL.SR.state().score = 99999; RL.SR.EndRun(false); RL.SR.Draw()",
  "0.33 zones, Alliance niveau 20": "function UnitFactionGroup() return 'Alliance' end; function UnitRace() return 'Human', 'Human', 1 end; LEVEL = 20; MAPNOW = 1429; RL.CancelDestination(); RL.ZoneStatsReset(); if not RouteLiteZones or not RouteLiteZones:IsShown() then RL.ZonesToggle() end; RL.ZonesRefresh()",
  "0.33 zones, Alliance niveau 30": "function UnitFactionGroup() return 'Alliance' end; function UnitRace() return 'Dwarf', 'Dwarf', 3 end; LEVEL = 30; MAPNOW = 1437; RL.ZoneStatsReset(); RL.ZonesRefresh(); RL.DungeonsRefresh()",
  "0.33 skin Alliance, bleu vif": "function UnitFactionGroup() return 'Alliance' end; RL.ThemeCommand('auto'); RL.ThemeRetint(); RL.SkinPickerToggle()",
@@ -70,7 +66,6 @@ extra = {
    "GetSpellInfo = function(id) return ({ [1243] = 'Power Word: Fortitude', [1180] = 'Daggers', [227] = 'Staves' })[id] end; RL.TrainRefresh()",
  "0.37 maitre d'armes Alliance": "RL.DATA = RL.DATA or {}; RL.DATA.SPELLS = { WARRIOR = { {6673,1,10} } }; "
    "function UnitClass() return 'Warrior', 'WARRIOR', 1 end; function UnitFactionGroup() return 'Alliance' end; LEVEL = 12; RL.TrainRefresh()",
- "0.37.1 sky raid: boss touche": "RL.GameCommand('new'); local s = RL.SR.state(); s.wave = 4; s.foes = {}; RL.SR.Step(0.02); RL.SR.Pick(1); s.boss.hp = 9; s.boss.hitAt = s.time; RL.SR.Draw()",
  "0.37.7 demoniste: grimoires": "local f = io.open(ADDON_DIR .. '/Data/Spells.lua'); if f then local src = f:read('*a'); f:close(); loadstring(src)('RouteLite', RL) end; "
    "function UnitClass() return 'Warlock', 'WARLOCK', 9 end; LEVEL = 30; RL.TrainRefresh(); RouteLiteTrain._s.OnMouseWheel(RouteLiteTrain, -20)",
  "0.37.7 mage: teleports": "local f = io.open(ADDON_DIR .. '/Data/Spells.lua'); if f then local src = f:read('*a'); f:close(); loadstring(src)('RouteLite', RL) end; "
@@ -132,6 +127,12 @@ extra = {
  "0.53 graphique candle": "NOW = 86400 * 20000 + 3600; time = function() return NOW end; for d = 6, 0, -1 do RL.MarketRecord(2770, 'Copper Ore', 1, 100 + d * 10, 50 + d, NOW - d * 86400) end; RouteLiteDB.chartStyle = 'candle'; RouteLiteDB.chartAvg = true; RL.MarketChartOpen(); for _, v in ipairs(RL.MarketViewsForTest()) do v.sel = 2770; RL.MarketViewDraw(v) end",
  "0.53 graphique ticker": "NOW = 86400 * 20000 + 3600; time = function() return NOW end; for d = 6, 0, -1 do RL.MarketRecord(2770, 'Copper Ore', 1, 100 + d * 10, 50 + d, NOW - d * 86400) end; RouteLiteDB.chartStyle = 'ticker'; RouteLiteDB.chartAvg = true; RL.MarketChartOpen(); for _, v in ipairs(RL.MarketViewsForTest()) do v.sel = 2770; RL.MarketViewDraw(v) end",
  "0.53 reglages: market (graphique, reset)": "RL.SettingsOpen('market')",
+ "0.55 hero book: couverture": "RouteLiteDB.herobook = nil; RL.HeroBookToggle()",
+ "0.55 hero book: nouveau heros": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('new')",
+ "0.55 hero book: page avec jet": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('new'); RL.HB.NewHero('Brenna-Longname', 'rogue'); local h = RL.HB.Hero(); h.page = 'square'; RL.HB.rand = function(n) return n == 20 and 4 or 1 end; RL.HB.Choose(h, 3); RL.HB.SetView('page')",
+ "0.55 hero book: page longue": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('new'); RL.HB.NewHero('Brenna', 'wizard'); local h = RL.HB.Hero(); h.bag.torch = 1; h.bag.key = 1; RL.HB.Enter(h, 'fl1'); RL.HB.SetView('page')",
+ "0.55 hero book: combat": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('new'); RL.HB.NewHero('Brenna', 'wizard'); local h = RL.HB.Hero(); RL.HB.GainXP(h, 900); RL.HB.FightStart(h, { 'zombie', 'zombie' }, 'deep_won'); RL.HB.rand = function(n) return n == 20 and 2 or 1 end; for i = 1, 3 do RL.HB.FightAct(h, 'firebolt') end; RL.HB.SetView('fight')",
+ "0.55 hero book: sac": "RouteLiteDB.herobook = nil; RL.HeroBookCommand('new'); RL.HB.NewHero('Brenna', 'rogue'); local h = RL.HB.Hero(); h.bag.torch = 1; h.bag.oil = 2; h.bag.key = 1; h.bag.journal = 1; h.bag.map = 1; RL.HB.SetView('sheet')",
  "0.37.8 barre de defilement": "RL.WindowOpen('a378', 'Scroll test', function() local t = {} for i = 1, 90 do t[i] = { text = 'A long line of text number ' .. i .. ' that runs to the right edge of the window', right = '99 / 99' } end return t end); RouteLiteWina378._s.OnMouseWheel(RouteLiteWina378, -40)"
 }
 base = open(os.path.join(HERE, 'audit.py')).read()

@@ -6,7 +6,7 @@ items = lua("(function() local t = {} for _, f in ipairs(FRAMES) do if f._parent
 ok("0.54: the title is the first line", items[0] == "RouteLite", items[:3])
 ok("   Settings is the gear and the link at the bottom", lua("RouteLiteMenu.gear ~= nil and RouteLiteMenu.setLink ~= nil"))
 order = ["LEVELING", "Quests to do here", "Choose a zone", "Dungeons", "What to train", "Places of interest",
-         "GOLD AND PROFESSIONS", "Farm and gold", "Market (AH prices)", "Professions", "EXTRAS", "Calculator", "Sky Raid (mini-game)"]
+         "GOLD AND PROFESSIONS", "Farm and gold", "Market (AH prices)", "Professions", "EXTRAS", "Calculator", "Hero Book"]
 ok("then Leveling, Gold and professions, Extras", [i for i in items if i in order] == order, items)
 ok("the Menu stays short", lua("RouteLiteMenu._h") < 380, lua("RouteLiteMenu._h"))
 summary()
