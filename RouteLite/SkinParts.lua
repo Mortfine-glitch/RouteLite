@@ -28,6 +28,7 @@ end
 local function FontLike(fs, size)
   -- a text in the skin's title lettering at a given size (the game's large font when the skin has none)
   local f = RL.SKIN_FONT_DIR and RL.SkinTitleFont and RL.SkinTitleFont()
+  fs._rlOwnFont = true                               -- 0.53.1: the skin font code leaves this text to us
   if f and fs.SetFont then pcall(fs.SetFont, fs, f, size, "") ; fs._rlSkinFont = f
   elseif GameFontNormalHuge and fs.SetFontObject then fs:SetFontObject(GameFontNormalHuge) end
 end

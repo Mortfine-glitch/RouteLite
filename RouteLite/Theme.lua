@@ -327,6 +327,11 @@ end
 -- made to fit
 local function ApplyFont(fs, th, button)
   if not (fs.GetFont and fs.SetFont) then return end
+  if fs._rlOwnFont then return end                   -- 0.53.1: a skin part that sets its own lettering (SkinParts)
+  -- 0.53.1: done once per skin, so it can run after every refresh and only reach the texts made since
+  local stamp = tostring(RL.Theme()) .. (FontOn() and "+" or "-")
+  if fs._rlStamp == stamp then return end
+  fs._rlStamp = stamp
   if not fs._rlFont0 then
     local ok, path, size, flags = pcall(fs.GetFont, fs)
     if not ok or not path then return end
@@ -361,8 +366,24 @@ local function ApplyFont(fs, th, button)
     if okT and type(t) == "string" and t ~= "" then pcall(fs.SetText, fs, ""); pcall(fs.SetText, fs, t) end
   end
 end
+-- 0.53.1: code that switches a text to another game font (the guide's step: large, or normal when folded) goes
+-- through here, so the text keeps the skin's lettering at the new size and a later skin change starts from the
+-- right font (before, the next refresh put the game's font back and the skin change "restored" the wrong one)
+function RL.SetFontObj(fs, obj)
+  if not (fs and obj and fs.SetFontObject) then return end
+  fs:SetFontObject(obj)
+  fs._rlFont0, fs._rlRole, fs._rlSkinFont, fs._rlStamp = nil, nil, nil, nil
+  local th = THEMES[RL.Theme()]
+  if th then ApplyFont(fs, th) end
+end
 local function FontsIn(frame, th, depth)
   if depth > 8 then return end
+  -- a button's own label first: it takes the body lettering and is fitted (0.53.1: before its regions, since a text
+  -- is now done once per skin)
+  if frame.GetFontString then
+    local ok, fs = pcall(frame.GetFontString, frame)
+    if ok and type(fs) == "table" then ApplyFont(fs, th, frame) end
+  end
   if frame.GetRegions then
     local ok, regions = pcall(function() return { frame:GetRegions() } end)
     if ok then
@@ -370,10 +391,6 @@ local function FontsIn(frame, th, depth)
         if type(r) == "table" and r.GetObjectType and r:GetObjectType() == "FontString" then ApplyFont(r, th) end
       end
     end
-  end
-  if frame.GetFontString then
-    local ok, fs = pcall(frame.GetFontString, frame)
-    if ok and type(fs) == "table" then ApplyFont(fs, th, frame) end
   end
   local okKids, kids = pcall(function() return { frame:GetChildren() } end)
   if okKids then for _, c in ipairs(kids or {}) do if type(c) == "table" then FontsIn(c, th, depth + 1) end end end
@@ -409,6 +426,20 @@ RL.SkinRelayout = function(frame) frame._rlLayout = nil; Recolor(frame) end
 function RL.ThemeRetint()
   local th = THEMES[RL.Theme()]
   for _, f in ipairs(styled) do TintButtons(f, th.button); FontsIn(f, th, 0) end
+end
+-- 0.53.1: rows and labels a window makes after it opened (the tracker's lines, the settings rows, the chart labels)
+-- get the skin's lettering on the next frame. Cheap: a text already done for this skin is skipped.
+local soon = false
+function RL.SkinFontsSoon()
+  if soon then return end
+  soon = true
+  local function run()
+    soon = false
+    local th = THEMES[RL.Theme()]
+    if not th then return end
+    for _, f in ipairs(styled) do if f.IsShown and f:IsShown() then FontsIn(f, th, 0) end end
+  end
+  if C_Timer and C_Timer.After then C_Timer.After(0, run) else run() end
 end
 
 function RL.Style(frame, alpha)

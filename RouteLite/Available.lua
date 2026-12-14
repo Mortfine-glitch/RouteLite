@@ -719,6 +719,7 @@ local function EnsureUI()
 end
 
 function RL.AvailRefresh()
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (built and frame and frame:IsShown()) then return end
   local lib = RL.Lib()
   local list = Gather()

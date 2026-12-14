@@ -316,7 +316,7 @@ local function Refresh()
     end
     first = first or txt:match("^([^\n]*)") or ""
     ShowNow(false)
-    if GameFontHighlight then frame.text:SetFontObject(GameFontHighlight) end
+    if GameFontHighlight then RL.SetFontObj(frame.text, GameFontHighlight) end
     frame.text:ClearAllPoints(); frame.text:SetPoint("TOPLEFT", 10, -(top + 2))
     frame.text:SetWordWrap(true); frame.text:SetText(first)     -- one line of the guide, wrapped if long: never cut off
     frame.sub:SetText("")
@@ -354,7 +354,7 @@ local function Refresh()
     else RL.SkinGuideHead(frame, top) end                                      -- hides the skin's own parts
     textTop = textTop + grow
   end
-  if GameFontHighlightLarge then frame.text:SetFontObject(GameFontHighlightLarge) end
+  if GameFontHighlightLarge then RL.SetFontObj(frame.text, GameFontHighlightLarge) end
   frame.text:ClearAllPoints(); frame.text:SetPoint("TOPLEFT", 14, -textTop)
   frame.text:SetWordWrap(true)
   frame.text:SetText(main)
@@ -1021,6 +1021,7 @@ local function Shade(t, r, g, b, a) if t.SetColorTexture then t:SetColorTexture(
 local function Accent() local c = RL.SkinBarColor and RL.SkinBarColor(); return c or { 1, 0.82, 0 } end
 
 function RL.SettingsRefresh()
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (settings and settings:IsShown()) then return end
   local acc = Accent()
   local searching = settings.search and settings.search ~= ""
@@ -1652,6 +1653,8 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
+  "Skin fonts: no more mixed lettering after a skin change or a refresh.",
+  "Shorter mob tooltips: many pages or objectives for the same thing are one line, at most 3 quests. Shift: everything.",
   "Yes/no boxes before Forget, Remove and Reload, and a chat line saying what was done.",
   "Settings: Reset this page, a count of what you changed, and a ? with help on each window.",
   "Tooltips: one short line per topic; hold Shift for the details.",

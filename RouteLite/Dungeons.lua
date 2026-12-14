@@ -817,6 +817,7 @@ end
 RL.DungeonListLines = function() return ListLines() end   -- the whole list, scrolled or not (tests)
 
 function RL.DungeonsRefresh()
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if RL.WindowRefreshAll then RL.WindowRefreshAll() end      -- the detached windows follow along
   if not (frame and frame:IsShown()) then return end
   local lines

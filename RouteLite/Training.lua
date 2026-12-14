@@ -880,6 +880,7 @@ local function Lines()
 end
 
 function RL.TrainRefresh()
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (frame and frame:IsShown()) then return end
   local lines = Lines()
   local maxOffset = math.max(0, #lines - PROWS)

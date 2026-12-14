@@ -858,6 +858,7 @@ end
 RL.ZonePickerLines = PickerLines   -- for the tests
 
 function RL.ZonesRefresh()
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (picker and picker:IsShown()) then return end
   local lines = PickerLines()
   local maxOffset = math.max(0, #lines - PROWS)

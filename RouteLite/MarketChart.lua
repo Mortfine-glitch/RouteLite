@@ -580,6 +580,7 @@ function RL.MarketCatMenu(v)
 end
 
 function RL.MarketViewDraw(v)
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (v and v.frame and v.frame:IsShown()) then return end
   if v.catBtn then v.catBtn:SetText((CATS[v.catSel or 1][1]:gsub("^%s+", "")) .. "  v") end
   if v.status then

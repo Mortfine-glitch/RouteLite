@@ -20,7 +20,7 @@ local function fs(parent)
   function t:SetJustifyH() end
   function t:SetJustifyV() end
   function t:SetWordWrap(v) self._wrap = v end
-  function t:SetFontObject(o) if type(o) == "string" then self._font = o elseif type(o) == "table" and o._name then self._font = o._name end end
+  function t:SetFontObject(o) if type(o) == "string" then self._font = o elseif type(o) == "table" and o._name then self._font = o._name end; self._fpath, self._fsize, self._fflags = nil, nil, nil end   -- 0.53.1: like the game, the object's font replaces a SetFont
   function t:SetTextColor(r, g, b) self._col = { r, g, b } end
   -- 0.45: fonts (skins)
   function t:GetFont() return self._fpath or "Fonts\\FRIZQT__.TTF", self._fsize or 12, self._fflags or "" end

@@ -121,11 +121,11 @@ end
 
 -- the display: figures in the large font, a message (in red) in the small one so it always fits
 local function Big(text)
-  if GameFontHighlightLarge then frame.result:SetFontObject(GameFontHighlightLarge) end
+  if GameFontHighlightLarge then if RL.SetFontObj then RL.SetFontObj(frame.result, GameFontHighlightLarge) else frame.result:SetFontObject(GameFontHighlightLarge) end end
   frame.result:SetText(text)
 end
 local function Err(msg)
-  if GameFontHighlightSmall then frame.result:SetFontObject(GameFontHighlightSmall) end
+  if GameFontHighlightSmall then if RL.SetFontObj then RL.SetFontObj(frame.result, GameFontHighlightSmall) else frame.result:SetFontObject(GameFontHighlightSmall) end end
   frame.result:SetText("|cffff6060" .. msg .. "|r")
 end
 

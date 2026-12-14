@@ -79,25 +79,62 @@ function RL.NpcIdFromGUID(guid)
   return tonumber(id)
 end
 
+local MAX_TIP_QUESTS = 3
+-- the lines of one need: its quest, its objective, its Forever drop chance on this mob
+local function NeedLines(out, n, npc)
+  out[#out + 1] = { text = n.title, r = 1, g = 0.82, b = 0 }
+  if n.text and n.text ~= "" then
+    out[#out + 1] = { text = "  " .. n.text, r = n.done and 0.6 or 1, g = n.done and 0.6 or 1, b = n.done and 0.6 or 1 }
+  end
+  local d = npc and n.item and not n.done and RL.ForeverDropOf and RL.ForeverDropOf(n.item, npc)
+  if d then
+    out[#out + 1] = { text = ("  %s drop chance on Forever (%d looted)"):format(RL.PctText(d.pct), d.n), r = 0.55, g = 0.8, b = 1 }
+  end
+end
+-- "0/1 Green Hills of Stranglethorn - Page 4" -> "Green Hills of Stranglethorn"
+local function BaseName(text)
+  if type(text) ~= "string" then return nil end
+  local s = text:gsub("^%s*%d+%s*/%s*%d+%s*", ""):gsub("%s*:%s*%d+%s*/%s*%d+%s*$", ""):gsub("%s*%-%s*.-$", ""):gsub("%s+[Pp]age%s+%d+$", "")
+  return s ~= "" and s or nil
+end
 -- lines for a tooltip: "Quest title" in gold, then the objective, grey when done; with npc (a mob's tooltip), the
--- chance this mob drops the item on Forever when ForeverDB measured it (0.48.2)
-function RL.QuestTipLines(needs, npc)
-  local out, seen = {}, {}
+-- chance this mob drops the item on Forever when ForeverDB measured it (0.48.2).
+-- 0.53.1: short by default. Done objectives are left out, 3 or more objectives for the same thing become one line
+-- ("Green Hills of Stranglethorn: 11 still needed"), and at most 3 quests show. Returns the lines, then the lines
+-- left out (for Shift). full = true: every line, as before.
+function RL.QuestTipLines(needs, npc, full)
+  local list, seen = {}, {}
   for _, n in ipairs(needs or {}) do
     local key = n.quest .. ":" .. (n.text or "")
-    if not seen[key] then
-      seen[key] = true
-      out[#out + 1] = { text = n.title, r = 1, g = 0.82, b = 0 }
-      if n.text and n.text ~= "" then
-        out[#out + 1] = { text = "  " .. n.text, r = n.done and 0.6 or 1, g = n.done and 0.6 or 1, b = n.done and 0.6 or 1 }
-      end
-      local d = npc and n.item and not n.done and RL.ForeverDropOf and RL.ForeverDropOf(n.item, npc)
-      if d then
-        out[#out + 1] = { text = ("  %s drop chance on Forever (%d looted)"):format(RL.PctText(d.pct), d.n), r = 0.55, g = 0.8, b = 1 }
+    if not seen[key] then seen[key] = true; list[#list + 1] = n end
+  end
+  local out, rest = {}, {}
+  if full then for _, n in ipairs(list) do NeedLines(out, n, npc) end; return out, rest end
+  local groups, order = {}, {}
+  for _, n in ipairs(list) do
+    if not n.done then
+      local b = BaseName(n.text) or ("\0" .. n.quest)
+      if not groups[b] then groups[b] = {}; order[#order + 1] = b end
+      table.insert(groups[b], n)
+    end
+  end
+  local shown = 0
+  for _, b in ipairs(order) do
+    local g = groups[b]
+    if shown >= MAX_TIP_QUESTS then
+      for _, n in ipairs(g) do NeedLines(rest, n, npc) end
+    elseif #g >= 3 then
+      out[#out + 1] = { text = ("%s: %d still needed"):format(b, #g), r = 1, g = 0.82, b = 0 }
+      for _, n in ipairs(g) do NeedLines(rest, n, npc) end
+      shown = shown + 1
+    else
+      for _, n in ipairs(g) do
+        if shown < MAX_TIP_QUESTS then NeedLines(out, n, npc); shown = shown + 1 else NeedLines(rest, n, npc) end
       end
     end
   end
-  return out
+  for _, n in ipairs(list) do if n.done then NeedLines(rest, n, npc) end end
+  return out, rest
 end
 
 -- 0.48.2: the texts already in a tooltip (the game's own quest lines on Forever: "Super Sticky / - 0/12 ...")
@@ -117,6 +154,8 @@ function RL.TooltipTexts(tip)
   return out
 end
 
+local pend = nil          -- 0.53: { tip = , lines = { { text, r, g, b } } } waiting for Shift
+local function ShiftHeld() return IsShiftKeyDown ~= nil and IsShiftKeyDown() == true end
 local function AddLines(tip, needs, npc)
   if not (tip and tip.AddLine) then return end
   -- a quest the game already lists in this tooltip is not listed again
@@ -129,9 +168,20 @@ local function AddLines(tip, needs, npc)
       if d then extra[#extra + 1] = ("%s drop chance on Forever (%d looted)"):format(RL.PctText(d.pct), d.n) end
     end
   end
-  if #keep == 0 and #extra == 0 then return end
-  for _, l in ipairs(RL.QuestTipLines(keep, npc)) do tip:AddLine(l.text, l.r, l.g, l.b) end
+  if #keep == 0 and #extra == 0 then return {} end
+  local lines, rest = RL.QuestTipLines(keep, npc, ShiftHeld())
+  for _, l in ipairs(lines) do tip:AddLine(l.text, l.r, l.g, l.b) end
   for _, t in ipairs(extra) do tip:AddLine(t, 0.55, 0.8, 1) end
+  if tip.Show then tip:Show() end
+  local more = {}
+  for _, l in ipairs(rest) do more[#more + 1] = { l.text, l.r, l.g, l.b } end
+  return more
+end
+-- the "Shift: more" line, and what Shift adds
+local function ShiftHint(tip, more)
+  if #more == 0 or not (tip and tip.AddLine) then return end
+  tip:AddLine("Shift: more", 0.6, 0.6, 0.6)
+  pend = { tip = tip, lines = more }
   if tip.Show then tip:Show() end
 end
 
@@ -140,7 +190,8 @@ function RL.QuestTipUnit(tip, unit)
   local guid = UnitGUID and Readable(UnitGUID(unit or "mouseover"))
   local npc = RL.NpcIdFromGUID(guid)
   local needs = npc and RL.QuestNeedsNpc(npc)
-  if needs then AddLines(tip, needs, npc) end
+  pend = nil
+  if needs then ShiftHint(tip, AddLines(tip, needs, npc)) end
 end
 
 -- 0.43.4: quest-giver preview. Hovering an NPC: the quests you can take from them now (! up to 5), the quests of your
@@ -200,8 +251,6 @@ end
 
 -- 0.53: one line per topic; the rest waits for Shift. Shift held: everything at once. Shift pressed while the
 -- tooltip is open: the rest is added once (the tooltip is never rebuilt, see Market.lua 0.43.3).
-local pend = nil          -- { tip = , lines = { { text, r, g, b } } } waiting for Shift
-local function ShiftHeld() return IsShiftKeyDown ~= nil and IsShiftKeyDown() == true end
 function RL.QuestTipItem(tip, itemId)
   pend = nil
   local shift, more = ShiftHeld(), {}
@@ -212,7 +261,7 @@ function RL.QuestTipItem(tip, itemId)
   end
   if RL.HelperOn("tips") then
     local needs = itemId and RL.QuestNeedsItem(itemId)
-    if needs then AddLines(tip, needs) end
+    if needs then for _, l in ipairs(AddLines(tip, needs)) do more[#more + 1] = l end end
     -- 0.48.2: where it drops on Forever, for a quest item ForeverDB measured (0.53: the best one; Shift: all)
     local fl = itemId and RL.ForeverDropLines and RL.ForeverDropLines(itemId)
     if fl and tip and tip.AddLine then
@@ -222,11 +271,7 @@ function RL.QuestTipItem(tip, itemId)
       if tip.Show then tip:Show() end
     end
   end
-  if #more > 0 and tip and tip.AddLine then
-    tip:AddLine("Shift: more", 0.6, 0.6, 0.6)
-    pend = { tip = tip, lines = more }
-    if tip.Show then tip:Show() end
-  end
+  ShiftHint(tip, more)
 end
 -- Shift pressed over an open item tooltip: its details, once
 function RL.QuestTipShift()

@@ -593,6 +593,7 @@ function RL.TrackerDungeon()
 end
 
 function RL.TrackerRefresh()
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (frame and frame:IsShown()) then return end
   local raw
   anyTimed = false

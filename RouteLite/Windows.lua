@@ -127,6 +127,7 @@ function RL.WindowOpen(key, title, gen)
 end
 
 function RL.WindowRefresh(key)
+  if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   local w = open[key]
   if not (w and w:IsShown() and w.gen) then return end
   local okCall, lines = pcall(w.gen)
