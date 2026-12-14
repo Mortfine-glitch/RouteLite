@@ -1,4 +1,4 @@
-RouteLite 0.51.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.51.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,11 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.51.1   Forever items for gold. Menu > Market has two new lists: "Forever items on the auction house"
+                  (the items new or changed in Forever you have a price for, dearest first: most players still price
+                  them from Classic memory) and "Forever crafts for your professions" (what you can make that is new
+                  or changed in Forever, with its price and the skill it needs). Click a line for its price chart.
+
   New in 0.51.0   An optional full leveling guide. Settings > Guide & route > Guide: "start routes" (levels 1-12,
                   then you choose your zones: as before, the default), "full 1-60 guide" (after the start route, a
                   zone-by-zone guide to 60 with a waypoint on most steps; it starts at the zone for your level), or

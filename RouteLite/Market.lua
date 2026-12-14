@@ -665,6 +665,17 @@ local function MarketLines()
     text = "|cff9d9d9dCharts: open RouteLite-Market.html and load SavedVariables\\RouteLite.lua|r",
     tip = { "The chart page", "RouteLite-Market.html comes with RouteLite. Open it in your browser, click Load file and pick WTF\\Account\\(your account)\\SavedVariables\\RouteLite.lua. The game writes that file when you log out or type /reload. Nothing is uploaded: the page reads it on your computer." },
   }
+  -- 0.51.1: what Forever changed, for gold (GearInfo.lua, Forever Gear Database)
+  lines[#lines + 1] = {
+    text = "Forever items on the auction house", right = "|cff40ff40click|r",
+    onClick = function() if RL.ForeverMarketOpen then RL.ForeverMarketOpen() end end,
+    tip = { "Forever items", "The items new or changed in Forever that you have a price for, dearest first. Most players still price them from Classic memory." },
+  }
+  lines[#lines + 1] = {
+    text = "Forever crafts for your professions", right = "|cff40ff40click|r",
+    onClick = function() if RL.ForeverCraftOpen then RL.ForeverCraftOpen() end end,
+    tip = { "Forever crafts", "What your professions can make that is new or changed in Forever, with its auction house price when you have one." },
+  }
   local movers = RL.MarketMovers(10)
   if #movers > 0 then
     lines[#lines + 1] = { text = "|cffffd100Biggest moves this week|r" }

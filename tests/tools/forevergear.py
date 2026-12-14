@@ -71,7 +71,14 @@ for m in re.finditer(r"^    \{ (.*) \},?$", body, re.M):
     if kind == "Recipe":
         n = f[15] if f[15].isdigit() else "0"
         skill = "%s %s" % (unq(f[4]) or "", n) if n != "0" else (unq(f[4]) or "")
-    rows[iid] = (status, what, skill)
+    craft = ""
+    if "\"crafted\"" in f:
+        i = f.index("\"crafted\"")
+        if i + 1 < len(f):
+            c = re.match(r"([A-Za-z ]+?)(?: \((\d+)\))?$", unq(f[i + 1]) or "")
+            if c:
+                craft = c.group(1) + ((" " + c.group(2)) if c.group(2) else "")
+    rows[iid] = (status, what, skill, unq(f[1]) or "", int(f[2]) if f[2].isdigit() else 1, craft)
 
 vend = {}
 vsrc = read("Vendors.lua")
@@ -89,19 +96,18 @@ lines = [
     "-- RouteLite: what Forever changed in gear, recipes and consumables. Built by tools/forevergear.py from Forever Gear",
     "-- Database by Rothirr (github.com/Marantle/ForeverGearDatabase, commit %s, MIT: licence in" % commit,
     "-- ForeverGearDB-LICENSE.txt), Forever %s. Generated file: do not edit by hand. See CREDITS.txt." % build,
-    "--   items [item] = { 1 new / 2 changed, what changed, recipe skill (\"Tailoring 250\") }",
+    "--   items [item] = { 1 new / 2 changed, what changed, recipe skill (\"Tailoring 250\"), name, quality,",
+    "--                    crafted by (\"Tailoring 300\": profession and skill, when a profession makes it) }",
     "--   vend  [item] = { \"vendor, place\", how many more sell it, price in copper, other cost }",
     "local _, RL = ...", "RL.DATA = RL.DATA or {}",
     "RL.DATA.FGEAR = { build = %s, items = {}, vend = {} }" % lua_str(build),
     "do local t = RL.DATA.FGEAR.items",
 ]
 for iid in sorted(rows):
-    s, w, k = rows[iid]
-    parts = [str(s)]
-    if w or k:
-        parts.append(lua_str(w))
-    if k:
-        parts.append(lua_str(k))
+    s, w, k, name, q, craft = rows[iid]
+    parts = [str(s), lua_str(w), lua_str(k), lua_str(name), str(q)]
+    if craft:
+        parts.append(lua_str(craft))
     lines.append("t[%d]={%s}" % (iid, ",".join(parts)))
 lines.append("end")
 lines.append("do local t = RL.DATA.FGEAR.vend")
@@ -112,6 +118,6 @@ lines.append("end")
 text = "\n".join(lines) + "\n"
 assert all(ord(c) < 128 for c in text), "ASCII only"
 open(os.path.join(dst, "Data", "ForeverGear.lua"), "w", encoding="ascii").write(text)
-print("ForeverGear.lua: %d items (%d new, %d changed, %d recipes), %d vendor items, %d bytes" % (
+print("ForeverGear.lua: %d items (%d new, %d changed, %d recipes, %d crafted), %d vendor items, %d bytes" % (
     len(rows), sum(1 for r in rows.values() if r[0] == 1), sum(1 for r in rows.values() if r[0] == 2),
-    sum(1 for r in rows.values() if r[2]), len(vend), len(text)))
+    sum(1 for r in rows.values() if r[2]), sum(1 for r in rows.values() if r[5]), len(vend), len(text)))
