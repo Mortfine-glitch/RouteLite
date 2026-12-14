@@ -20,6 +20,31 @@ function RL.SameKey(t, ...)
   return same
 end
 
+-- 0.55.5: our map layers sit with the map's own points of interest, not just above the map image: the game draws some
+-- of its art (explored areas, highlights) on frames above canvas + 10, and our dots and squares faded under it (Jacob)
+function RL.MapLayerLevel(wm, canvas, extra)
+  local base = (canvas and canvas.GetFrameLevel and canvas:GetFrameLevel()) or 1
+  local lv = base + 10
+  local mgr = wm and ((wm.GetPinFrameLevelsManager and wm:GetPinFrameLevelsManager()) or wm.pinFrameLevelsManager)
+  if mgr and mgr.GetValidFrameLevel then
+    local ok, v = pcall(mgr.GetValidFrameLevel, mgr, "PIN_FRAME_LEVEL_AREA_POI")
+    if ok and type(v) == "number" and v > lv then lv = v end
+  end
+  return lv + (extra or 0)
+end
+-- set a layer's level, and its children's by the same step (they keep their order)
+function RL.MapLayerPlace(layer, wm, canvas, extra)
+  if not (layer and layer.SetFrameLevel and layer.GetFrameLevel) then return end
+  local want, have = RL.MapLayerLevel(wm, canvas, extra), layer:GetFrameLevel() or 0
+  if want == have then return end
+  layer:SetFrameLevel(want)
+  if layer.GetChildren then
+    for _, c in ipairs({ layer:GetChildren() }) do
+      if c.SetFrameLevel and c.GetFrameLevel then c:SetFrameLevel(math.max(want + 1, (c:GetFrameLevel() or 0) - have + want)) end
+    end
+  end
+end
+
 -- ===== One shared world map watcher (0.43.5) =====
 -- The grind squares, the quest icons and the zone box follow the world map while it is open (zoom, another zone).
 -- Before 0.43.5 each had its own frame checking every frame of the game, map open or not. Now one watcher runs
@@ -300,8 +325,8 @@ function RL.GrindMapRefresh(force)
   if not layer then
     layer = CreateFrame("Frame", "RouteLiteGrindLayer", canvas)
     layer:SetAllPoints(canvas)
-    if layer.SetFrameLevel and canvas.GetFrameLevel then layer:SetFrameLevel((canvas:GetFrameLevel() or 1) + 5) end
   end
+  RL.MapLayerPlace(layer, wm, canvas, 0)
   local map = wm.GetMapID and wm:GetMapID()
   local focus = RL.GrindFocus and RL.GrindFocus() or nil          -- 0.47: the farm planner's target lights its own spots
   local on = (RL.GrindOn() or focus ~= nil) and wm.IsShown and wm:IsShown() and map ~= nil

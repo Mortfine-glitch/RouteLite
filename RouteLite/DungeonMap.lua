@@ -216,8 +216,8 @@ function RL.DungeonPinsRefresh(force)
   if not layer then
     layer = CreateFrame("Frame", "RouteLiteDungeonPinLayer", canvas)
     layer:SetAllPoints(canvas)
-    if layer.SetFrameLevel and canvas.GetFrameLevel then layer:SetFrameLevel((canvas:GetFrameLevel() or 1) + 8) end
   end
+  RL.MapLayerPlace(layer, wm, canvas, 2)
   local map = wm.GetMapID and wm:GetMapID()
   local on = RL.DungeonPinsOn() and wm.IsShown and wm:IsShown() and map ~= nil
   local scaleKey = (canvas.GetEffectiveScale and math.floor((canvas:GetEffectiveScale() or 1) * 100)) or 0

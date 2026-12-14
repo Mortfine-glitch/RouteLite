@@ -389,8 +389,8 @@ function RL.QuestMapRefresh(force)
   if not layer then
     layer = CreateFrame("Frame", "RouteLiteQuestMapLayer", canvas)
     layer:SetAllPoints(canvas)
-    if layer.SetFrameLevel and canvas.GetFrameLevel then layer:SetFrameLevel((canvas:GetFrameLevel() or 1) + 10) end
   end
+  RL.MapLayerPlace(layer, wm, canvas, 4)
   local map = wm.GetMapID and wm:GetMapID()
   local on = RL.QuestMapActive() and wm.IsShown and wm:IsShown() and map ~= nil
   local scaleKey = (canvas.GetEffectiveScale and math.floor((canvas:GetEffectiveScale() or 1) * 100)) or 0

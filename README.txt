@@ -1,4 +1,4 @@
-RouteLite 0.55.4  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.55.5  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,9 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.55.5   The quest dots and grind squares no longer fade on the world map: they are drawn at the level of
+                  the map's own points of interest, so the game's map art no longer covers them.
+
   New in 0.55.4   Quest pins like pfQuest: a big pin in the middle of each thing's biggest camp, and a small dot in
                   the quest's colour at every other spawn (up to 40 per thing), so you see the whole camp. Each
                   quest of your log has its own colour. Hover a pin: the other quests' pins fade. The pins no
