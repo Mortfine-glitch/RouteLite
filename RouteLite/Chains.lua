@@ -188,7 +188,7 @@ end
 -- /rlite chain <quest name or ID> : prints the chain in chat
 function RL.ChainCommand(arg)
   local lib = Lib()
-  if not (lib and lib.Quest) then RL.Print("The quest data is not ready."); return end
+  if not (lib and lib.Quest) then RL.Print("Quest info is still loading. Try again in a few seconds."); return end
   local id = tonumber(arg)
   if not id and arg and arg ~= "" then
     local ids = Call(lib.Quest, "IdsByName", arg)
@@ -196,7 +196,7 @@ function RL.ChainCommand(arg)
   end
   if not id then RL.Print("Usage: /rlite chain Quest Name  (or an ID)"); return end
   local ch = RL.QuestChain(id)
-  if not ch then RL.Print("No data for that quest (or it is not for your race/class)."); return end
+  if not ch then RL.Print("No quest by that name, or your race or class can't take it."); return end
   RL.Print(("Chain for %s: %d step%s%s"):format(RL.QuestNameById(id), #ch.steps, #ch.steps > 1 and "s" or "", ch.incomplete and " (may be incomplete)" or ""))
   for i, s in ipairs(ch.steps) do
     print(("  %d. [%d] %s - %s - %s"):format(i, RL.QuestLevelOf(s.e), s.name, s.st, RL.ChainWhere(s.giver)))

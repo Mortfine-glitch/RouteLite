@@ -61,7 +61,7 @@ end
 function RL.IconsReport()
   found = nil
   local q = rawget(_G, "Questie")
-  RL.Print("Questie.icons table: " .. ((type(q) == "table" and type(q.icons) == "table") and "found" or "missing (built-in icons used)"))
+  RL.Print("(testing) Questie.icons table: " .. ((type(q) == "table" and type(q.icons) == "table") and "found" or "missing (built-in icons used)"))
   for _, kind in ipairs({ "available", "gray", "complete", "slay", "object", "loot", "talk", "event" }) do
     print(("  %-9s %s %s"):format(kind, RL.IconText(kind, 16), RL.IconPath(kind)))
   end

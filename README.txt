@@ -1,4 +1,4 @@
-RouteLite 0.51.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.52.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,11 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.52.0   Clearer words. Chat messages speak the game's language and say how to fix a problem; /rlite
+                  opens the menu, /rlite help lists the common commands (/rlite help all for every one); Settings >
+                  Helpers is split into Tooltips, Merchants, Alerts and Gold farming; Settings > Advanced > Credits
+                  lists where RouteLite's information comes from.
+
   New in 0.51.1   Forever items for gold. Menu > Market has two new lists: "Forever items on the auction house"
                   (the items new or changed in Forever you have a price for, dearest first: most players still price
                   them from Classic memory) and "Forever crafts for your professions" (what you can make that is new

@@ -14,8 +14,7 @@ end
 local function OnReady(source)
   RL.questieReady = true
   if RL.MergeZoneTable then RL.MergeZoneTable() end
-  if source == "own" then RL.Print("Quest data ready (built in, no other addon needed).")
-  else RL.Print(source == "db" and "QuestieDB detected and ready (the Questie addon itself is not needed)." or "Questie detected and ready.") end
+  -- 0.52: quiet when it works; only a missing quest file is said (below)
   if RL.Refresh then RL.Refresh() end
   if RL.OnQuestieReady then RL.OnQuestieReady() end
 end
@@ -46,7 +45,7 @@ ev:SetScript("OnEvent", function()
     -- The quest data lives in the QuestieDB addon, so it works even when Questie itself is not installed.
     OnReady("db")
   else
-    RL.Print("Quest data not found: the Data folder of RouteLite is missing. Copy the whole RouteLite folder again.")
+    RL.Print("RouteLite's quest files are missing. Reinstall the whole RouteLite folder, then /reload.")
   end
 end)
 
@@ -69,27 +68,27 @@ end
 local function Report(label, tbl, prefix, saveKey)
   RL.Print("Start: " .. label)
   local ok, res = pcall(ListNames, tbl, prefix)
-  if not ok then RL.Print("Error: " .. tostring(res)); return end
+  if not ok then RL.Print("(testing) Error: " .. tostring(res)); return end
   RouteLiteDB[saveKey] = res
   RL.Print(#res .. " entries:")
   for i = 1, math.min(#res, 60) do print("  " .. res[i]) end
-  RL.Print("Done. Full list after /reload: key " .. saveKey .. " in SavedVariables.")
+  RL.Print("(testing) Done. Full list after /reload: key " .. saveKey .. " in SavedVariables.")
 end
 
 function RL.DumpQuestieAPI()
-  if not (_G.Questie and Questie.API) then RL.Print("Questie.API not found."); return end
+  if not (_G.Questie and Questie.API) then RL.Print("(testing) Questie.API not found."); return end
   Report("Questie.API", Questie.API, "Questie.API.", "apiDump")
 end
 
 function RL.DumpQuestieLib()
   local lib = _G.LibQuestieDB or (LibStub and LibStub("LibQuestieDB", true))
-  if not lib then RL.Print("LibQuestieDB not found."); return end
+  if not lib then RL.Print("(testing) LibQuestieDB not found."); return end
   Report("LibQuestieDB", lib, "LibQuestieDB.", "libDump")
 end
 
 -- /rlite dump <path>: lists the names of a single table (e.g. LibQuestieDB.Quest). First level only.
 function RL.DumpPath(path)
-  if not path or path == "" then RL.Print("Usage: /rlite dump LibQuestieDB.Quest"); return end
+  if not path or path == "" then RL.Print("(testing) Usage: /rlite dump LibQuestieDB.Quest"); return end
   local root, rest = path:match("^([^.]+)%.?(.*)$")
   local node
   if root == "LibQuestieDB" then
@@ -103,7 +102,7 @@ function RL.DumpPath(path)
       node = node[key]
     end
   end
-  if type(node) ~= "table" then RL.Print("Path not found or not a table: " .. path); return end
+  if type(node) ~= "table" then RL.Print("(testing) Path not found or not a table: " .. path); return end
   Report(path, node, path .. ".", "dump_" .. path:gsub("%W", "_"))
 end
 
@@ -123,7 +122,7 @@ end
 
 function RL.ProbeQuest(arg)
   local lib = _G.LibQuestieDB or (LibStub and LibStub("LibQuestieDB", true))
-  if not (lib and lib.Quest and lib.Npc) then RL.Print("LibQuestieDB unavailable."); return end
+  if not (lib and lib.Quest and lib.Npc) then RL.Print("(testing) LibQuestieDB unavailable."); return end
   if not arg or arg == "" then RL.Print("Usage: /rlite quest The Mindless Ones  (or an ID)"); return end
   local log = {}
   local function say(label, fn, ...)
@@ -140,7 +139,7 @@ function RL.ProbeQuest(arg)
     local ids = say("Quest.IdsByName(" .. arg .. ")", lib.Quest.IdsByName, arg)
     if type(ids) == "table" then id = ids[1] elseif type(ids) == "number" then id = ids end
   end
-  if not id then RL.Print("No ID found."); RouteLiteDB.probe = log; return end
+  if not id then RL.Print("(testing) No ID found."); RouteLiteDB.probe = log; return end
 
   say("Quest.name", lib.Quest.name, id)
   say("Quest.requiredLevel", lib.Quest.requiredLevel, id)
@@ -163,10 +162,10 @@ function RL.ProbeQuest(arg)
     say("Npc.zoneID", lib.Npc.zoneID, npcId)
     say("Npc.spawns", lib.Npc.spawns, npcId)
   else
-    RL.Print("No quest-giver NPC found in startedBy (unexpected shape).")
+    RL.Print("(testing) No quest-giver NPC found in startedBy (unexpected shape).")
   end
   RouteLiteDB.probe = log
-  RL.Print("Done. Run /reload to save (key probe).")
+  RL.Print("(testing) Done. Run /reload to save (key probe).")
 end
 
 -- ===== Automatic coordinate resolution via QuestieDB =====
@@ -260,7 +259,7 @@ end
 -- /rlite check: verifies that every quest and NPC name in the route is found in QuestieDB.
 function RL.CheckRoute()
   local r = RL.routes[RouteLiteDB.route]
-  if not (r and RL.questieReady) then RL.Print("Route or Questie unavailable."); return end
+  if not (r and RL.questieReady) then RL.Print("(testing) Route or Questie unavailable."); return end
   local total, ok, bad = 0, 0, {}
   for i, s in ipairs(r.steps) do
     for _, field in ipairs({ "accept", "turnin", "go" }) do

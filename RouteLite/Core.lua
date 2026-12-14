@@ -6,6 +6,11 @@ local db, frame
 
 local function Print(msg) print("|cff33ccffRouteLite|r: " .. tostring(msg)) end
 RL.Print = Print
+-- 0.52: a feature whose file did not load, said in the player's words
+local function NotReady(what)
+  Print(what:sub(1, 1):upper() .. what:sub(2) .. " isn't ready. Type /reload; if it stays, reinstall the whole RouteLite folder.")
+end
+RL.NotReady = NotReady
 -- the addon's version, from the .toc ("" if the game will not say)
 function RL.Version()
   local ok, v = pcall(function()
@@ -178,7 +183,11 @@ local function SetWaypoint(s)
       error("map")
     end
   end)
-  if not ok then Print(("Waypoint unavailable. Approx. target: map %d, %.1f / %.1f"):format(s.map, s.x, s.y)) end
+  if not ok then
+    local info = C_Map.GetMapInfo and C_Map.GetMapInfo(s.map)
+    local zone = (type(info) == "table" and type(info.name) == "string" and info.name) or "the zone"
+    Print(("Can't place a map pin here. Head to %s %d, %d."):format(zone, math.floor(s.x + 0.5), math.floor(s.y + 0.5)))
+  end
 end
 
 RL.SetWaypoint = SetWaypoint
@@ -208,7 +217,7 @@ function RL.OpenTraining()
     local fn = FindSlash(s)
     if fn then
       local ok, err = pcall(fn, "")
-      if not ok then Print("Error calling " .. s .. ": " .. tostring(err)) end
+      if not ok then Print(("Couldn't open %s: that addon gave an error. Try /reload."):format(s)) end
       if s == "/wcit" then Print("What Can I Train: open your spellbook to see the list.") end
       return
     end
@@ -653,7 +662,7 @@ local function BuildMenu()
     function() if RL.WindowsReset then RL.WindowsReset() end end, true)
   button("Check route names", "Check route names",
     "Checks that every quest and NPC name this route uses exists in the quest database. The result is printed in chat.",
-    function() if RL.CheckRoute then RL.CheckRoute() else Print("Questie module not loaded.") end end, true)
+    function() if RL.CheckRoute then RL.CheckRoute() else NotReady("that check") end end, true)
   button("Why is a quest missing?", "Why is a quest missing?",
     "Prints your zone and the way the nearby quests are matched, so you can see why one is not listed.",
     function() if RL.AvailCommand then RL.AvailCommand("where") end end, true)
@@ -717,7 +726,7 @@ local function TopicLines(topic)
       "Inside a dungeon, your tracker shows only that dungeon's quests.")
     L[#L + 1] = Action("Restart the guide", function() GoTo(1) end, "Goes back to step 1 of the route you are on.", "Restart")
     L[#L + 1] = Choice("Guide", function() return RL.GuideModeLabel() end, function() RL.GuideModeCycle() end,
-      "Start routes: levels 1-12, then you choose your zones. Full 1-60 guide: then a zone-by-zone guide to 60 (Alliance now, Horde when its authors publish it; from vanilla-1-60-guidelime, MIT). Off: only the zone picker.")
+      "Start routes: levels 1-12, then you choose your zones. Full 1-60 guide: then a zone-by-zone guide to 60 (Alliance now, Horde later). Off: only the zone picker.")
     -- 0.47.9
     L[#L + 1] = Section("Route from my quest log")
     L[#L + 1] = Toggle("Plan from my quest log", function() return F("LogRouteOn") end, function() F("LogRouteToggle") end,
@@ -751,8 +760,8 @@ local function TopicLines(topic)
       "Grey (and green) quests give little XP: hidden from Quests here, the arrow, the map and the giver preview. Your log is never touched.")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end,
       "Prints your zone and how the nearby quests are matched, in chat.", "Show")
-    L[#L + 1] = Toggle("Only quests in Forever's data (strict)", function() return F("ForeverStrictOn") end, function() F("ForeverStrictToggle") end,
-      "Off: Classic + Forever quests. On: also hides about 780 Classic quests Forever's data does not list (some may still exist in Forever).")
+    L[#L + 1] = Toggle("Forever quests only", function() return F("ForeverStrictOn") end, function() F("ForeverStrictToggle") end,
+      "Off: Classic + Forever quests. On: hides about 780 Classic quests that Forever may have removed. A few may still exist.")
     L[#L + 1] = Choice("Seasonal quests", function() return F("SeasonLabel") end, function() F("SeasonToggle") end,
       "Holiday quests (Winter Veil, Hallow's End, Darkmoon Faire...) show only while the game's calendar says the event runs, or once you meet their giver. Or always.")
     -- 0.47.9: quests you cannot take, hidden by hand (right-click in the quest list) or learned from their giver
@@ -824,12 +833,21 @@ local function TopicLines(topic)
       "The mob the kill count uses: a mob of your level, your current target, or the best grind spot near you.")
     L[#L + 1] = T("Kills and quests in the bar's tooltip", "tip", "Hover the bar: kills to level, and the quests that open at the next level.")
   elseif topic == "Helpers" then
-    for _, h in ipairs((RL.HelperList and RL.HelperList()) or {}) do
-      if h.key ~= "ahtips" and h.key ~= "ahsell" and h.key ~= "timed" and h.key ~= "xpbar" then
-        L[#L + 1] = Toggle(h.label, function() return RL.HelperOn(h.key) end, function() RL.HelperToggle(h.key) end, h.tip)
-      end
+    -- 0.52: in sections, so the page reads by what each helper is for
+    local byKey = {}
+    for _, h in ipairs((RL.HelperList and RL.HelperList()) or {}) do byKey[h.key] = h end
+    local function H(key)
+      local h = byKey[key]
+      if h then L[#L + 1] = Toggle(h.label, function() return RL.HelperOn(h.key) end, function() RL.HelperToggle(h.key) end, h.tip) end
     end
+    L[#L + 1] = Section("Tooltips")
+    H("tips"); H("giver"); H("gear"); H("plates")
+    L[#L + 1] = Section("Merchants")
+    H("sell"); H("repair"); H("restock")
     L[#L + 1] = Action("Restock list", function() F("RestockCommand", "list") end, "Lists your restock items in chat. Add one: /rlite restock [item] 200", "List")
+    H("warn")
+    L[#L + 1] = Section("Alerts")
+    H("rares"); H("rareSound"); H("rareMap"); H("campfire"); H("sleepbag")
     L[#L + 1] = Section("Gold farming")
     L[#L + 1] = Action("What do you want to farm today?", function() F("GoldPlanOpen") end,
       "Gold or an item (cloth, leather...): the best spots near you, per hour, a goal with a countdown. /rlite want silk cloth 40", "Open")
@@ -859,16 +877,20 @@ local function TopicLines(topic)
     L[#L + 1] = Action("Remove RouteLite chat tabs", function() F("ChatRemove") end, "Closes the Whispers, Guild, Party, Loot and Trade/LFG tabs and puts things back in the main tab.", "Remove")
   elseif topic == "Advanced" then
     L[#L + 1] = Section("Checks")
-    L[#L + 1] = Action("Check route names", function() F("CheckRoute") end, "Checks every quest and NPC name the route uses. Result in chat.", "Check")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end, "Your zone and how nearby quests are matched, in chat.", "Show")
     L[#L + 1] = Action("Forget the flight paths", function() F("FlightsCommand", "forget") end, "Forgets the flight masters RouteLite saw you learn.", "Forget")
     -- 0.44.0: memory
     L[#L + 1] = Section("Memory")
-    L[#L + 1] = Choice("Memory used", function() return F("MemLabel") or "" end, function() F("MemClean") end,
+    L[#L + 1] = Choice("In use now", function() return F("MemLabel") or "" end, function() F("MemClean") end,
       "What RouteLite uses right now. Click to empty its caches (they come back by themselves when needed).")
     L[#L + 1] = Action("Reload UI", function() F("MemReload") end, "Reloads the interface (same as /reload): RouteLite starts fresh with the least memory.", "Reload")
     L[#L + 1] = Toggle("Keep quests of other races and classes", function() return F("AllQuestsOn") end, function() F("AllQuestsToggle") end,
       "Off: at login RouteLite forgets the quests your character can never do, to use less memory. Takes effect after a reload.")
+    -- 0.52: where RouteLite's information comes from, in one place instead of in each tip
+    L[#L + 1] = Section("Credits")
+    L[#L + 1] = Action("Data sources and licences", function() F("CreditsPrint") end, "Who made the quest, item, drop and guide information RouteLite uses, and their licences. In chat.", "Show")
+    L[#L + 1] = Section("For testing")
+    L[#L + 1] = Action("Check route names", function() F("CheckRoute") end, "For testing: checks every quest and NPC name the route uses. Result in chat.", "Check")
   end
   return L
 end
@@ -1461,6 +1483,28 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
   end
 end)
 
+-- 0.52: /rlite help shows the common commands; /rlite help all every one
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_SHORT = {
+  "/rlite - the RouteLite menu",
+  "/rlite settings - every setting, by topic",
+  "/rlite next | prev - the next or previous guide step",
+  "/rlite zone - choose a zone for your level",
+  "/rlite avail - the quests you can take here",
+  "/rlite tracker - show or hide the quest tracker",
+  "/rlite train - what your trainer has for you",
+  "/rlite poi inn - the closest inn (or flight, repair, bank...)",
+  "/rlite dungeons - the dungeons for your level",
+  "/rlite market - auction house prices",
+  "/rlite hide | show - hide or show RouteLite",
+}
+function RL.HelpPrint(arg)
+  if (arg or ""):lower():match("^all") then Print(RL.HELP_ALL); return end
+  Print("Common commands:")
+  for _, l in ipairs(RL.HELP_SHORT) do print("  " .. l) end
+  print("  /rlite help all - every command")
+end
+
 SLASH_ROUTELITE1, SLASH_ROUTELITE2 = "/rlite", "/routelite"
 SlashCmdList.ROUTELITE = function(msg)
   local cmd, arg = msg:match("^(%S*)%s*(.-)$")
@@ -1477,9 +1521,9 @@ SlashCmdList.ROUTELITE = function(msg)
     if a == "on" then RL.TabsToggle(true) elseif a == "off" then RL.TabsToggle(false) else RL.TabsToggle() end
     Print("Layout: " .. (RL.TabsMode() and "tabs (Guide, Tracker, Here)" or "column"))
   elseif cmd == "api" then
-    if RL.DumpQuestieAPI then RL.DumpQuestieAPI() else Print("Questie module not loaded.") end
+    if RL.DumpQuestieAPI then RL.DumpQuestieAPI() else NotReady("that check") end
   elseif cmd == "dump" then
-    if RL.DumpPath then RL.DumpPath(arg) else Print("Questie module not loaded.") end
+    if RL.DumpPath then RL.DumpPath(arg) else NotReady("that check") end
   elseif cmd == "train" then
     local sub, val = arg:match("^(%S*)%s*(.-)$")
     if sub == "set" and val:sub(1, 1) == "/" then
@@ -1492,51 +1536,51 @@ SlashCmdList.ROUTELITE = function(msg)
       RL.OpenTraining()
     end
   elseif cmd == "arrow" then
-    if RL.ArrowCommand then RL.ArrowCommand(arg) else Print("Arrow module not loaded.") end
+    if RL.ArrowCommand then RL.ArrowCommand(arg) else NotReady("the arrow") end
   elseif cmd == "grind" then
-    if RL.GrindCommand then RL.GrindCommand() else Print("Grind module not loaded.") end
+    if RL.GrindCommand then RL.GrindCommand() else NotReady("the grinding map") end
   elseif cmd == "want" or cmd == "farmplan" or cmd == "gold" then
-    if not RL.GoldWantCommand then Print("Gold module not loaded.")
+    if not RL.GoldWantCommand then NotReady("gold farming")
     elseif cmd == "gold" and (arg or "") == "" then RL.GoldWantCommand("gold")
     else RL.GoldWantCommand(arg) end
   elseif cmd == "zone" then
-    if RL.ZonesCommand then RL.ZonesCommand(arg) else Print("Zones module not loaded.") end
+    if RL.ZonesCommand then RL.ZonesCommand(arg) else NotReady("the zone picker") end
   elseif cmd == "blizz" then
-    if RL.BlizzTrackerCommand then RL.BlizzTrackerCommand(arg) else Print("Tracker module not loaded.") end
+    if RL.BlizzTrackerCommand then RL.BlizzTrackerCommand(arg) else NotReady("the quest tracker") end
   elseif cmd == "dungeons" or cmd == "dungeon" then
-    if RL.DungeonsCommand then RL.DungeonsCommand(arg) else Print("Dungeons module not loaded.") end
+    if RL.DungeonsCommand then RL.DungeonsCommand(arg) else NotReady("the dungeon list") end
   elseif cmd == "scout" then
-    if RL.ScoutCommand then RL.ScoutCommand(arg) else Print("Scout module not loaded.") end
+    if RL.ScoutCommand then RL.ScoutCommand(arg) else NotReady("route scouting") end
   elseif cmd == "windows" or cmd == "win" then
-    if RL.WindowsCommand then RL.WindowsCommand(arg) else Print("Windows module not loaded.") end
+    if RL.WindowsCommand then RL.WindowsCommand(arg) else NotReady("window tools") end
   elseif cmd == "sod" then
-    if RL.ExclusionsCommand then RL.ExclusionsCommand(arg) else Print("Exclusions module not loaded.") end
+    if RL.ExclusionsCommand then RL.ExclusionsCommand(arg) else NotReady("the quest filter") end
   elseif cmd == "flights" or cmd == "flight" then
-    if RL.FlightsCommand then RL.FlightsCommand(arg) else Print("Flights module not loaded.") end
+    if RL.FlightsCommand then RL.FlightsCommand(arg) else NotReady("flight paths") end
   elseif cmd == "hearth" then
-    if RL.HearthCommand then RL.HearthCommand(arg) else Print("Flights module not loaded.") end
+    if RL.HearthCommand then RL.HearthCommand(arg) else NotReady("flight paths") end
   elseif cmd == "theme" then
-    if RL.ThemeCommand then RL.ThemeCommand(arg) else Print("Theme module not loaded.") end
+    if RL.ThemeCommand then RL.ThemeCommand(arg) else NotReady("skins") end
   elseif cmd == "share" or cmd == "pin" then
-    if RL.ShareCommand then RL.ShareCommand(arg) else Print("Share module not loaded.") end
+    if RL.ShareCommand then RL.ShareCommand(arg) else NotReady("sharing") end
   elseif cmd == "poi" or cmd == "places" then
-    if RL.PlacesCommand then RL.PlacesCommand(arg) else Print("Places module not loaded.") end
+    if RL.PlacesCommand then RL.PlacesCommand(arg) else NotReady("places of interest") end
   elseif cmd == "chain" then
-    if RL.ChainCommand then RL.ChainCommand(arg) else Print("Chains module not loaded.") end
+    if RL.ChainCommand then RL.ChainCommand(arg) else NotReady("quest chains") end
   elseif cmd == "game" or cmd == "skyraid" then
-    if RL.GameCommand then RL.GameCommand(arg) else Print("Game module not loaded.") end
+    if RL.GameCommand then RL.GameCommand(arg) else NotReady("Sky Raid") end
   elseif cmd == "size" or cmd == "scale" then
-    if RL.SizeCommand then RL.SizeCommand(arg) else Print("Resize module not loaded.") end
+    if RL.SizeCommand then RL.SizeCommand(arg) else NotReady("window sizes") end
   elseif cmd == "settings" or cmd == "options" or cmd == "config" then
     RL.SettingsOpen(arg ~= "" and arg or nil)
   elseif cmd == "helpers" or cmd == "helper" then
-    if RL.HelpersCommand then RL.HelpersCommand(arg) else Print("Helpers module not loaded.") end
+    if RL.HelpersCommand then RL.HelpersCommand(arg) else NotReady("the helpers") end
   elseif cmd == "market" or cmd == "ah" then
-    if RL.MarketCommand then RL.MarketCommand(arg) else Print("Market module not loaded.") end
+    if RL.MarketCommand then RL.MarketCommand(arg) else NotReady("the Market") end
   elseif cmd == "prof" or cmd == "profs" or cmd == "professions" then
-    if RL.ProfCommand then RL.ProfCommand(arg) else Print("Professions module not loaded.") end
+    if RL.ProfCommand then RL.ProfCommand(arg) else NotReady("professions") end
   elseif cmd == "restock" then
-    if RL.RestockCommand then RL.RestockCommand(arg) else Print("Merchant module not loaded.") end
+    if RL.RestockCommand then RL.RestockCommand(arg) else NotReady("restock") end
   elseif cmd == "dmap" then
     F("DungeonMapCommand", arg)
   elseif cmd == "forever" then
@@ -1560,15 +1604,15 @@ SlashCmdList.ROUTELITE = function(msg)
   elseif cmd == "clean" then
     F("MemClean")
   elseif cmd == "farm" or cmd == "gold" then
-    if RL.FarmCommand then RL.FarmCommand(arg) else Print("Farm module not loaded.") end
+    if RL.FarmCommand then RL.FarmCommand(arg) else NotReady("the farm counter") end
   elseif cmd == "calc" then
-    if RL.CalcCommand then RL.CalcCommand(arg) else Print("Calculator module not loaded.") end
+    if RL.CalcCommand then RL.CalcCommand(arg) else NotReady("the calculator") end
   elseif cmd == "lfg" then
-    if RL.LfgReport then RL.LfgReport() else Print("Dungeons module not loaded.") end
+    if RL.LfgReport then RL.LfgReport() else NotReady("the dungeon list") end
   elseif cmd == "icons" then
     if RL.IconsReport then RL.IconsReport() end
   elseif cmd == "spots" then
-    if RL.SpotsReport then RL.SpotsReport(arg) else Print("Questie module not loaded.") end
+    if RL.SpotsReport then RL.SpotsReport(arg) else NotReady("that check") end
   elseif cmd == "tracker" then
     if RL.TrackerToggle then RL.TrackerToggle() end
   elseif cmd == "route" then
@@ -1582,22 +1626,24 @@ SlashCmdList.ROUTELITE = function(msg)
       Print("Unknown route. Type /rlite route for the list.")
     end
   elseif cmd == "avail" then
-    if RL.AvailCommand then RL.AvailCommand(arg) else Print("Module not loaded.") end
+    if RL.AvailCommand then RL.AvailCommand(arg) else NotReady("the quest list") end
   elseif cmd == "check" then
-    if RL.CheckRoute then RL.CheckRoute() else Print("Questie module not loaded.") end
+    if RL.CheckRoute then RL.CheckRoute() else NotReady("that check") end
   elseif cmd == "quest" then
-    if RL.ProbeQuest then RL.ProbeQuest(arg) else Print("Questie module not loaded.") end
+    if RL.ProbeQuest then RL.ProbeQuest(arg) else NotReady("that check") end
   elseif cmd == "lib" then
-    if RL.DumpQuestieLib then RL.DumpQuestieLib() else Print("Questie module not loaded.") end
+    if RL.DumpQuestieLib then RL.DumpQuestieLib() else NotReady("that check") end
   elseif cmd == "pos" then
     -- Helper to complete a route: prints map + coordinates to paste into Route_*.lua
     local map = C_Map.GetBestMapForUnit("player")
     local p = map and C_Map.GetPlayerMapPosition(map, "player")
     if p then local x, y = p:GetXY(); Print(("map=%d, x=%.1f, y=%.1f"):format(map, x * 100, y * 100))
-    else Print("Position unavailable here.") end
+    else Print("The game doesn't give your position here (inside dungeons, for example).") end
   elseif cmd == "" and RL.GuideHidden() then
     RL.ShowAll()                                   -- typing /rlite with the window hidden simply brings it back
   else
-    Print("/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | game [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]")
+    if cmd == "" and frame then ToggleMenu(); return end
+    if cmd ~= "" and cmd ~= "help" then Print(("No command called \"%s\"."):format(cmd)) end
+    RL.HelpPrint(arg)
   end
 end

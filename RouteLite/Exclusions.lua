@@ -76,7 +76,7 @@ function RL.ForeverStrictToggle(v)
     if RL[name] then pcall(RL[name]) end
   end
   if RL.ArrowRetarget then pcall(RL.ArrowRetarget) end
-  RL.Print(("Only quests in Forever's data (strict): %s."):format(RL.ForeverStrictOn() and "on" or "off"))
+  RL.Print(("Forever quests only: %s."):format(RL.ForeverStrictOn() and "on" or "off"))
 end
 
 function RL.ForeverCommand(arg)
@@ -84,8 +84,8 @@ function RL.ForeverCommand(arg)
   if arg == "strict" or arg == "on" then return RL.ForeverStrictToggle(true) end
   if arg == "all" or arg == "off" then return RL.ForeverStrictToggle(false) end
   local f = RL.DATA and RL.DATA.FOREVER
-  RL.Print(("Classic + Forever quests: %d quests Forever re-numbered, never offers or never finished are always left out, and Forever's own quest givers are used (data from DonData)."):format(Count(f and f.always)))
-  RL.Print(("Strict: %s. %d more Classic quests are not in Forever's data; /rlite forever strict leaves them out, /rlite forever all shows them."):format(RL.ForeverStrictOn() and "on" or "off", Count(f and f.strict)))
+  RL.Print(("Classic + Forever quests: %d quests that Forever moved, never offers or never finished are always left out, and Forever's own quest givers are used."):format(Count(f and f.always)))
+  RL.Print(("Forever quests only: %s. %d more Classic quests may be gone from Forever; /rlite forever strict hides them, /rlite forever all shows them."):format(RL.ForeverStrictOn() and "on" or "off", Count(f and f.strict)))
 end
 
 function RL.ExclusionsCommand()

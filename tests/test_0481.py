@@ -17,7 +17,7 @@ ok("   Betrayed (3504, Orgrimmar) is still offered (Classic + Forever)", lua("Ha
 ok("   Ag'tor's Betrayed (3505, Azshara) is kept", lua("RL.NotInForever(3505)") is False)
 ok("a Forever quest the Classic data lacks is added (7741)", lua("RL.Lib().Quest.name(7741)") == "Praise from the Emerald Circle")
 run("PRINTED = {}; RL.ForeverCommand()")
-ok("/rlite forever says what is left out", "left out" in clean(lua("PRINTED[#PRINTED-1]")) and "Strict: off" in clean(lua("PRINTED[#PRINTED]")))
+ok("/rlite forever says what is left out", "left out" in clean(lua("PRINTED[#PRINTED-1]")) and "Forever quests only: off" in clean(lua("PRINTED[#PRINTED]")))
 run("RL.ForeverCommand('strict')")
 ok("/rlite forever strict turns it on", lua("RL.ForeverStrictOn()") is True)
 ok("   Betrayed (3504) is left out in strict", lua("Has(1454, 3504)") is False)
@@ -27,7 +27,7 @@ ok("/rlite forever all turns it off again", lua("RL.ForeverStrictOn()") is False
 lib = "RL.Lib()"
 ok("a giver Forever changed is used (The Hunter's Path, Mulgore: 3061)",
    lua("(function() local b = RL.Lib().Quest.startedBy(6066); return b and b[1] and b[1][1] end)()") == 3061)
-ok("the strict switch is in Settings > Quests", "Only quests in Forever's data (strict)" in lua("(function() local o = {} for _, l in ipairs(RL.SettingsTopicLines('Quests')) do o[#o+1] = l.label end return table.concat(o, '|') end)()"))
+ok("the strict switch is in Settings > Quests", "Forever quests only" in lua("(function() local o = {} for _, l in ipairs(RL.SettingsTopicLines('Quests')) do o[#o+1] = l.label end return table.concat(o, '|') end)()"))
 ok("credits and the ATT licence are shipped", os.path.isfile(os.path.join(ADDON, "Data", "ATT-LICENSE.txt"))
    and "DonData" in open(os.path.join(ADDON, "Data", "CREDITS.txt")).read())
 import sys

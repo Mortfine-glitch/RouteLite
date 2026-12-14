@@ -35,7 +35,7 @@ local CATS = {
   { "bank",       "Banker",                       "Your bank." },
   { "auction",    "Auctioneer",                   "The auction house." },
   { "battle",     "Battlemaster",                 "Enter battlegrounds." },
-  { "rare",       "Rare mobs",                    "Forever's rares: level, respawn time and loot on hover (data from ForeverDB.net)." },
+  { "rare",       "Rare mobs",                    "Forever's rares: level, respawn time and loot on hover." },
   { "spirit",     "Spirit healers",               "Where a ghost can come back to life without its body." },
   { "vendor",     "Any vendor",                   "Every NPC that sells something." },
 }
@@ -534,12 +534,12 @@ function RL.PlacesCommand(arg)
   local cat = ALIASES[word]
   if arg == "" then RL.PlacesToggle(); return end
   if go then
-    if not cat then RL.Print("Unknown category. Try: inn, flight, repair, ammo, reagent, trade, recipe, food, general, poison, profession, weapon, stable, bank, ah, battle, vendor."); return end
+    if not cat then RL.Print("No place type called \"" .. tostring(go or arg) .. "\". Try: inn, flight, repair, ammo, reagent, trade, recipe, food, general, poison, profession, weapon, stable, bank, ah, battle, vendor."); return end
     local function run()
       local best = RL.PlacesNearest(cat, 1)
       if best and best[1] then RL.GoToPlace(best[1]) else RL.Print("None found for your side: " .. (CAT_LABEL[cat] or cat) .. ".") end
     end
-    if RL.PlacesEnsure() then run() else RL.PlacesEnsure(run); RL.Print("Looking through the database... one moment.") end
+    if RL.PlacesEnsure() then run() else RL.PlacesEnsure(run); RL.Print("Finding places near you... one moment.") end
     return
   end
   EnsureFrame()

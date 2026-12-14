@@ -18,7 +18,7 @@ local LABEL = {
   giver = "Quest preview on quest givers",
   plates = "Star on quest mobs' nameplates", sell = "Sell grey items at merchants", repair = "Repair at merchants",
   restock = "Restock your list at merchants", warn = "Warn when a quest item is sold or deleted",
-  timed = "Countdown on timed quests", rares = "Alert when a rare or treasure is near", rareSound = "   with a sound", rareMap = "Forever's rares on the world map", gear = "New and changed items on tooltips",
+  timed = "Countdown on timed quests", rares = "Alert when a rare or treasure is near", rareSound = "   Play a sound with the rare alert", rareMap = "Forever's rares on the world map", gear = "New and changed items on tooltips",
   ahtips = "Auction house price on item tooltips", ahsell = "Fill the auction house sell price",
   campfire = "Campfire countdown", sleepbag = "Sleeping bag progress",
 }
@@ -34,8 +34,8 @@ local TIP = {
   timed = "The time left on a timed quest, in RouteLite's tracker, with a warning in chat at 5 and 1 minute.",
   rares = "A small box when a rare mob or a treasure shows up on the minimap or on a nameplate. Click it to put the arrow on it.",
   rareSound = "Plays a short sound with the rare alert.",
-  gear = "Item tooltips say when an item is new in Forever or what Forever changed since Classic Era, and which vendor sells it (data from Forever Gear Database).",
-  rareMap = "A skull where each rare of Forever can stand, with its level, respawn time and best loot on hover (data from ForeverDB.net). Click: the arrow goes there.",
+  gear = "Item tooltips say when an item is new in Forever or what Forever changed since Classic Era, and which vendor sells it.",
+  rareMap = "A skull where each rare of Forever can stand, with its level, respawn time and best loot on hover. Click it to point the arrow there.",
   campfire = "Sit at a campfire: a round icon counts down the minute until its benefits start, then warns you in chat 5 minutes before they end.",
   sleepbag = "Rest in a sleeping bag: a round icon shows your Well Rested percent filling up, and says when it reaches 3%.",
   ahtips = "The price of the latest auction house scan, on one line. Hold Shift: what your stack, everything you own and a full stack are worth.",
@@ -454,3 +454,20 @@ if C_Timer and C_Timer.NewTicker then
   C_Timer.NewTicker(5, function() pcall(RL.TimedQuestsTick); pcall(RL.XPOverlayRefresh) end)
 end
 RL.HelperListen(function(key) if key == "xpbar" then pcall(RL.XPOverlayRefresh) end end)
+
+-- 0.52: the credits, asked for from Settings > Advanced (each tip used to carry its own "data from ...")
+RL.CREDITS = {
+  "Quests, NPCs, objects, items: QuestieDB (Questie team), GPLv3.",
+  "Kills, drops, loot, coin, bosses, mob levels: CMaNGOS Classic-DB, GPLv3.",
+  "Forever quests, drop rates, rares, services, hints: DonData (ForeverDB.net, GPLv3; ATT, MIT).",
+  "Forever new and changed items: Forever Gear Database (Marantle), MIT.",
+  "1-60 guide: vanilla-1-60-guidelime (ayanverse-io), MIT.",
+  "Class trainer spells: What's Training? (Sveng), MIT.",
+  "Flight times: InFlight, MIT.",
+  "Dungeon Journal pictures: ForeverDungeonJournal (Exehn), with permission.",
+  "Full text: Data/CREDITS.txt and the LICENSE files in RouteLite's Data folder.",
+}
+function RL.CreditsPrint()
+  RL.Print("Credits:")
+  for _, l in ipairs(RL.CREDITS) do print("  " .. l) end
+end

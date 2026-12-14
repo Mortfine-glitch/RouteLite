@@ -845,9 +845,7 @@ function RL.BlizzTrackerCommand(arg)
   elseif arg == "" then
     RL.BlizzTrackerToggle()
   end
-  local names = {}
-  for _, item in ipairs(BlizzFrames()) do names[#names + 1] = item.name end
-  RL.Print(("Blizzard tracker auto-hide: %s. Frames found: %s."):format(RL.BlizzTrackerIsOn() and "on" or "off", #names > 0 and table.concat(names, ", ") or "none"))
+  RL.Print(RL.BlizzTrackerIsOn() and "The game's quest tracker is now hidden." or "The game's quest tracker is now shown.")
 end
 
 -- Sticks the quest window right under the guide, so the two make one block that moves together.

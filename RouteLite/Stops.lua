@@ -180,7 +180,7 @@ end
 -- /rlite spots <quest name or ID>
 function RL.SpotsReport(arg)
   local lib = RL.Lib and RL.Lib()
-  if not (lib and lib.Quest) then RL.Print("The quest data is not ready."); return end
+  if not (lib and lib.Quest) then RL.Print("Quest info is still loading. Try again in a few seconds."); return end
   local id = tonumber(arg)
   if not id and arg and arg ~= "" then
     local ids = Call(lib.Quest, "IdsByName", arg)

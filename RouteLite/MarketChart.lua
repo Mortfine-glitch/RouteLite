@@ -526,9 +526,9 @@ function RL.MarketTabDebug()
             lib and "yes" or "no", tostring(tabView ~= nil), tabHow, RL.MarketCount and RL.MarketCount() or 0))
   if not ah then RL.Print("Open the auction house first, then type /rlite market tab again."); return end
   local ok, err = pcall(RL.MarketTabSetup)
-  if not ok then RL.Print("Market tab error: " .. tostring(err)); return end
+  if not ok then RL.Print("The price chart couldn't open. Type /reload and try again."); return end
   ok, err = pcall(RL.MarketTabSelect)
-  if not ok then RL.Print("Market tab error when opening: " .. tostring(err)); return end
+  if not ok then RL.Print("The price chart couldn't open. Type /reload and try again."); return end
   local f = tabView and tabView.frame
   RL.Print(("Market tab: page shown %s, size %dx%d, button %s."):format(tostring(f and f:IsShown()),
     f and f:GetWidth() or 0, f and f:GetHeight() or 0, tabBtn and (tabBtn:IsShown() and "shown" or "hidden") or "missing"))

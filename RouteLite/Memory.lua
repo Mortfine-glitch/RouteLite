@@ -48,7 +48,7 @@ end
 function RL.MemClean(quiet)
   local before = RL.MemKB()
   if InCombatLockdown and InCombatLockdown() then
-    if not quiet then RL.Print("Not in combat: try /rlite clean again once the fight is over.") end
+    if not quiet then RL.Print("Can't free memory during combat. Try again once the fight is over.") end
     return before, before
   end
   Run(CLEARERS)
@@ -56,9 +56,9 @@ function RL.MemClean(quiet)
   local after = RL.MemKB()
   if not quiet then
     if before and after then
-      RL.Print(("Memory cleaned: %s -> %s. A /reload frees the rest."):format(RL.MemLabel(before), RL.MemLabel(after)))
+      RL.Print(("Freed memory: %s to %s. /reload frees more."):format(RL.MemLabel(before), RL.MemLabel(after)))
     else
-      RL.Print("Memory cleaned. A /reload frees the rest.")
+      RL.Print("Freed memory. /reload frees more.")
     end
   end
   if RL.SettingsRefresh then RL.SettingsRefresh() end
@@ -85,7 +85,7 @@ function RL.MemCommand(arg)
 end
 
 function RL.MemReload()
-  if InCombatLockdown and InCombatLockdown() then RL.Print("Not in combat: reload once the fight is over."); return end
+  if InCombatLockdown and InCombatLockdown() then RL.Print("Can't reload during combat. Try again once the fight is over."); return end
   if ReloadUI then ReloadUI() end
 end
 
@@ -94,7 +94,7 @@ function RL.AllQuestsOn() return RouteLiteDB and RouteLiteDB.allQuests and true 
 function RL.AllQuestsToggle()
   RouteLiteDB = RouteLiteDB or {}
   RouteLiteDB.allQuests = (not RouteLiteDB.allQuests) or nil
-  RL.Print(RouteLiteDB.allQuests and "Every quest will be kept from the next /reload." or
+  RL.Print(RouteLiteDB.allQuests and "Quests for every race and class come back after your next /reload." or
     "Quests of other races and classes will be left out from the next /reload.")
   if RL.SettingsRefresh then RL.SettingsRefresh() end
 end

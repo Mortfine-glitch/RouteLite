@@ -215,7 +215,7 @@ end
 
 function RL.MarketScan()
   local can, why = RL.MarketCanScan()
-  if not can then RL.Print("Market: can't scan now, " .. why .. "."); return false end
+  if not can then RL.Print("Can't read the auction house now: " .. why .. "."); return false end
   if RL.MarketCatScanning() then RL.MarketCatStop() end
   local this = { wait = true, acc = {}, started = Now() }
   scan = this
@@ -241,7 +241,7 @@ end
 function RL.MarketScanFailed()
   if not (scan and scan.wait) then return end
   scan = nil
-  RL.Print("Market: the auction house did not answer the full scan (the server may refuse it). Try \"Scan by category\": it reads each category like a normal search.")
+  RL.Print("The auction house didn't answer the full scan. Click \"Scan by category\" instead: it reads one category at a time.")
   RL.MarketChanged()
 end
 
@@ -342,7 +342,7 @@ end
 
 function RL.MarketCatScan()
   local can, why = RL.MarketCatCanScan()
-  if not can then RL.Print("Market: can't scan now, " .. why .. "."); return false end
+  if not can then RL.Print("Can't read the auction house now: " .. why .. "."); return false end
   cat = { i = 1 }
   RL.Print("Market: scanning the auction house category by category.")
   CatAsk()

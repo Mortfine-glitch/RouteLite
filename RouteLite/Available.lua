@@ -831,7 +831,7 @@ local function Build()
   local lib = RL.Lib()
   if not (lib and lib.Quest and lib.Quest.GetAllIds) then return end
   local ok, all = pcall(lib.Quest.GetAllIds)
-  if not ok or type(all) ~= "table" then RL.Print("Quest index: GetAllIds returned an unexpected shape."); return end
+  if not ok or type(all) ~= "table" then RL.Print("(testing) Quest index: GetAllIds returned an unexpected shape."); return end
   local ids = {}
   if #all > 0 then for i = 1, #all do ids[i] = all[i] end
   else for k in pairs(all) do if type(k) == "number" then ids[#ids + 1] = k end end end
@@ -978,10 +978,10 @@ function RL.AvailCommand(arg)
     RL.Print(("scanned %d, kept %d, wrong race %d, wrong class %d, no NPC %d, unknown zone %d, chain starts %d"):format(
       stats.scanned, stats.kept, stats.race, stats.class, stats.nostart, stats.nomap, stats.chains or 0))
     RL.Print(("left out as other-version content: %d, other side's quest givers: %d"):format(stats.excluded or 0, stats.side or 0))
-    RL.Print("Quest XP table: " .. (XPTable() and "found" or "missing"))
+    RL.Print("(testing) Quest XP table: " .. (XPTable() and "found" or "missing"))
   elseif frame then
     if frame:IsShown() then frame:Hide() else frame:Show(); RL.AvailRefresh() end
   else
-    RL.Print("Only available once the quest data is ready.")
+    RL.Print("Quest info is still loading. Try again in a few seconds.")
   end
 end

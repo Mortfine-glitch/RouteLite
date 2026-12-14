@@ -196,7 +196,7 @@ function RL.WindowsCommand(arg)
     RL.Print("No RouteLite window open besides the guide. /rlite windows reset puts them back in place.")
     return
   end
-  if #panels > 0 then RL.Print("Panels open: " .. table.concat(panels, ", ")) end
+  if #panels > 0 then RL.Print("Open windows: " .. table.concat(panels, ", ")) end
   for _, e in ipairs(list) do RL.Print("Window: " .. (e.title ~= "" and e.title or e.key)) end
   RL.Print("Drag any of them where you like. /rlite windows reset puts them back, close closes the detached ones.")
 end

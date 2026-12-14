@@ -108,7 +108,7 @@ run("SlashCmdList.ROUTELITE('')")
 ok("taper /rlite tout court ramene le guide", lua("RouteLiteFrame:IsShown()") == True)
 run("PRINTED = {}; SlashCmdList.ROUTELITE('')")
 msg2 = clean(" ".join(str(m) for m in lua("PRINTED").values()))
-ok("   une fois visible, /rlite affiche de nouveau l'aide", "next | prev" in msg2)
+ok("   une fois visible, /rlite ouvre le menu (0.52)", lua("RouteLiteMenu ~= nil and RouteLiteMenu:IsShown()") == True)
 
 print()
 print("=== 6. LES PANNEAUX NE COUVRENT PLUS LE SUIVI DES QUETES ===")
