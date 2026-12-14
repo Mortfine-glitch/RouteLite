@@ -32,6 +32,14 @@ local FOE_PIC = { goblin = "foe_goblin", spider = "foe_spider", ghoul = "foe_gho
   harl = "boss_harl", warden = "boss_ashen_warden", warden_weak = "boss_ashen_warden" }
 local ITEM_ICON = { potion = "icon_potion", torch = "icon_torch", oil = "icon_oil", picks = "icon_picks", key = "icon_key",
   journal = "icon_journal", map = "icon_map" }
+-- ending pictures by class and mood (triumph, bitter, dark): Media/HeroBook/end_<class>_<mood>. The game can't tell
+-- whether a file exists, so a picture is listed here once it is in the addon. None yet: Jacob is drawing them.
+local ENDING_ART = {}
+local function EndingPic(h, st, key)
+  local e = st and st.endingOf and st.endingOf[key]
+  local name = e and e.mood and ("end_%s_%s"):format(h.cls, e.mood)
+  return name and ENDING_ART[name] and name or nil
+end
 local function Icon(name, size)
   if not (name and RL.HeroBookPictures()) then return "" end
   return ("|T%s%s:%d:%d|t "):format(MEDIA, name, size or 16, size or 16)
@@ -401,7 +409,7 @@ local function DrawPage()
   local lines = 0
   for para in (text .. "\n"):gmatch("(.-)\n") do lines = lines + math.max(1, math.ceil(#para / 60)) end
   local nCh = math.min(#HB.Choices(h), MAX_CHOICES)
-  local banner = not r and (p.pic or (st.chFirst and st.chFirst[p.ch] == h.page and st.banners and st.banners[p.ch]))
+  local banner = not r and (p.pic or (p.ending and EndingPic(h, st, p.ending)) or (st.chFirst and st.chFirst[p.ch] == h.page and st.banners and st.banners[p.ch]))
   local bh = math.floor(IN / 4)
   if banner and (52 + bh + 6 + lines * 14 + 40 + nCh * 28 + 34) > H then banner = nil end
   if ShowPic(v.banner, banner or nil) then top = top - bh - 6 end

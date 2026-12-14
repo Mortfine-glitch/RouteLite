@@ -505,12 +505,12 @@ HB.AddBook("aurenth", {
   number = NUMBER,
   chapters = { "Cinderford", "The Ashfall Moor", "The Broken Spire", "The Crown of Halcyra", "The End" },
   endings = {
-    { key = "rest", title = "Embers Laid to Rest" },
-    { key = "star", title = "A New Star" },
-    { key = "salvage", title = "Salvage Rights" },
-    { key = "rise", title = "Halcyra Rises" },
-    { key = "fall", title = "The Long Fall", fatal = true },
-    { key = "ash", title = "Ash and Cinders", fatal = true },
+    { key = "rest", title = "Embers Laid to Rest", mood = "triumph" },
+    { key = "star", title = "A New Star", mood = "triumph" },
+    { key = "salvage", title = "Salvage Rights", mood = "bitter" },
+    { key = "rise", title = "Halcyra Rises", mood = "bitter" },
+    { key = "fall", title = "The Long Fall", fatal = true, mood = "dark" },
+    { key = "ash", title = "Ash and Cinders", fatal = true, mood = "dark" },
   },
   -- the opening of the "Previously..." page, by the ending of book 1
   previously = {

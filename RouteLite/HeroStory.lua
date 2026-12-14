@@ -357,12 +357,12 @@ RL.HB_STORY = {
   number = NUMBER,
   chapters = { "Hollowmere", "The Upper Workings", "The Flooded Gallery", "The Sunglass Vault", "The End" },
   endings = {
-    { key = "relit", title = "The Lantern Relit" },
-    { key = "sun", title = "A Brighter Sun" },
-    { key = "brass", title = "Brass and Silence" },
-    { key = "keeper", title = "Keeper of the Deep" },
-    { key = "drowned", title = "The Drowned Gallery", fatal = true },
-    { key = "buried", title = "Buried Alive", fatal = true },
+    { key = "relit", title = "The Lantern Relit", mood = "triumph" },
+    { key = "sun", title = "A Brighter Sun", mood = "triumph" },
+    { key = "brass", title = "Brass and Silence", mood = "bitter" },
+    { key = "keeper", title = "Keeper of the Deep", mood = "bitter" },
+    { key = "drowned", title = "The Drowned Gallery", fatal = true, mood = "dark" },
+    { key = "buried", title = "Buried Alive", fatal = true, mood = "dark" },
   },
 }
 RL.HB.AddBook("lantern", RL.HB_STORY)
