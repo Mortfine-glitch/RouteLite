@@ -16,7 +16,7 @@ ok("after an update: updated to, /rlite new", "RouteLite updated to 0.53.0. Type
 run("PRINTED = {}; RL.HelloLine()")
 ok("   only once", printed() == "", printed())
 run("PRINTED = {}; SlashCmdList.ROUTELITE('new')")
-ok("/rlite new lists what changed", "What's new in 0.5" in printed() and "pfQuest" in printed(), printed()[:100])
+ok("/rlite new lists what changed", "What's new in 0.5" in printed() and "Hero Book" in printed(), printed()[:100])
 
 print("=== yes/no boxes ===")
 run("""SHOWN = nil; StaticPopupDialogs = {}; function StaticPopup_Show(w) SHOWN = w end

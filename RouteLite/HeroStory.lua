@@ -320,7 +320,9 @@ page("v_won", { ch = 4, place = "the Sunglass Vault",
   } })
 
 -- ===== Endings =====
-local AGAIN = { { t = "Start a new hero", go = "_new" } }
+-- 0.56: a hero who lived goes on to book II with everything; one who fell can only make way for a new hero
+local AGAIN = { { t = "Continue to book II", go = "_next" }, { t = "Back to the shelf", go = "_shelf" }, { t = "Start a new hero", go = "_new" } }
+local FELL = { { t = "Start a new hero", go = "_new" }, { t = "Back to the shelf", go = "_shelf" } }
 page("end_relit", { ch = 5, place = "Hollowmere", ending = "relit", on = { gold = 50 },
   text = "THE LANTERN RELIT\n\nYou climb into the dawn with the survivors behind you. Marta lights the first lantern herself, then all of them, and the mine glows gold from the lake to the hills. She pays you fifty gold and the town sings your name in the Copper Kettle for a week.\n\nUnder Hollowmere, the heart sleeps.",
   choices = AGAIN })
@@ -335,16 +337,16 @@ page("end_keeper", { ch = 5, place = "the Sunglass Vault", ending = "keeper",
   choices = AGAIN })
 page("end_drowned", { ch = 5, place = "the Flooded Gallery", ending = "drowned",
   text = "THE DROWNED GALLERY\n\nThe gate tears free and the lake comes with it, a black wall of water down every tunnel at once. You hear the tapping stop. Then you hear nothing at all.\n\nHollowmere seals the mine that winter.",
-  choices = AGAIN })
+  choices = FELL })
 page("end_buried", { ch = 5, place = "the Sunglass Vault", ending = "buried",
   text = "BURIED ALIVE\n\nThe heart cracks with a sound like a bell, and the light pours out of it. Everything it held up comes down: the vault, the gallery, a mile of rock. Ostric's scream is the last thing you hear.\n\nThe Ashen Circle sends another scholar the next spring.",
-  choices = AGAIN })
+  choices = FELL })
 
 local NUMBER = {}
 for i, id in ipairs(ORDER) do NUMBER[id] = i end
 
 RL.HB_STORY = {
-  title = "The Lantern Mine",
+  title = "The Lantern Mine", num = 1, levels = "1-3", maxLevel = 3, next = "aurenth",
   setting = "The Ember Coast",
   start = "road",
   firstCamp = "inn",
@@ -357,7 +359,8 @@ RL.HB_STORY = {
     { key = "sun", title = "A Brighter Sun" },
     { key = "brass", title = "Brass and Silence" },
     { key = "keeper", title = "Keeper of the Deep" },
-    { key = "drowned", title = "The Drowned Gallery" },
-    { key = "buried", title = "Buried Alive" },
+    { key = "drowned", title = "The Drowned Gallery", fatal = true },
+    { key = "buried", title = "Buried Alive", fatal = true },
   },
 }
+RL.HB.AddBook("lantern", RL.HB_STORY)

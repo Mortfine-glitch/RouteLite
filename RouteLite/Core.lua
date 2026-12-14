@@ -1538,7 +1538,7 @@ RL.WINDOW_HELP = {
   farm = { "Farm and gold", "What this farming session brings in, and gold per hour.",
     "Start, pause or start a new session at the top. Prices: your scans, else a vendor's." },
   calc = { "Calculator", "Type or click a sum, Enter for the result.", "In chat: /rlite calc 12*(3+4)" },
-  herobook = { "Hero Book", "A short adventure where you are the hero. Read the page, then pick what you do.",
+  herobook = { "Hero Book", "Short adventures where you are the hero, book after book. Read the page, then pick what you do.",
     "A check: a d20 plus your bonus must reach the number shown. Hover a choice for your chance. Every roll is explained." },
   settings = { "Settings", "Every setting, by topic on the left. Search finds a setting in any topic.",
     "Hover a line for what it does. Reset this page (at the bottom) puts a topic back as it was at install." },
@@ -1757,7 +1757,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
 end)
 
 -- 0.52: /rlite help shows the common commands; /rlite help all every one
-RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|reset] | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|shelf|reset] | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
 RL.HELP_SHORT = {
   "/rlite - the RouteLite menu",
   "/rlite settings - every setting, by topic",
@@ -1781,9 +1781,9 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
-  "Quest pins like pfQuest: a big pin where each thing is most, and a dot in the quest's colour at every other spawn.",
-  "Hover a pin: the other quests' pins fade. Settings > World map > Pin size: small, normal or large.",
-  "The pins no longer blink while the map is open. /rlite pins says how many are drawn on the open map.",
+  "Hero Book is now a campaign: a bookshelf of books, and your hero walks from one to the next with level, gold and bag.",
+  "Book II, Ashes of Aurenth (levels 3 to 5): a fallen sky-city on the Ashfall Moor, 6 endings. No hero? Take a ready-made one.",
+  "Levels 4 and 5: choose how your abilities grow, then Extra Attack, Fireball or Uncanny Dodge. /rlite book shelf.",
 }
 function RL.Version()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
