@@ -259,7 +259,8 @@ function RL.QuestTipItem(tip, itemId)
     local ok, m = pcall(RL.ForeverGearTip, tip, itemId, shift)
     if ok and type(m) == "table" then for _, l in ipairs(m) do more[#more + 1] = l end end
   end
-  if RL.HelperOn("tips") then
+  -- 0.54.1: each part on its own, so a failing one cannot hide the others (the disenchant line did not show)
+  if RL.HelperOn("tips") then pcall(function()
     local needs = itemId and RL.QuestNeedsItem(itemId)
     if needs then for _, l in ipairs(AddLines(tip, needs)) do more[#more + 1] = l end end
     -- 0.48.2: where it drops on Forever, for a quest item ForeverDB measured (0.53: the best one; Shift: all)
@@ -270,7 +271,7 @@ function RL.QuestTipItem(tip, itemId)
       end
       if tip.Show then tip:Show() end
     end
-  end
+  end) end
   -- 0.54: what disenchanting it gives, only for enchanters (Disenchant.lua; its own helper switch)
   if RL.DisenchantTip then
     local ok, m = pcall(RL.DisenchantTip, tip, itemId, shift)

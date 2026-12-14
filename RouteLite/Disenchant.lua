@@ -103,6 +103,23 @@ function RL.EnchantingSkill()
   return known and 0 or nil
 end
 
+-- 0.54.1: the game itself writes "Disenchantable" (or the skill it needs) on the tooltip of an enchanter: when the
+-- skill list says nothing, that line is enough
+local function TipSaysDisenchant(tip)
+  local name = tip and tip.GetName and tip:GetName()
+  if not (name and tip.NumLines) then return false end
+  local any = rawget(_G, "ITEM_DISENCHANT_ANY_SKILL") or "Disenchantable"
+  local min = rawget(_G, "ITEM_DISENCHANT_MIN_SKILL")
+  local minPre = type(min) == "string" and min:match("^([^%%]+)") or nil      -- the words before the skill number
+  for i = 2, tip:NumLines() do
+    local fs = rawget(_G, name .. "TextLeft" .. i)
+    local ok, t = pcall(function() return fs and fs:GetText() end)
+    if ok and type(t) == "string" and (t == any or (minPre and t:find(minPre, 1, true) == 1)) then return true end
+  end
+  return false
+end
+RL.DisenchantTipSays = TipSaysDisenchant
+
 local function Name(id)
   local n = GetItemInfo and GetItemInfo(id)
   return (type(n) == "string" and n ~= "") and n or NAME[id] or ("item " .. id)
@@ -114,6 +131,7 @@ local function Pct(p) return (p == math.floor(p)) and (p .. "%") or (("%.1f%%"):
 function RL.DisenchantTip(tip, itemId, shift)
   if not (itemId and tip and tip.AddLine and RL.HelperOn and RL.HelperOn("disenchant")) then return nil end
   local skill = RL.EnchantingSkill()
+  if not skill and TipSaysDisenchant(tip) then skill = 0 end
   if not skill then return nil end
   local _, _, quality, ilvl, _, _, _, _, _, _, _, cls = GetItemInfo(itemId)
   if not quality then return nil end
@@ -137,4 +155,19 @@ function RL.DisenchantTip(tip, itemId, shift)
   end
   if tip.Show then tip:Show() end
   return more
+end
+
+-- /rlite de [item link or id]: what RouteLite sees (for a report when the line does not show)
+function RL.DisenchantCommand(arg)
+  local id = tonumber((arg or ""):match("item:(%d+)") or (arg or ""):match("(%d+)"))
+  local skill = RL.EnchantingSkill()
+  RL.Print(("Disenchant: helper %s, Enchanting %s, skill lines %s, Disenchant spell %s."):format(
+    RL.HelperOn("disenchant") and "on" or "off", skill == nil and "not found" or (skill == 0 and "known (skill not read)" or tostring(skill)),
+    tostring(GetNumSkillLines and GetNumSkillLines() or "none"),
+    tostring((IsPlayerSpell and IsPlayerSpell(13262)) or (IsSpellKnown and IsSpellKnown(13262)) or false)))
+  if not id then RL.Print("Add an item: /rlite de [shift-click an item]."); return end
+  local n, _, q, ilvl, _, _, _, _, _, _, _, cls = GetItemInfo(id)
+  local res = q and RL.DisenchantResults(q, ilvl, cls == 2)
+  RL.Print(("%s: quality %s, item level %s, class %s -> %s"):format(tostring(n or id), tostring(q), tostring(ilvl), tostring(cls),
+    res and (Count(res[1]) .. " " .. Name(res[1][1]) .. " " .. Pct(res[1][4]) .. ", skill " .. res.skill) or "nothing"))
 end

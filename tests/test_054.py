@@ -122,5 +122,20 @@ ok("the helper can be turned off (Settings > Helpers)", t == "")
 run("RL.HelperToggle('disenchant')")
 ok("results come from the table, no other addon", "no other addon's code" in open(os.path.join(ADDON, "Disenchant.lua")).read())
 
+print("=== 0.54.1: the game's Disenchantable line is enough ===")
+run("""SKILL = nil; IsPlayerSpell = function() return false end
+GameTooltipTextLeft2 = { GetText = function() return 'Soulbound' end }
+GameTooltipTextLeft3 = { GetText = function() return 'Disenchantable' end }
+T.GetName = function() return 'GameTooltip' end; T.NumLines = function() return 3 end""")
+t, n = lua("Tip(1)")
+ok("skill list silent, but the tooltip says Disenchantable: the line shows", "Strange Dust" in clean(t), clean(t))
+run("GameTooltipTextLeft3 = { GetText = function() return 'Sell Price' end }")
+t, n = lua("Tip(1)")
+ok("   without that line: nothing", t == "")
+run("RL.QuestNeedsItem = function() error('boom') end; SKILL = 40; TIP = {}; RL.QuestTipItem(T, 1)")
+ok("a failing quest part no longer hides the disenchant line", "Strange Dust" in clean(lua("table.concat(TIP, '||')")), lua("table.concat(TIP, '||')"))
+run("PR = {}; RL.Print = function(s) PR[#PR+1] = s end; RL.DisenchantCommand('1')")
+ok("/rlite de says what it sees", "Enchanting 40" in lua("table.concat(PR, ' ')") and "Green Boots" in lua("table.concat(PR, ' ')"), lua("table.concat(PR, ' ')"))
+
 import sys
 sys.exit(summary())

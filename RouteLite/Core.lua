@@ -1893,6 +1893,8 @@ SlashCmdList.ROUTELITE = function(msg)
     if RL.SeasonCommand then RL.SeasonCommand(arg) end
   elseif cmd == "camp" then
     if RL.CampCommand then RL.CampCommand(arg) end
+  elseif cmd == "de" or cmd == "disenchant" then
+    if RL.DisenchantCommand then RL.DisenchantCommand(arg) end
   elseif cmd == "fromlog" then
     if RL.LogRouteCommand then RL.LogRouteCommand(arg) end
   elseif cmd == "hidden" then

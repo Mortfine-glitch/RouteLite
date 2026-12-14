@@ -1,4 +1,4 @@
-RouteLite 0.54.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.54.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,9 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.54.1   Disenchant results now show for every enchanter: when the game writes "Disenchantable" on the
+                  tooltip, that is enough. /rlite de [item] says what RouteLite sees.
+
   New in 0.54.0   A clean look. Buttons are flat and take the skin's colours in every window (Settings > Look >
                   Flat buttons brings the game's red buttons back). The Menu is a list of rows with short hints.
                   Settings: small switches for choices, lighter toggles. Market window: one top bar with a single
