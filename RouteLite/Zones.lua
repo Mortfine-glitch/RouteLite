@@ -633,7 +633,9 @@ end
 function RL.JourneyLines()
   local d = Dest()
   if not d then return {} end
-  local lines = { { text = ("|cffffd100Trip to %s|r  |cff9d9d9dlevels %d-%d|r"):format(d.name, d.min, d.max) } }
+  -- 0.54: the clean look: the trip on one line with its levels on the right, numbered steps with the flight time on
+  -- the right (the step to do now in gold), quiet notes, Cancel at the end
+  local lines = { { text = ("|cffffd100Trip to %s|r"):format(d.name), right = ("|cff9d9d9dlevels %d-%d|r"):format(d.min, d.max) } }
   local map = C_Map.GetBestMapForUnit("player")
   local steps = RL.TravelPlan(map, d.map)
   if steps == nil then
@@ -641,15 +643,19 @@ function RL.JourneyLines()
     lines[#lines + 1] = { text = "|cff9d9d9dA waypoint to the zone is on your map.|r" }
   else
     for i, s in ipairs(steps) do
-      lines[#lines + 1] = { text = (i == 1 and "|cffffffff> " or "|cff9d9d9d  ") .. i .. ". " .. s.text .. "|r" }
+      local txt, t = s.text, nil
+      local a, b = txt:match("^(.-)%s*%((%d+:%d%d)%)$")
+      if a then txt, t = a, b end
+      lines[#lines + 1] = { text = (i == 1 and "|cffffd100" or "|cffc8c0aa") .. i .. ".  " .. txt .. "|r",
+                            right = t and ("|cff9d9d9d" .. t .. "|r") or "" }
     end
     lines[#lines + 1] = { text = ("|cff9d9d9dThen: %s|r"):format((d.target and d.target.label) or ("quests in " .. d.name)) }
   end
   -- what the route could not know: flights you have not opened a flight master for, a Hearthstone not recognised
   if RL.FlightsNote then
-    for _, note in ipairs(RL.FlightsNote(steps)) do lines[#lines + 1] = { text = "|cffff9a1fNote:|r |cffe8dcc0" .. note .. "|r" } end
+    for _, note in ipairs(RL.FlightsNote(steps)) do lines[#lines + 1] = { text = "|cff8a826f" .. note .. "|r" } end
   end
-  lines[#lines + 1] = { text = "|cffff7070x Cancel this trip|r", onClick = function() RL.CancelDestination() end }
+  lines[#lines + 1] = { text = "|cffe07a6aCancel trip|r", onClick = function() RL.CancelDestination() end }
   return lines
 end
 

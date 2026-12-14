@@ -11,8 +11,8 @@ local _, RL = ...
 
 local DEFAULTS = { xpbar = true, tips = true, giver = true, plates = true, sell = true, repair = true, restock = true, warn = true,
                    timed = true, rares = true, rareSound = true, rareMap = true, gear = true, ahtips = true, ahsell = true,
-                   campfire = true, sleepbag = true }
-local ORDER = { "xpbar", "tips", "giver", "plates", "sell", "repair", "restock", "warn", "timed", "rares", "rareSound", "rareMap", "gear", "campfire", "sleepbag", "ahtips", "ahsell" }
+                   campfire = true, sleepbag = true, disenchant = true }
+local ORDER = { "xpbar", "tips", "giver", "plates", "sell", "repair", "restock", "warn", "timed", "rares", "rareSound", "rareMap", "gear", "disenchant", "campfire", "sleepbag", "ahtips", "ahsell" }
 local LABEL = {
   xpbar = "Quest XP on the game's XP bar", tips = "Quest lines on mob and item tooltips",
   giver = "Quest preview on quest givers",
@@ -21,6 +21,7 @@ local LABEL = {
   timed = "Countdown on timed quests", rares = "Alert when a rare or treasure is near", rareSound = "   Play a sound with the rare alert", rareMap = "Forever's rares on the world map", gear = "New and changed items on tooltips",
   ahtips = "Auction house price on item tooltips", ahsell = "Fill the auction house sell price",
   campfire = "Campfire countdown", sleepbag = "Sleeping bag progress",
+  disenchant = "Disenchant results on tooltips",
 }
 local TIP = {
   xpbar = "A green part on the game's own XP bar shows the XP of the quests in your log that are ready to turn in. Hover the bar for the numbers. The game's bar is never hidden or changed.",
@@ -34,6 +35,7 @@ local TIP = {
   timed = "The time left on a timed quest, in RouteLite's tracker, with a warning in chat at 5 and 1 minute.",
   rares = "A small box when a rare mob or a treasure shows up on the minimap or on a nameplate. Click it to put the arrow on it.",
   rareSound = "Plays a short sound with the rare alert.",
+  disenchant = "Only if you know Enchanting: green, blue and purple armor and weapons say what disenchanting them gives. Hold Shift for the chances.",
   gear = "Item tooltips say when an item is new in Forever or what Forever changed since Classic Era, and which vendor sells it.",
   rareMap = "A skull where each rare of Forever can stand, with its level, respawn time and best loot on hover. Click it to point the arrow there.",
   campfire = "Sit at a campfire: a round icon counts down the minute until its benefits start, then warns you in chat 5 minutes before they end.",

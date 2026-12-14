@@ -23,9 +23,9 @@ RL.HelperOn = function() return true end
 RL.MarketTip(tip, 2841)
 """)
 ok("0.43: the tooltip no longer shows the typical price (AH tab only)", "typical" not in lua("table.concat(L, ',')"), lua("table.concat(L, ',')"))
-run("W, V = RL.MarketChartOpen(2841)")
+run("RouteLiteDB.chartStyle = 'table'; W, V = RL.MarketChartOpen(2841)")
 ok("the table has a Typical column", lua("V.head[4]:GetText()") == "Typical" and "MoneyFrame" in lua("V.slots[1].cells[4]:GetText()"))
-ok("   and the line under the name", "typical" in lua("V.stats:GetText()"))
+ok("   0.54: the line under the name is low / high / avg / listed", "Avg" in lua("V.stats:GetText()"))
 # a real full scan: 1 at 3s15, 1497 at 3s35, 400 at 3s50 -> cheapest 3s15, typical 3s35
 run("""
 RL.MarketRealm().items = {}

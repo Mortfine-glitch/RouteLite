@@ -1,4 +1,4 @@
-RouteLite 0.53.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.54.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,14 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.54.0   A clean look. Buttons are flat and take the skin's colours in every window (Settings > Look >
+                  Flat buttons brings the game's red buttons back). The Menu is a list of rows with short hints.
+                  Settings: small switches for choices, lighter toggles. Market window: one top bar with a single
+                  Scan button, prices in gold / silver / copper columns, the price once and big, a chart with
+                  price lines, days, dots and the average, and style / days switches under it. Items with too
+                  little data say "new" instead of +6567%. Trip steps show the flight time on the right.
+                  Enchanters see what green, blue and purple armor and weapons disenchant into (Shift: chances).
+
   New in 0.53.1   Shorter mob tooltips. Many objectives for the same thing (the Green Hills of Stranglethorn pages)
                   are one line, finished ones are left out and at most 3 quests show. Shift: everything.
                   Skin fonts fixed: the guide's step kept falling back to the game's font after each refresh, a

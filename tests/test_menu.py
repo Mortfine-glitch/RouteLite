@@ -38,7 +38,7 @@ print()
 print("=== 3. LE MENU EST RANGE PAR GROUPES ===")
 heads = lua("(function() local o = {} for _, f in ipairs(FRAMES) do end local t = {} for _, c in ipairs(RouteLiteMenu._children or {}) do if c._text and c._text ~= '' then t[#t+1] = c._text end end return table.concat(t, ' | ') end)()")
 for h in ["Leveling", "Gold and professions", "Extras", "Show or hide", "How it guides you", "Start routes", "Other"]:
-    ok("groupe '%s'" % h, h in heads, heads[:120])
+    ok("groupe '%s'" % h, h.lower() in heads.lower(), heads[:120])
 
 print()
 print("=== 4. AUCUN LIBELLE NE DEBORDE DE SON BOUTON ===")

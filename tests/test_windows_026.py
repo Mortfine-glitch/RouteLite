@@ -29,9 +29,9 @@ ok("   aucune etape de voyage n'est plus dans le guide", "Run from" not in g and
 ok("le suivi passe tout seul sur l'onglet Route", lua("RouteLiteDB.trackerTab") == "route" and lua("RouteLiteTracker:IsShown()") == True)
 r = rows()
 ok("   l'onglet Route commence par le trajet", r.startswith("Trip to Durotar"), repr(r[:50]))
-ok("   avec les etapes numerotees", "> 1. " in r and "2. " in r, repr(r[:200]))
+ok("   avec les etapes numerotees", "1.  " in r and "2.  " in r, repr(r[:200]))
 ok("   puis ce qui t'attend a l'arrivee", "Then: train at Jen'shan" in r, repr(r))
-ok("   et une ligne pour annuler le trajet", "Cancel this trip" in r, repr(r))
+ok("   et une ligne pour annuler le trajet", "Cancel trip" in r, repr(r))
 
 print()
 print("=== 1b. ARRIVE A DESTINATION, LES ETAPES DISPARAISSENT ===")
@@ -62,7 +62,7 @@ ok("ailleurs, une carte sans parent ne declenche pas d'arrivee a tort",
 # la ligne Cancel de l'onglet Route annule
 run("""
 for _, f in ipairs(FRAMES) do
-  if f._parent == RouteLiteTracker and f:IsShown() and f.text and f.text._text and f.text._text:find('Cancel this trip') and f.onClick then CANCELROW = f end
+  if f._parent == RouteLiteTracker and f:IsShown() and f.text and f.text._text and f.text._text:find('Cancel trip') and f.onClick then CANCELROW = f end
 end
 if CANCELROW then CANCELROW._s.OnClick(CANCELROW) end
 """)

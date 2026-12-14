@@ -108,7 +108,7 @@ ok("   et celle d'un PNJ Horde gardee", lua("RL.QuestOtherSideOnly(FakeLib, { 1 
 
 print()
 print("=== 7. LE BLEU ALLIANCE ===")
-alliance(); run("RL.ThemeCommand('auto'); RL.ThemeRetint()")
+alliance(); run("RouteLiteDB.buttonLook = 'classic'; RL.ThemeCommand('auto'); RL.ThemeRetint()")  # 0.54: the tint is the classic look
 ok("le bleu des boutons est celui du blason, plus vif", lua("RL.ALLIANCE_BLUE[1]") < 0.2 and lua("RL.ALLIANCE_BLUE[3]") == 1)
 btn = "(function() for _, f in ipairs(FRAMES) do if f.Left and f._rlTint then return f end end end)()"
 ok("un bouton Alliance est teinte", lua("%s ~= nil" % btn) == True)

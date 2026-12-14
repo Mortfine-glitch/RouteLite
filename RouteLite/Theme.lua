@@ -192,10 +192,72 @@ local function SyncGlow(t)
   if g.SetDesaturated then pcall(g.SetDesaturated, g, true) end
 end
 
-local function SkinButton(b, style)
+-- 0.54: the clean look. The game's button art is hidden and the button is drawn flat: a dark fill a little lighter than
+-- the window, a thin border in the skin's colour, the label in the skin's title colour, lighter under the mouse.
+-- Settings > Look "Flat buttons" (on by default) brings the game's art back when off.
+function RL.ButtonsFlat() return not (RouteLiteDB and RouteLiteDB.buttonLook == "classic") end
+function RL.ButtonLookToggle()
+  RouteLiteDB = RouteLiteDB or {}
+  RouteLiteDB.buttonLook = RL.ButtonsFlat() and "classic" or nil
+  RL.ThemeRetint()
+end
+local function FlatPaint(b, hover)
+  local f = b._rlFlat
+  if not f then return end
+  local th = f.th or THEMES.gold
+  local fill, bc = th.fill or { 0.07, 0.065, 0.055 }, th.border or { 0.76, 0.65, 0.43, 1 }
+  local up = hover and 0.10 or 0.05
+  Paint(f.bg, math.min(1, fill[1] + up), math.min(1, fill[2] + up), math.min(1, fill[3] + up * 0.8), 0.95)
+  local a = hover and 0.95 or 0.55
+  for _, e in ipairs(f.edges) do Paint(e, bc[1], bc[2], bc[3], a) end
+end
+local function FlatButton(b, th, on)
+  local f = b._rlFlat
+  if on and not f then
+    if not b.CreateTexture then return end
+    f = { edges = {} }
+    f.bg = b:CreateTexture(nil, "BACKGROUND", nil, 1)
+    if f.bg.SetAllPoints then f.bg:SetAllPoints(b) end
+    local sides = { { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+                    { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }
+    for _, sd in ipairs(sides) do
+      local e = b:CreateTexture(nil, "BORDER", nil, 1)
+      e:SetPoint(sd[1], b, sd[1], 0, 0); e:SetPoint(sd[2], b, sd[2], 0, 0)
+      if sd[3] then e:SetWidth(sd[3]) else e:SetHeight(sd[4]) end
+      f.edges[#f.edges + 1] = e
+    end
+    b._rlFlat = f
+    if b.HookScript then
+      pcall(b.HookScript, b, "OnEnter", function(self) if self._rlFlat and self._rlFlat.on then FlatPaint(self, true) end end)
+      pcall(b.HookScript, b, "OnLeave", function(self) if self._rlFlat and self._rlFlat.on then FlatPaint(self, false) end end)
+    end
+  end
+  if not f then return end
+  f.on, f.th = on and true or false, th
+  for _, t in ipairs({ f.bg, unpack(f.edges) }) do if on then t:Show() else t:Hide() end end
+  local hl = b.GetHighlightTexture and b:GetHighlightTexture()
+  if hl and hl.SetAlpha then pcall(hl.SetAlpha, hl, on and 0 or 1) end
+  local fs = b.GetFontString and b:GetFontString()
+  if fs and fs.SetTextColor then
+    local c = (on and th and th.title) or { 1, 0.82, 0 }
+    pcall(fs.SetTextColor, fs, c[1], c[2], c[3])
+  end
+  if on then FlatPaint(b, false) end
+end
+RL.ThemeFlatButton = FlatButton
+
+local function SkinButton(b, style, th)
   if not (b.GetObjectType and b:GetObjectType() == "Button") then return end
   local pieces = ButtonPieces(b)
   if not pieces then return end
+  local flat = RL.ButtonsFlat() and not b._rlNoFlat
+  for _, t in ipairs(pieces) do if t.SetAlpha then pcall(t.SetAlpha, t, flat and 0 or 1) end end
+  FlatButton(b, th, flat)
+  if flat then
+    for _, t in ipairs(pieces) do if t._rlGlow then pcall(t._rlGlow.Hide, t._rlGlow) end end
+    b._rlTint, b._rlGlowColor = nil, nil
+    return
+  end
   local tint = style and style.tint
   local glow = tint and style.glow
   -- only the pieces always on screen get a glow: the three pieces of the game's button, or its normal texture (the pushed
@@ -230,13 +292,14 @@ local function SkinButton(b, style)
   b._rlGlowColor = glow
 end
 
-local function TintButtons(frame, style)
+local function TintButtons(frame, style, th)
   local okKids, kids = pcall(function() return { frame:GetChildren() } end)
   if not okKids then return end
+  th = th or THEMES[RL.Theme()]
   for _, c in ipairs(kids or {}) do
     if type(c) == "table" then
-      pcall(SkinButton, c, style)
-      if c.GetChildren then TintButtons(c, style) end
+      pcall(SkinButton, c, style, th)
+      if c.GetChildren then TintButtons(c, style, th) end
     end
   end
 end

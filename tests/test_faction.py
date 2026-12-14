@@ -8,6 +8,7 @@ ok("personnage Horde : theme gold, boutons laisses comme le jeu les dessine",
    lua("RL.Theme()") == "gold" and lua("not BTN.Middle._desat") == True, lua("RL.Theme()"))
 border_h = [round(v, 2) for v in lua("(function() local c = RouteLiteFrame._rlLine[1]._col; return {c[1], c[2], c[3]} end)()").values()]
 
+run("RouteLiteDB.buttonLook = 'classic'")  # 0.54: the blue tint belongs to the classic (game art) buttons
 run("function UnitFactionGroup() return 'Alliance' end; RL.ThemeSet(RL.Theme()); RL.ThemeCommand('auto')")
 ok("personnage Alliance : le theme passe a 'alliance' tout seul, sans rien regler", lua("RL.Theme()") == "alliance", lua("RL.Theme()"))
 border_a = [round(v, 2) for v in lua("(function() local c = RouteLiteFrame._rlLine[1]._col; return {c[1], c[2], c[3]} end)()").values()]

@@ -7,6 +7,7 @@ local d = RL.MarketDay()
 realm.items[12359] = "Thorium Bar|1|" .. (d-2) .. ",1000,1100,900,1000,10;" .. (d-1) .. ",1000,1300,1000,1200,8;" .. d .. ",1200,1200,1200,1200,5"
 realm.items[2770] = "Copper Ore|1|" .. d .. ",50,50,50,50,4"
 RL.marketVersion = (RL.marketVersion or 0) + 1
+RouteLiteDB.chartStyle = 'table'; RouteLiteDB.marketSpark = true
 W, V = RL.MarketChartOpen(12359)
 """)
 ok("the window is black inside", lua("(function() local p = V.frame; return p.bg._col[1] + p.bg._col[2] + p.bg._col[3] end)()") == 0)

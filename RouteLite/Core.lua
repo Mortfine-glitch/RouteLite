@@ -480,6 +480,10 @@ local function RefreshMenu()
   if menuRouteHeader then menuRouteHeader:SetText("Start routes (levels 1-12)") end
   -- past level 12 the start routes are done: their section leaves the Menu
   if menu.Layout then menu.Layout(startRoutes) end
+  for _, r in ipairs(menu.rows or {}) do
+    local ok, h = pcall(r.hintFn or function() return "" end)
+    r.hint:SetText(ok and h or "")
+  end
   local function onOff(b, label, on)
     if b then b:SetText(label .. ": " .. (on and "on" or "off")) end
   end
@@ -520,14 +524,45 @@ local function BuildMenu()
   local function add(w, h) items[#items + 1] = { w = w, h = h, group = group } end
   local function header(text, hh)
     hh = hh or 20
-    local fs = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    fs:SetPoint("TOPLEFT", 10, y); fs:SetText(text); fs:SetTextColor(1, 0.82, 0.2)
+    local fs = menu:CreateFontString(nil, "OVERLAY", group == nil and "GameFontNormalSmall" or "GameFontNormal")
+    fs:SetPoint("TOPLEFT", 10, y); fs:SetText(group == nil and text:upper() or text); fs:SetTextColor(1, 0.82, 0.2)
     y = y - hh
     add(fs, hh)
     return fs
   end
+  -- 0.54: the windows are plain rows (a coloured mark for the group, the name, a short hint on the right, lit under the
+  -- mouse) instead of eleven identical red buttons. Mockup "Menu: clean".
+  local mark = { 0.50, 0.72, 0.88 }
+  local function row(text, tipTitle, tip, fn, hint)
+    local b = CreateFrame("Button", nil, menu)
+    b:SetSize(232, 22); b:SetPoint("TOPLEFT", 10, y)
+    b.hl = b:CreateTexture(nil, "BACKGROUND"); b.hl:SetAllPoints(b)
+    if b.hl.SetColorTexture then b.hl:SetColorTexture(1, 0.82, 0, 0.10) end
+    b.hl:Hide()
+    b.dot = b:CreateTexture(nil, "ARTWORK"); b.dot:SetSize(7, 7); b.dot:SetPoint("LEFT", 6, 0)
+    if b.dot.SetColorTexture then b.dot:SetColorTexture(mark[1], mark[2], mark[3], 1) end
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight"); b.label:SetPoint("LEFT", 20, 0)
+    b.label:SetJustifyH("LEFT"); b.label:SetWidth(140)
+    if b.SetFontString then b:SetFontString(b.label) end
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
+    b.hint = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.hint:SetPoint("RIGHT", -6, 0)
+    b.hint:SetJustifyH("RIGHT"); b.hint:SetWidth(74); b.hint:SetTextColor(0.54, 0.51, 0.44)
+    b.hintFn = hint
+    b:SetText(text)
+    b.label:ClearAllPoints(); b.label:SetPoint("LEFT", 20, 0)
+    b:SetScript("OnEnter", function(self) self.hl:Show() end)
+    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    b:SetScript("OnClick", function() fn(); menu:Hide() end)
+    AddTooltip(b, tipTitle, tip)
+    menu.rows = menu.rows or {}
+    menu.rows[#menu.rows + 1] = b
+    y = y - 22
+    add(b, 22)
+    return b
+  end
   -- closes = true for anything that opens a window: the menu steps out of the way instead of covering it
-  local function button(text, tipTitle, tip, fn, closes)
+  local function button(text, tipTitle, tip, fn, closes, hint)
+    if group == nil and closes then return row(text, tipTitle, tip, fn, hint) end
     local b = CreateFrame("Button", nil, menu, "UIPanelButtonTemplate")
     b:SetSize(232, 20); b:SetPoint("TOPLEFT", 10, y); b:SetText(text)
     local fs = b.GetFontString and b:GetFontString()
@@ -551,11 +586,19 @@ local function BuildMenu()
       toggle()
     end
   end
-  -- 0.41.4: Settings first, then the windows by what they are for
-  button("Settings...", "Settings",
-    "Every RouteLite setting in one window, by topic: guide, quest tracker, arrow, quest list, helpers, market, look and more.",
-    function() if RL.SettingsOpen then RL.SettingsOpen() end end, true)
-  y = y - 4; add(nil, 4)
+  -- 0.54: a title bar (RouteLite, a gear for Settings); Settings is also the link at the bottom
+  menu.title = menu:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  menu.title:SetPoint("TOPLEFT", 12, -9); menu.title:SetText("RouteLite")
+  menu.gear = CreateFrame("Button", nil, menu)
+  menu.gear:SetSize(18, 18); menu.gear:SetPoint("TOPRIGHT", -26, -6)
+  menu.gear.text = menu.gear:CreateFontString(nil, "OVERLAY", "GameFontNormal"); menu.gear.text:SetPoint("CENTER", 0, 0)
+  menu.gear.text:SetText("*")
+  menu.gear:SetScript("OnClick", function() if RL.SettingsOpen then RL.SettingsOpen() end; menu:Hide() end)
+  AddTooltip(menu.gear, "Settings", "Every RouteLite setting in one window, by topic.")
+  menu.line = menu:CreateTexture(nil, "ARTWORK"); menu.line:SetHeight(1)
+  menu.line:SetPoint("TOPLEFT", 8, -28); menu.line:SetPoint("TOPRIGHT", -8, -28)
+  if menu.line.SetColorTexture then menu.line:SetColorTexture(0.29, 0.25, 0.19, 0.8) end
+  y = -36
   header("Leveling", 18)
   button("Quests to do here", "Quest list",
     "The quests you can pick up where you stand, and every quest of the zone on its other tab.",
@@ -568,20 +611,30 @@ local function BuildMenu()
     openOnly(RL.DungeonsFrame, function() if RL.DungeonsToggle then RL.DungeonsToggle() end end), true)
   button("What to train", "What to train",
     "The spells your class trainer has for you now and soon, with prices, and the weapon skills you can learn from a weapon master. Built in: no trainer visit needed.",
-    openOnly(RL.TrainFrame, function() if RL.TrainToggle then RL.TrainToggle() else RL.OpenTraining() end end), true)
+    openOnly(RL.TrainFrame, function() if RL.TrainToggle then RL.TrainToggle() else RL.OpenTraining() end end), true,
+    function() local t = RL.TrainList and RL.TrainList(); local n = t and #t.now or 0; return n > 0 and (n .. " to learn") or "" end)
   button("Places of interest", "Places of interest",
     "Innkeepers, flight masters, repair, bankers, and the vendors for ammo, reagents, food and more, closest first.",
     openOnly(RL.PlacesFrame, function() if RL.PlacesToggle then RL.PlacesToggle() end end), true)
+  mark = { 0.91, 0.76, 0.23 }
   header("Gold and professions", 18)
   button("Farm and gold", "Farm and gold",
     "Counts what a farming session brings in: mobs, loot valued at Auctionator prices (vendor price otherwise), coin, gold per hour, and the instances you entered this hour.",
     openOnly(RL.FarmFrame, function() if RL.FarmToggle then RL.FarmToggle() end end), true)
   button("Market (AH prices)", "Market",
     "Auction house prices: scan the whole auction house, see the biggest price moves of the week, and export the prices for the chart page (RouteLite-Market.html).",
-    function() if RL.MarketOpen then RL.MarketOpen() end end, true)
+    function() if RL.MarketOpen then RL.MarketOpen() end end, true,
+    function()
+      local r = RL.MarketRealm and RL.MarketRealm()
+      local t = r and r.lastFull
+      if not t then return "" end
+      local m = math.floor(((time and time() or 0) - t) / 60)
+      return m < 60 and (m .. " min ago") or (m < 2880 and (math.floor(m / 60) .. " h ago") or (math.floor(m / 1440) .. " days ago"))
+    end)
   button("Professions", "Professions",
     "Your professions and their skill, with a link to a 1-300 leveling guide for each one.",
     function() if RL.ProfessionsOpen then RL.ProfessionsOpen() end end, true)
+  mark = { 0.66, 0.62, 0.53 }
   header("Extras", 18)
   button("Calculator", "Calculator",
     "A small calculator: type or click a sum, Enter for the result. /rlite calc 12*(3+4) answers in chat.",
@@ -667,8 +720,18 @@ local function BuildMenu()
     "Prints your zone and the way the nearby quests are matched, so you can see why one is not listed.",
     function() if RL.AvailCommand then RL.AvailCommand("where") end end, true)
 
+  -- the footer: version and help, Settings on the right
+  menu.foot = menu:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  menu.foot:SetTextColor(0.54, 0.51, 0.44)
+  menu.setLink = CreateFrame("Button", nil, menu)
+  menu.setLink:SetSize(60, 16)
+  menu.setLink.text = menu.setLink:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  menu.setLink.text:SetPoint("RIGHT", 0, 0); menu.setLink.text:SetText("Settings")
+  menu.setLink:SetScript("OnClick", function() if RL.SettingsOpen then RL.SettingsOpen() end; menu:Hide() end)
+  AddTooltip(menu.setLink, "Settings", "Every RouteLite setting in one window, by topic.")
+
   menu.Layout = function(showRoutes)
-    local yy = -8
+    local yy = -36
     for _, it in ipairs(items) do
       local on = (showRoutes or it.group ~= "routes") and it.group ~= "settings" and it.group ~= "routes"
       if it.w then
@@ -677,7 +740,10 @@ local function BuildMenu()
       end
       if on then yy = yy - it.h end
     end
-    menu:SetHeight(-yy + 10)
+    menu.foot:ClearAllPoints(); menu.foot:SetPoint("TOPLEFT", 12, yy - 8)
+    menu.foot:SetText((RL.Version and RL.Version() or "") .. "  .  /rlite help")
+    menu.setLink:ClearAllPoints(); menu.setLink:SetPoint("TOPRIGHT", -12, yy - 6)
+    menu:SetHeight(-yy + 30)
   end
   menu.Layout(false)
 end
@@ -698,7 +764,9 @@ local TOPIC_ALIAS = { guide = "Guide & route", route = "Guide & route", ["quest 
   quests = "Quests", tracker = "Quests", map = "World map", ["world map"] = "World map", skin = "Look", skins = "Look" }
 
 local function Toggle(label, get, set, tip) return { kind = "toggle", label = label, get = get, set = set, tip = tip } end
-local function Choice(label, value, click, tip) return { kind = "choice", label = label, value = value, click = click, tip = tip } end
+-- 0.54: opts = { {"Shown", "value"}, ... } (2 to 4): the choice shows as a small switch with every option; a click on
+-- one steps the choice round until it shows that value
+local function Choice(label, value, click, tip, opts) return { kind = "choice", label = label, value = value, click = click, tip = tip, opts = opts } end
 local function Action(label, click, tip, button) return { kind = "action", label = label, click = click, tip = tip, button = button } end
 local function Note(label) return { kind = "note", label = label } end
 local function Section(label) return { kind = "note", label = label, section = true } end
@@ -726,7 +794,8 @@ local function TopicBody(topic)
       "Inside a dungeon, your tracker shows only that dungeon's quests.")
     L[#L + 1] = Action("Restart the guide", function() GoTo(1) end, "Goes back to step 1 of the route you are on.", "Restart")
     L[#L + 1] = Choice("Guide", function() return RL.GuideModeLabel() end, function() RL.GuideModeCycle() end,
-      "Start routes: levels 1-12, then you choose your zones. Full 1-60 guide: then a zone-by-zone guide to 60 (Alliance now, Horde later). Off: only the zone picker.")
+      "Start: levels 1-12, then you pick zones. Full: a zone guide to 60. Off: the zone picker only.",
+      { { "Start", "start routes" }, { "Full 1-60", "full 1-60 guide" }, { "Off", "off (zone picker)" } })
     -- 0.47.9
     L[#L + 1] = Section("Route from my quest log")
     L[#L + 1] = Toggle("Plan from my quest log", function() return F("LogRouteOn") end, function() F("LogRouteToggle") end,
@@ -748,9 +817,11 @@ local function TopicBody(topic)
     L[#L + 1] = Toggle("Hide the game's own tracker", function() return F("BlizzTrackerIsOn") end, function() F("BlizzTrackerToggle") end,
       "The game's quest tracker is kept out of sight. Off: it is left alone.")
     L[#L + 1] = Choice("Sort", function() return (RL.TrackerSortMode and RL.TrackerSortMode() == "log") and "quest log" or "recent progress" end,
-      function() F("TrackerSortToggle") end, "Recent progress: the quests that just moved on come first. Quest log: the order of your log.")
+      function() F("TrackerSortToggle") end, "Recent progress: the quests that just moved on come first. Quest log: the order of your log.",
+      { { "Recent", "recent progress" }, { "Quest log", "quest log" } })
     L[#L + 1] = Choice("Layout", function() return RL.TabsMode() and "tabs" or "column" end, function() RL.TabsToggle() end,
-      "Column: the guide, your quest window and the quests here are stacked. Tabs: they share one window.")
+      "Column: the guide, your quest window and the quests here are stacked. Tabs: they share one window.",
+      { { "Column", "column" }, { "Tabs", "tabs" } })
     L[#L + 1] = Toggle("Countdown on timed quests", function() return RL.HelperOn and RL.HelperOn("timed") end,
       function() F("HelperToggle", "timed") end, "The time left on a timed quest, with a warning at 5 and 1 minute.")
     L[#L + 1] = Section("Quest list")
@@ -783,11 +854,14 @@ local function TopicBody(topic)
     L[#L + 1] = Toggle("Direction arrow", function() return F("ArrowIsOn") end, function() F("ArrowToggle") end,
       "An arrow pointing at where to go next. Its colour follows the skin.")
     L[#L + 1] = Choice("The arrow follows", function() return F("RouteEnabled") and "best route" or "closest giver" end,
-      function() F("RouteToggle") end, "Best route: the shortest plan for everything around here. Closest giver: the nearest quest.")
+      function() F("RouteToggle") end, "Best route: the shortest plan for everything around here. Closest giver: the nearest quest.",
+      { { "Best route", "best route" }, { "Closest", "closest giver" } })
     L[#L + 1] = Choice("Arrow style", function() return F("ArrowStyleClassic") and "classic" or "the skin's" end,
-      function() F("ArrowStyleToggle") end, "The full skins have an arrow of their own (compass, seal, spearhead...). Classic keeps the usual arrow.")
+      function() F("ArrowStyleToggle") end, "The full skins have an arrow of their own (compass, seal, spearhead...). Classic keeps the usual arrow.",
+      { { "Skin's", "the skin's" }, { "Classic", "classic" } })
     L[#L + 1] = Choice("When dead", function() return (RL.GhostMode and RL.GhostMode() == "healer") and "spirit healer" or "your corpse" end,
-      function() F("GhostModeToggle") end, "Where the arrow leads a ghost.")
+      function() F("GhostModeToggle") end, "Where the arrow leads a ghost.",
+      { { "Corpse", "your corpse" }, { "Healer", "spirit healer" } })
   elseif topic == "World map" then
     L[#L + 1] = Toggle("Quest icons on the world map", function() return F("QuestMapOn") end, function() F("QuestMapToggle") end,
       "! where to pick up a quest, ? where to turn one in, dots for objectives. Off by itself while Questie runs.")
@@ -841,7 +915,7 @@ local function TopicBody(topic)
       if h then L[#L + 1] = Toggle(h.label, function() return RL.HelperOn(h.key) end, function() RL.HelperToggle(h.key) end, h.tip) end
     end
     L[#L + 1] = Section("Tooltips")
-    H("tips"); H("giver"); H("gear"); H("plates")
+    H("tips"); H("giver"); H("gear"); H("disenchant"); H("plates")
     L[#L + 1] = Section("Merchants")
     H("sell"); H("repair"); H("restock")
     L[#L + 1] = Action("Restock list", function() F("RestockCommand", "list") end, "Lists your restock items in chat. Add one: /rlite restock [item] 200", "List")
@@ -863,7 +937,8 @@ local function TopicBody(topic)
     -- 0.53: how the price chart is drawn (the same buttons sit under the chart)
     L[#L + 1] = Section("Price chart")
     L[#L + 1] = Choice("Chart style", function() return F("MarketChartStyleLabel") or "" end, function() F("MarketChartOpt", "style") end,
-      "Price line, range bars (low to high, a dot for the last price), candles, day by day table or ticker card.")
+      "Line, range bars (low to high, a dot for the last price), candles, or the days as a table.",
+      { { "Line", "Line" }, { "Range", "Range" }, { "Candle", "Candle" }, { "Table", "Table" } })
     L[#L + 1] = Toggle("How many were listed", function() return RL.MarketChartOn and RL.MarketChartOn("vol") end,
       function() F("MarketChartOpt", "vol") end, "Bars along the bottom of the chart.")
     L[#L + 1] = Toggle("Average price line", function() return RL.MarketChartOn and RL.MarketChartOn("avg") end,
@@ -871,7 +946,11 @@ local function TopicBody(topic)
     L[#L + 1] = Toggle("Low to high band", function() return RL.MarketChartOn and RL.MarketChartOn("band") end,
       function() F("MarketChartOpt", "band") end, "Price line only: a soft bar from each day's lowest to highest price.")
     L[#L + 1] = Choice("Days shown", function() return (RL.MarketChartDays and RL.MarketChartDays() == 3) and "last 3" or "week" end,
-      function() F("MarketChartOpt", "days") end, "The whole week, or only the last 3 days.")
+      function() F("MarketChartOpt", "days") end, "The whole week, or only the last 3 days.",
+      { { "Week", "week" }, { "3 days", "last 3" } })
+    L[#L + 1] = Toggle("Small charts in the list", function() return RL.MarketSparkOn and RL.MarketSparkOn() end,
+      function() RouteLiteDB.marketSpark = (not (RL.MarketSparkOn and RL.MarketSparkOn())) or nil; if RL.MarketViewRefresh then RL.MarketViewRefresh() end end,
+      "A tiny line of each item's week beside its name.")
     L[#L + 1] = Action("Open the charts", function() F("MarketChartOpen") end, "Every item you priced, with its week.", "Open")
     L[#L + 1] = Action("Open the Market window", function() F("MarketOpen") end, "Scans, export and the week's biggest moves.", "Open")
     L[#L + 1] = Note("|cff9d9d9dProfession guides: wow-professions.com/forever|r")
@@ -880,6 +959,8 @@ local function TopicBody(topic)
     for _, row in ipairs(SkinCards()) do L[#L + 1] = row end
     L[#L + 1] = Toggle("Skin font", function() return F("SkinFontOn") end, function() F("SkinFontToggle") end,
       "The full skins (Forge to Goblin) bring their own lettering. Off: every window keeps the game's font.")
+    L[#L + 1] = Toggle("Flat buttons", function() return F("ButtonsFlat") end, function() F("ButtonLookToggle") end,
+      "The clean look: flat buttons in the skin's colours. Off: the game's own red buttons.")
     L[#L + 1] = Section("Windows")
     L[#L + 1] = Action("Put windows back", function() F("WindowsReset") end, "Moves every RouteLite window back to its usual place.", "Reset")
     L[#L + 1] = Note("|cff9d9d9dSizes: /rlite size [window] N, or the corner grip of each window.|r")
@@ -917,9 +998,9 @@ local RESET = {
   ["World map"] = { db = { "questMap", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
   ["XP bar"] = { db = { "xpbar", "skinXPBar" }, helpers = { "xpbar" } },
   ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
-    "rareSound", "rareMap", "gear", "campfire", "sleepbag" } },
-  ["Market"] = { db = { "chartStyle", "chartVol", "chartAvg", "chartBand", "chartDays" }, helpers = { "ahtips", "ahsell" } },
-  ["Look"] = { db = { "skinFont" } },
+    "rareSound", "rareMap", "gear", "disenchant", "campfire", "sleepbag" } },
+  ["Market"] = { db = { "chartStyle", "chartVol", "chartAvg", "chartBand", "chartDays", "marketSpark" }, helpers = { "ahtips", "ahsell" } },
+  ["Look"] = { db = { "skinFont", "buttonLook" } },
   ["Advanced"] = { db = { "allQuests" } },
 }
 RL.SETTINGS_RESET = RESET
@@ -1036,14 +1117,16 @@ function RL.SettingsRefresh()
   settings.lines = lines
   local maxOff = math.max(0, #lines - SROWS)
   settings.offset = math.min(math.max(0, settings.offset or 0), maxOff)
-  settings.more:SetShown(settings.offset < maxOff)
-  settings.less:SetShown(settings.offset > 0)
+  -- 0.54: the scroll bar says it; the "more below" words are gone
+  settings.more:SetShown(false)
+  settings.less:SetShown(false)
   if settings.scrollBar then settings.scrollBar.Update(settings.offset, #lines) end
   local cur = RL.SkinChosen and RL.SkinChosen()
   for i, r in ipairs(settings.rows) do
     local l = lines[i + settings.offset]
     r.line = l
     r.box:Hide(); r.check:Hide(); r.knob:Hide(); r.btn:Hide(); r.pill:Hide(); r.rule:Hide()
+    for _, g in ipairs(r.segs) do g:Hide() end
     for _, c in ipairs(r.cards) do c:Hide() end
     r.text:SetText(""); r.value:SetText(""); r.desc:SetText("")
     r.text:ClearAllPoints()
@@ -1056,12 +1139,29 @@ function RL.SettingsRefresh()
         local on = l.get() and true or false
         r.box:Show(); r.knob:Show(); r.check:SetShown(on)
         Shade(r.check, acc[1], acc[2], acc[3], 1)
-        r.knob:ClearAllPoints(); r.knob:SetPoint("RIGHT", r.box, "RIGHT", on and -3 or -19, 0)
+        Shade(r.box, 1, 1, 1, on and 0 or 0.13)
+        r.knob:ClearAllPoints(); r.knob:SetPoint("RIGHT", r.box, "RIGHT", on and -2 or -16, 0)
         r.text:SetText(l.label)
       elseif l.kind == "choice" then
         r.text:SetText(l.label)
-        r.pill:Show()
-        r.value:SetText("|cffffd100" .. tostring(l.value() or "") .. "|r  |cff9d9d9d>|r")
+        local cur = tostring(l.value() or "")
+        if l.opts then
+          -- the small switch: every option, the one in use lit
+          local x = -4
+          for k = #l.opts, 1, -1 do
+            local g, o = r.segs[k], l.opts[k]
+            local w = math.max(44, math.min(84, #o[1] * 7 + 14))
+            g:SetWidth(w); g:ClearAllPoints(); g:SetPoint("RIGHT", r, "RIGHT", x, 0)
+            g.opt, g.on = o, (o[2]:lower() == cur:lower())
+            g.text:SetText(g.on and ("|cffffd100" .. o[1] .. "|r") or ("|cffa89f88" .. o[1] .. "|r"))
+            Shade(g.bg, acc[1], acc[2], acc[3], g.on and 0.22 or 0.05)
+            g:Show()
+            x = x - w - 2
+          end
+        else
+          r.pill:Show()
+          r.value:SetText("|cffffd100" .. cur:sub(1, 1):upper() .. cur:sub(2) .. "|r  |cff9d9d9dv|r")
+        end
       elseif l.kind == "action" then
         r.text:SetText(l.label)
         r.btn:Show(); r.btn:SetText(l.button or "Go")
@@ -1082,7 +1182,7 @@ function RL.SettingsRefresh()
       else
         r.text:SetText(l.label)
         if l.section then
-          r.text:SetText("|cff9d9d9d" .. (l.label or ""):upper() .. "|r")
+          r.text:SetText("|cffc9a227" .. (l.label or ""):upper() .. "|r")
           r.rule:Show()
         end
       end
@@ -1147,7 +1247,7 @@ function RL.SettingsOpen(topic)
     end
     s.foot = s:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     s.foot:SetPoint("BOTTOMLEFT", 16, 14); s.foot:SetWidth(150); s.foot:SetJustifyH("LEFT"); s.foot:SetWordWrap(false)
-    s.head = s:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    s.head = s:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     s.head:SetPoint("TOPLEFT", 190, -50); s.head:SetWidth(500); s.head:SetJustifyH("LEFT"); s.head:SetWordWrap(false)
     s.less = s:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     s.less:SetPoint("TOPRIGHT", -20, -52); s.less:SetText("scroll up")
@@ -1166,11 +1266,32 @@ function RL.SettingsOpen(topic)
       r.rule = r:CreateTexture(nil, "ARTWORK"); r.rule:SetPoint("BOTTOMLEFT", 0, 12); r.rule:SetPoint("BOTTOMRIGHT", 0, 12); r.rule:SetHeight(1)
       Shade(r.rule, 1, 1, 1, 0.1)
       -- switch: the track (box), its lit part (check) and the knob
-      r.box = r:CreateTexture(nil, "ARTWORK"); r.box:SetSize(38, 20); r.box:SetPoint("RIGHT", -4, 0); Shade(r.box, 1, 1, 1, 0.15)
+      -- 0.54: smaller and lighter: on is the skin's colour, off is dark
+      r.box = r:CreateTexture(nil, "ARTWORK"); r.box:SetSize(30, 16); r.box:SetPoint("RIGHT", -4, 0); Shade(r.box, 1, 1, 1, 0.13)
       r.check = r:CreateTexture(nil, "ARTWORK", nil, 1); r.check:SetAllPoints(r.box)
-      r.knob = r:CreateTexture(nil, "OVERLAY"); r.knob:SetSize(14, 14); r.knob:SetPoint("RIGHT", r.box, "RIGHT", -3, 0); Shade(r.knob, 0.05, 0.05, 0.05, 1)
+      r.knob = r:CreateTexture(nil, "OVERLAY"); r.knob:SetSize(12, 12); r.knob:SetPoint("RIGHT", r.box, "RIGHT", -2, 0); Shade(r.knob, 0.05, 0.05, 0.05, 1)
       -- choice: a pill holding the value
-      r.pill = r:CreateTexture(nil, "ARTWORK"); r.pill:SetSize(150, 22); r.pill:SetPoint("RIGHT", -4, 0); Shade(r.pill, 1, 1, 1, 0.07)
+      r.pill = r:CreateTexture(nil, "ARTWORK"); r.pill:SetSize(150, 20); r.pill:SetPoint("RIGHT", -4, 0); Shade(r.pill, 1, 1, 1, 0.05)
+      -- 0.54: the small switch of a choice with a few options
+      r.segs = {}
+      for k = 1, 4 do
+        local g = CreateFrame("Button", nil, r)
+        g:SetSize(60, 20)
+        g.bg = g:CreateTexture(nil, "BACKGROUND"); g.bg:SetAllPoints(g)
+        g.text = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); g.text:SetPoint("CENTER", 0, 0)
+        g:SetScript("OnClick", function(self)
+          local l = r.line
+          if not (l and l.opts and self.opt) then return end
+          for _ = 1, #l.opts do
+            if tostring(l.value() or ""):lower() == self.opt[2]:lower() then break end
+            l.click()
+          end
+          RefreshMenu()
+          RL.SettingsRefresh()
+        end)
+        g:Hide()
+        r.segs[k] = g
+      end
       r.value = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
       r.value:SetPoint("RIGHT", -12, 0); r.value:SetWidth(136); r.value:SetJustifyH("RIGHT"); r.value:SetWordWrap(false)
       r.btn = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
@@ -1415,7 +1536,7 @@ RL.WINDOW_HELP = {
   settings = { "Settings", "Every setting, by topic on the left. Search finds a setting in any topic.",
     "Hover a line for what it does. Reset this page (at the bottom) puts a topic back as it was at install." },
   charts = { "Market charts", "Every item you priced. Click one for its week.",
-    "Chart style, what it shows and the days: the options on the right (also Settings > Market)." },
+    "Chart style and days: the switches under the chart. More options in Settings > Market." },
 }
 function RL.AddHelpQ(parent, key, x)
   local h = RL.WINDOW_HELP[key]
@@ -1653,6 +1774,8 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
+  "A clean look: flat buttons in your skin's colours, the Menu as rows, lighter Settings, a clearer Market window.",
+  "Enchanters: item tooltips say what disenchanting gives (Shift for the chances).",
   "Skin fonts: no more mixed lettering after a skin change or a refresh.",
   "Shorter mob tooltips: many pages or objectives for the same thing are one line, at most 3 quests. Shift: everything.",
   "Yes/no boxes before Forget, Remove and Reload, and a chat line saying what was done.",

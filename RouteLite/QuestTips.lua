@@ -271,6 +271,11 @@ function RL.QuestTipItem(tip, itemId)
       if tip.Show then tip:Show() end
     end
   end
+  -- 0.54: what disenchanting it gives, only for enchanters (Disenchant.lua; its own helper switch)
+  if RL.DisenchantTip then
+    local ok, m = pcall(RL.DisenchantTip, tip, itemId, shift)
+    if ok and type(m) == "table" then for _, l in ipairs(m) do more[#more + 1] = l end end
+  end
   ShiftHint(tip, more)
 end
 -- Shift pressed over an open item tooltip: its details, once
