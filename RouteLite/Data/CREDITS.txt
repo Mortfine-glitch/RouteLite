@@ -81,3 +81,8 @@ ForeverGear.lua (0.50) is built by RouteLite's tools/forevergear.py from the add
 (https://github.com/Marantle/ForeverGearDatabase), MIT licence (copy in ForeverGearDB-LICENSE.txt), read as text:
 which gear, recipes and consumables are new in Forever or changed since Classic Era, what changed, and the vendor that
 sells some of them. Item tooltips use it.
+
+FullGuide.lua (0.51) is the optional full leveling guide (Settings > Guide & route > Guide: full 1-60 guide): Alliance
+12-60, converted by RouteLite's tools/fullguide.py from vanilla-1-60-guidelime by its contributors
+(https://github.com/ayanverse-io/vanilla-1-60-guidelime), MIT licence (copy in Guidelime1-60-LICENSE.txt). Quest names
+come from RouteLite's own quest data. Horde follows when its authors publish it.

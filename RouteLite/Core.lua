@@ -79,14 +79,46 @@ RL.StepForMe = ForMe
 
 local stepCache = {}
 -- The steps of the current route meant for this character (nil without a route)
+-- 0.51: the guide's mode (Settings > Guide & route > Guide): "start" the start routes then choose your zone (default),
+-- "full" the start route then the full 1-60 guide of your side (Data\FullGuide.lua; Alliance only for now), "off" only
+-- the zone picker
+function RL.GuideMode() return (db and db.guideMode) or "start" end
+local function SideGuide()
+  local side = UnitFactionGroup and UnitFactionGroup("player")
+  return RL.FULLGUIDE and RL.FULLGUIDE[side == "Alliance" and "ALLIANCE" or "HORDE"] or nil
+end
+RL.FullGuideForMe = SideGuide
+local mixed = {}
+local function RouteSource(r)
+  local mode = RL.GuideMode()
+  if mode == "start" then return r.steps end
+  local g = SideGuide()
+  if mode == "full" and not g then return r.steps end          -- no full guide for this side yet
+  local key = tostring(r) .. ":" .. mode
+  if mixed[key] then return mixed[key] end
+  local start, tail = {}, {}
+  for _, s in ipairs(r.steps) do
+    if s.pick or #tail > 0 then tail[#tail + 1] = s else start[#start + 1] = s end
+  end
+  local list = {}
+  if mode == "full" then
+    for _, s in ipairs(start) do list[#list + 1] = s end
+    for _, s in ipairs(g.steps) do list[#list + 1] = s end
+  end
+  for _, s in ipairs(tail) do list[#list + 1] = s end
+  mixed[key] = list
+  return list
+end
+
 local function Steps()
   local r = Route()
   if not r then return nil end
+  local src = RouteSource(r)
   local c = stepCache[db.route]
-  if not c or c.src ~= r.steps then
+  if not c or c.src ~= src then
     local list = {}
-    for _, s in ipairs(r.steps) do if ForMe(s) then list[#list + 1] = s end end
-    c = { src = r.steps, list = list }
+    for _, s in ipairs(src) do if ForMe(s) then list[#list + 1] = s end end
+    c = { src = src, list = list }
     stepCache[db.route] = c
   end
   return c.list
@@ -351,6 +383,30 @@ local function GoTo(n)
   local st = Steps(); if not st or #st == 0 then return end
   db.step = math.max(1, math.min(n, #st))
   Refresh()
+end
+
+-- 0.51: switches the guide's mode; the full guide starts at the zone visit of your level
+function RL.GuideModeSet(mode)
+  if not db then return end
+  if mode ~= "full" and mode ~= "off" then mode = "start" end
+  db.guideMode = (mode ~= "start") and mode or nil
+  local st = Steps(); if not st then return end
+  local lvl, at = UnitLevel("player"), 1
+  if mode == "full" then
+    for i, s in ipairs(st) do
+      if s.band and lvl < s.band[2] then at = i; break end
+      if s.band then at = i end
+    end
+    if lvl <= RL.START_ROUTE_MAX then at = 1 end
+  end
+  db.step = at
+  Refresh()
+end
+local GUIDE_LABEL = { start = "start routes", full = "full 1-60 guide", off = "off (zone picker)" }
+function RL.GuideModeLabel() return GUIDE_LABEL[RL.GuideMode()] end
+function RL.GuideModeCycle()
+  local nxt = { start = "full", full = "off", off = "start" }
+  RL.GuideModeSet(nxt[RL.GuideMode()])
 end
 
 -- Skips "reach level X" steps that are already satisfied
@@ -660,6 +716,8 @@ local function TopicLines(topic)
     L[#L + 1] = Toggle("Dungeon mode", function() return F("DungeonModeEnabled") end, function() F("DungeonModeToggle") end,
       "Inside a dungeon, your tracker shows only that dungeon's quests.")
     L[#L + 1] = Action("Restart the guide", function() GoTo(1) end, "Goes back to step 1 of the route you are on.", "Restart")
+    L[#L + 1] = Choice("Guide", function() return RL.GuideModeLabel() end, function() RL.GuideModeCycle() end,
+      "Start routes: levels 1-12, then you choose your zones. Full 1-60 guide: then a zone-by-zone guide to 60 (Alliance now, Horde when its authors publish it; from vanilla-1-60-guidelime, MIT). Off: only the zone picker.")
     -- 0.47.9
     L[#L + 1] = Section("Route from my quest log")
     L[#L + 1] = Toggle("Plan from my quest log", function() return F("LogRouteOn") end, function() F("LogRouteToggle") end,
@@ -1483,6 +1541,10 @@ SlashCmdList.ROUTELITE = function(msg)
     F("DungeonMapCommand", arg)
   elseif cmd == "forever" then
     if RL.ForeverCommand then RL.ForeverCommand(arg) end
+  elseif cmd == "guide" then
+    local m = (arg or ""):match("^%s*(%S*)"):lower()
+    if m == "full" or m == "start" or m == "off" then RL.GuideModeSet(m) end
+    Print("Guide: " .. RL.GuideModeLabel() .. ((RL.GuideMode() == "full" and not SideGuide()) and " (none for your side yet: start routes)" or "") .. ". /rlite guide start | full | off")
   elseif cmd == "season" then
     if RL.SeasonCommand then RL.SeasonCommand(arg) end
   elseif cmd == "camp" then

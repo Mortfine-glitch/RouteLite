@@ -1,4 +1,4 @@
-RouteLite 0.50.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.51.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,14 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.51.0   An optional full leveling guide. Settings > Guide & route > Guide: "start routes" (levels 1-12,
+                  then you choose your zones: as before, the default), "full 1-60 guide" (after the start route, a
+                  zone-by-zone guide to 60 with a waypoint on most steps; it starts at the zone for your level), or
+                  "off" (only the zone picker). /rlite guide start | full | off. The full guide is Alliance 12-60 for
+                  now; Horde follows when its authors publish it. From vanilla-1-60-guidelime (MIT).
+                  Quest markers on the world map: one per spawn area of the mob or object (up to 8 per quest),
+                  instead of the first 4 spawn points, so a mob that stands in several places shows them all.
+
   New in 0.50.0   What Forever changed in items. Item tooltips say "New in Forever" (about 3,600 items: gear,
                   recipes, consumables) or what Forever changed since Classic Era (about 2,000, with the Classic
                   stats), and which vendor sells it and for what. Settings > Helpers > "New and changed items on

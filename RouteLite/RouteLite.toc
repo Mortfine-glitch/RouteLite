@@ -2,7 +2,7 @@
 ## Title: RouteLite
 ## Notes: Minimal step-by-step leveling guide (step window + waypoint + available quests), Horde and Alliance. Quest data built in (decoded from QuestieDB, GPLv3): no other addon needed.
 ## Author: You
-## Version: 0.50.0
+## Version: 0.51.0
 ## OptionalDeps: Questie
 ## SavedVariables: RouteLiteMarketDB
 ## SavedVariablesPerCharacter: RouteLiteDB
@@ -25,6 +25,7 @@ Data\Forever.lua
 Data\ForeverExtra.lua
 Data\ForeverPlaces.lua
 Data\ForeverGear.lua
+Data\FullGuide.lua
 Data\Lib.lua
 Data\Spells.lua
 Data\FlightTimes.lua

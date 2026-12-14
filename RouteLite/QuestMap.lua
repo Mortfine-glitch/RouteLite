@@ -8,7 +8,8 @@ local _, RL = ...
 
 local ICON_AVAIL = "Interface\\GossipFrame\\AvailableQuestIcon"
 local ICON_TURNIN = "Interface\\GossipFrame\\ActiveQuestIcon"
-local MAX_PINS, OBJ_PER_QUEST = 120, 4
+local MAX_PINS, OBJ_PER_QUEST = 120, 8
+local AREA_R = 6        -- map percent: spawn points closer than this to an area's first point are that area
 
 function RL.QuestieRunning()
   if C_AddOns and C_AddOns.IsAddOnLoaded then
@@ -47,14 +48,16 @@ function RL.QuestMapPins(map)
     else
       local spots = RL.QuestSpots and RL.QuestSpots(q.id, map)
       if type(spots) == "table" then
+        -- 0.51: one marker per spawn area (points close together are one area), biggest areas first, so a mob that
+        -- stands in several places shows every place, not only its first spawns
         local n = 0
         for _, kind in ipairs({ "slay", "loot", "object" }) do
           local s = spots[kind]
-          for _, p in ipairs((s and s.pts) or {}) do
+          for _, c in ipairs((s and s.areas) or RL.SpotAreas((s and s.pts) or {})) do
             if n >= OBJ_PER_QUEST then break end
             n = n + 1
-            out[#out + 1] = { kind = "obj", obj = kind, x = p[1], y = p[2], id = q.id, title = q.title, level = q.level, what = s.label,
-                              objectives = q.objectives }
+            out[#out + 1] = { kind = "obj", obj = kind, x = c[1], y = c[2], id = q.id, title = q.title, level = q.level, what = s.label,
+                              objectives = q.objectives, count = c.n }
           end
         end
       end
@@ -66,6 +69,25 @@ function RL.QuestMapPins(map)
       out[#out + 1] = { kind = "rare", x = r.x, y = r.y, id = r.npc, title = r.name, npc = r.npc }
     end
   end
+  return out
+end
+
+-- 0.51: spawn points grouped into areas: { { x, y, n = points }, ... } biggest first; x, y the middle of the area
+function RL.SpotAreas(pts, r)
+  r = r or AREA_R
+  local areas = {}
+  for _, p in ipairs(pts) do
+    local best, bd
+    for _, a in ipairs(areas) do
+      local d = math.max(math.abs(a.sx / a.n - p[1]), math.abs(a.sy / a.n - p[2]))
+      if d <= r and (not bd or d < bd) then best, bd = a, d end
+    end
+    if best then best.sx, best.sy, best.n = best.sx + p[1], best.sy + p[2], best.n + 1
+    else areas[#areas + 1] = { sx = p[1], sy = p[2], n = 1 } end
+  end
+  table.sort(areas, function(a, b) return a.n > b.n end)
+  local out = {}
+  for i, a in ipairs(areas) do out[i] = { a.sx / a.n, a.sy / a.n, n = a.n } end
   return out
 end
 

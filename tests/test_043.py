@@ -68,11 +68,11 @@ RL.QuestTurnIn = function(id, map) if id == 9100 and map == 1425 then return { p
 RL.QuestSpots = function(id, map) if id == 9101 and map == 1425 then return { slay = { pts = { { 50, 50 }, { 52, 51 }, { 54, 50 }, { 55, 55 }, { 57, 52 } }, label = 'Vilebranch Scalper' } } end return {} end
 P = RL.QuestMapPins(1425)""")
 kinds = lua("(function() local t = {} for _, p in ipairs(P) do t[p.kind] = (t[p.kind] or 0) + 1 end return (t.avail or 0) .. ',' .. (t.turnin or 0) .. ',' .. (t.obj or 0) end)()")
-ok("1 quest to pick up (too hard left out), 1 turn-in, 4 objective dots", kinds == "1,1,4", kinds)
+ok("1 quest to pick up (too hard left out), 1 turn-in, 1 objective marker (0.51: the 5 close spawns are one area)", kinds == "1,1,1", kinds)
 ok("on by default", lua("RL.QuestMapOn()") is True)
 run("RL.HelperSet('rareMap', false); RL.QuestMapRefresh(true)")   # 0.49: without the rare skulls
 shown = lua("(function() local n = 0 for _, p in ipairs(RL.QuestMapPinFrames()) do if p:IsShown() then n = n + 1 end end return n end)()")
-ok("the map shows 6 icons", shown == 6, shown)
+ok("the map shows 3 icons", shown == 3, shown)
 run("PA = nil; for _, p in ipairs(RL.QuestMapPinFrames()) do if p:IsShown() and p.data.kind == 'avail' then PA = p end end")
 ok("   the ! uses the game's quest icon, at 30% / 40%", "AvailableQuestIcon" in lua("PA.tex._tex") and lua("PA._pt[4]") == 300 and lua("PA._pt[5]") == -266.8, (lua("PA.tex._tex"), lua("PA._pt[4]"), lua("PA._pt[5]")))
 run("PA._s.OnEnter(PA)")

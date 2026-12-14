@@ -58,7 +58,7 @@ function RL.QuestSpots(questId, map)
           local id = type(o) == "table" and o[1]
           if id then NpcPts(lib, id, map, pts); label = label or Call(lib.Npc, "name", id) end
         end
-        if #pts > 0 then out.slay = { pts = Thin(pts), label = label } end
+        if #pts > 0 then out.slay = { pts = Thin(pts), label = label, areas = RL.SpotAreas and RL.SpotAreas(pts) } end
       end
       if type(obj[2]) == "table" and lib.Object then
         local pts, label = {}, nil
@@ -66,7 +66,7 @@ function RL.QuestSpots(questId, map)
           local id = type(o) == "table" and o[1]
           if id then ObjPts(lib, id, map, pts); label = label or Call(lib.Object, "name", id) end
         end
-        if #pts > 0 then out.object = { pts = Thin(pts), label = label } end
+        if #pts > 0 then out.object = { pts = Thin(pts), label = label, areas = RL.SpotAreas and RL.SpotAreas(pts) } end
       end
       if type(obj[3]) == "table" and lib.Item then
         local pts, label = {}, nil
@@ -85,7 +85,7 @@ function RL.QuestSpots(questId, map)
             if type(objs) == "table" and lib.Object then for _, n in ipairs(objs) do ObjPts(lib, n, map, pts) end end
           end
         end
-        if #pts > 0 then out.loot = { pts = Thin(pts), label = label } end
+        if #pts > 0 then out.loot = { pts = Thin(pts), label = label, areas = RL.SpotAreas and RL.SpotAreas(pts) } end
       end
     end
   end
