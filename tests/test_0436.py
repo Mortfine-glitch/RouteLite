@@ -31,7 +31,7 @@ InCombatLockdown = function() return false end""")
 
 print("=== 1. SET UP ===")
 run("M, K = RL.ChatSetup()")
-ok("5 new tabs", lua("M") == 5 and lua("K") == 0, (lua("M"), lua("K")))
+ok("6 new tabs (0.52.1: Auctions)", lua("M") == 6 and lua("K") == 0, (lua("M"), lua("K")))
 ok("   Whispers: whispers only", lua("(function() local f = RL.ChatFindTab('Whispers'); return f and f.groups.WHISPER and not f.groups.SAY and not f.groups.LOOT end)()") is True)
 ok("   Loot: loot, money, XP, reputation", lua("(function() local f = RL.ChatFindTab('Loot'); return f and f.groups.LOOT and f.groups.MONEY and f.groups.COMBAT_XP_GAIN and f.groups.COMBAT_FACTION_CHANGE and not f.groups.SAY end)()") is True)
 ok("   Trade/LFG: General, Trade, LookingForGroup channels", lua("(function() local f = RL.ChatFindTab('Trade/LFG'); return f and f.chans.General and f.chans.Trade and f.chans.LookingForGroup and next(f.groups) == nil end)()") is True)
@@ -49,9 +49,9 @@ ok("   guild and party also stay in General", lua("ChatFrame1.groups.GUILD and C
 print()
 print("=== 2. AGAIN: NOTHING MORE ===")
 run("ChatFrame_RemoveMessageGroup(RL.ChatFindTab('Loot'), 'MONEY'); M, K = RL.ChatSetup()")
-ok("no new tab, 5 kept", lua("M") == 0 and lua("K") == 5)
+ok("no new tab, 6 kept", lua("M") == 0 and lua("K") == 6)
 ok("   and a messed-up tab is reset", lua("RL.ChatFindTab('Loot').groups.MONEY") is True)
-ok("   8 windows used in all (General, Combat Log, yours, 5 RouteLite)", lua("RL.ChatTabsUsed()") == 8, lua("RL.ChatTabsUsed()"))
+ok("   9 windows used in all (General, Combat Log, yours, 6 RouteLite)", lua("RL.ChatTabsUsed()") == 9, lua("RL.ChatTabsUsed()"))
 
 print()
 print("=== 3. REFUSED ===")
@@ -64,7 +64,7 @@ run("for i = 6, 10 do WIN[i] = { name = '', shown = false, docked = false } end"
 print()
 print("=== 4. REMOVE ===")
 run("RL.ChatSetup(); N = RL.ChatRemove()")
-ok("5 tabs closed", lua("N") == 5 and lua("RL.ChatFindTab('Loot')") is None)
+ok("6 tabs closed", lua("N") == 6 and lua("RL.ChatFindTab('Loot')") is None)
 ok("   loot and Trade back in the main tab", lua("ChatFrame1.groups.LOOT and ChatFrame1.chans.Trade") is True)
 ok("   your own tab still there", lua("WIN[3].name") == "Guild stuff")
 
@@ -73,7 +73,7 @@ print("=== 5. COMMAND, SETTINGS, NEWER CLIENT ===")
 run("RL.SlashCommand = RL.SlashCommand; ChatFrame_AddMessageGroup = nil; ChatFrame_RemoveAllMessageGroups = nil; "
     "for i = 1, 10 do local f = _G['ChatFrame' .. i]; f.AddMessageGroup = function(self, g) self.groups[g] = true end; f.RemoveAllMessageGroups = function(self) self.groups = {} end end; "
     "M = RL.ChatCommand('setup')")
-ok("/rlite chat setup works, with the frame's own methods on a newer client", lua("M") == 5 and lua("RL.ChatFindTab('Loot').groups.LOOT") is True)
+ok("/rlite chat setup works, with the frame's own methods on a newer client", lua("M") == 6 and lua("RL.ChatFindTab('Loot').groups.LOOT") is True)
 core = open(os.path.join(ADDON, "Core.lua")).read()
 ok("Settings > Look has the two buttons", "Set up chat tabs" in core and "Remove RouteLite chat tabs" in core)
 ok("/rlite chat is wired", 'cmd == "chat"' in core and "chat [setup|remove]" in core)

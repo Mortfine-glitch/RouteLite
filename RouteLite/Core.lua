@@ -873,8 +873,8 @@ local function TopicLines(topic)
     L[#L + 1] = Note("|cff9d9d9dSizes: /rlite size [window] N, or the corner grip of each window.|r")
     L[#L + 1] = Section("Chat")
     L[#L + 1] = Action("Set up chat tabs", function() F("ChatSetup") end,
-      "General, Whispers, Guild, Party, Loot and Trade/LFG tabs. Your other tabs and the Combat Log are left alone.", "Set up")
-    L[#L + 1] = Action("Remove RouteLite chat tabs", function() F("ChatRemove") end, "Closes the Whispers, Guild, Party, Loot and Trade/LFG tabs and puts things back in the main tab.", "Remove")
+      "General, Whispers, Guild, Party, Loot, Trade/LFG and Auctions (only auction house lines: sold, expired, outbid) tabs. Your other tabs and the Combat Log are left alone.", "Set up")
+    L[#L + 1] = Action("Remove RouteLite chat tabs", function() F("ChatRemove") end, "Closes the Whispers, Guild, Party, Loot, Trade/LFG and Auctions tabs and puts things back in the main tab.", "Remove")
   elseif topic == "Advanced" then
     L[#L + 1] = Section("Checks")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end, "Your zone and how nearby quests are matched, in chat.", "Show")

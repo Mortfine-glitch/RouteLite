@@ -1,4 +1,4 @@
-RouteLite 0.52.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.52.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,10 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.52.1   An Auctions chat tab. Settings > Look > Set up chat tabs now adds it: only the auction house lines
+                  (sold, expired, outbid, won, cancelled) show there, and they leave General. Already set up? Click
+                  Set up chat tabs once more: only the new tab is added.
+
   New in 0.52.0   Clearer words. Chat messages speak the game's language and say how to fix a problem; /rlite
                   opens the menu, /rlite help lists the common commands (/rlite help all for every one); Settings >
                   Helpers is split into Tooltips, Merchants, Alerts and Gold farming; Settings > Advanced > Credits

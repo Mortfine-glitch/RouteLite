@@ -5,6 +5,8 @@
 --   (whispers, guild and party also stay in General)
 --   Loot       loot, money, XP, reputation, skill-ups, tradeskills.
 --   Trade/LFG  the General, Trade and LookingForGroup channels (taken out of the main tab).
+--   Auctions   (0.52.1) only the auction house lines: sold, expired, outbid, won, cancelled. Once the tab exists they
+--              leave the other tabs; remove the tab and they come back to General.
 -- The Combat Log tab is left as the game made it. Other tabs of yours are left alone: a RouteLite tab is found again
 -- by its name, so running it twice changes nothing more. Out of combat only (the game's chat code is not touched in a fight).
 -- Settings > Look > Set up chat tabs / Remove RouteLite chat tabs, or /rlite chat [setup|remove].
@@ -25,6 +27,7 @@ RL.CHAT_TABS = {
                                "INSTANCE_CHAT_LEADER" }, channels = {} },
   { name = "Loot", groups = LOOT_GROUPS, channels = {} },
   { name = "Trade/LFG", groups = {}, channels = TRADE_CHANNELS },
+  { name = "Auctions", groups = { "SYSTEM" }, channels = {}, auctions = true },                     -- 0.52.1
 }
 RL.CHAT_MAIN_GROUPS = MAIN_GROUPS
 
@@ -112,7 +115,7 @@ function RL.ChatSetup()
   end
   local sel = G("FCF_SelectDockFrame")
   if type(sel) == "function" then pcall(sel, main) end
-  RL.Print(("Chat tabs set up: General, Whispers, Guild, Party, Loot and Trade/LFG (%d new, %d already there). Combat Log left as it was."):format(made, kept))
+  RL.Print(("Chat tabs set up: General, Whispers, Guild, Party, Loot, Trade/LFG and Auctions (%d new, %d already there). Combat Log left as it was."):format(made, kept))
   return made, kept
 end
 
@@ -140,5 +143,48 @@ function RL.ChatCommand(arg)
   arg = (arg or ""):lower()
   if arg == "remove" then return RL.ChatRemove() end
   if arg == "" or arg == "setup" or arg == "reset" then return RL.ChatSetup() end
-  RL.Print("/rlite chat [setup|remove]: sets up the General, Whispers, Guild, Party, Loot and Trade/LFG tabs, or removes them.")
+  RL.Print("/rlite chat [setup|remove]: sets up the General, Whispers, Guild, Party, Loot, Trade/LFG and Auctions tabs, or removes them.")
 end
+
+-- ===== 0.52.1: the Auctions tab =====
+-- The game sends "A buyer has been found for your auction of X." as a plain system line, so its chat settings cannot
+-- split it out. The Auctions tab takes the system lines (SYSTEM group) and a chat filter keeps only the auction ones
+-- there, and takes those out of every other tab while the Auctions tab exists. The patterns come from the game's own
+-- strings, so they follow the client's language.
+local AUCTION_KEYS = { "ERR_AUCTION_SOLD_S", "ERR_AUCTION_EXPIRED_S", "ERR_AUCTION_OUTBID_S", "ERR_AUCTION_WON_S",
+  "ERR_AUCTION_REMOVED_S" }
+local AUCTION_EN = { "A buyer has been found for your auction of %s.", "Your auction of %s has expired.",
+  "You have been outbid on %s.", "You won an auction for %s", "Your auction of %s has been cancelled by the seller." }
+local patterns
+local function Patterns()
+  if patterns then return patterns end
+  patterns = {}
+  for i, key in ipairs(AUCTION_KEYS) do
+    local s = G(key)
+    if type(s) ~= "string" or s == "" then s = AUCTION_EN[i] end
+    s = s:gsub("%%%d%$", "%%")                                  -- "%1$s" (some languages) -> "%s"
+    s = s:gsub("[%^%$%(%)%.%[%]%*%+%-%?]", "%%%0"):gsub("%%s", ".+"):gsub("%%d", "%%d+")
+    patterns[#patterns + 1] = "^" .. s
+  end
+  return patterns
+end
+RL.ChatAuctionPatterns = Patterns
+
+function RL.ChatIsAuctionLine(msg)
+  if issecretvalue and issecretvalue(msg) then return false end
+  if type(msg) ~= "string" then return false end
+  for _, p in ipairs(Patterns()) do if msg:find(p) then return true end end
+  return false
+end
+
+-- true hides the line in that chat frame
+function RL.ChatAuctionFilter(frame, _, msg)
+  local tab = RL.ChatFindTab("Auctions")
+  if not tab then return false end
+  local auction = RL.ChatIsAuctionLine(msg)
+  if frame == tab then return not auction end
+  return auction
+end
+
+local add = G("ChatFrame_AddMessageEventFilter")
+if type(add) == "function" then pcall(add, "CHAT_MSG_SYSTEM", RL.ChatAuctionFilter) end
