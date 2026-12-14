@@ -76,3 +76,8 @@ ForeverPlaces.lua (0.49) is built by RouteLite's tools/foreverplaces.py from Don
     term (GPL-3.0 section 7(b)): the credit line stays at the top of the file.
   - inns, auction houses, flight masters, banks and townsfolk on Forever's maps: DonData's Services.lua (sources: its
     players' recordings, ForeverDB.net GPLv3, CMaNGOS classic-db GPLv3, map positions via All The Things MIT).
+
+ForeverGear.lua (0.50) is built by RouteLite's tools/forevergear.py from the addon Forever Gear Database by Rothirr
+(https://github.com/Marantle/ForeverGearDatabase), MIT licence (copy in ForeverGearDB-LICENSE.txt), read as text:
+which gear, recipes and consumables are new in Forever or changed since Classic Era, what changed, and the vendor that
+sells some of them. Item tooltips use it.

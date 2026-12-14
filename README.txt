@@ -1,4 +1,4 @@
-RouteLite 0.49.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.50.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,11 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.50.0   What Forever changed in items. Item tooltips say "New in Forever" (about 3,600 items: gear,
+                  recipes, consumables) or what Forever changed since Classic Era (about 2,000, with the Classic
+                  stats), and which vendor sells it and for what. Settings > Helpers > "New and changed items on
+                  tooltips". Data from Forever Gear Database by Rothirr (MIT).
+
   New in 0.49.0   Forever's rares and services. A skull on the world map wherever one of Forever's 375 rares can
                   stand; hover it for its level, respawn time and best loot, click it for the arrow (Settings >
                   Helpers > "Forever's rares on the world map"). The rare alert adds the rare's respawn time. Places

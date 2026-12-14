@@ -199,6 +199,8 @@ function RL.QuestGiverTip(tip, unit)
 end
 
 function RL.QuestTipItem(tip, itemId)
+  -- 0.50: new or changed in Forever, and its vendor (GearInfo.lua; its own helper switch)
+  if RL.ForeverGearTip then pcall(RL.ForeverGearTip, tip, itemId) end
   if not RL.HelperOn("tips") then return end
   local needs = itemId and RL.QuestNeedsItem(itemId)
   if needs then AddLines(tip, needs) end
