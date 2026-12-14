@@ -867,7 +867,9 @@ local function TopicBody(topic)
     L[#L + 1] = Toggle("Quest icons on the world map", function() return F("QuestMapOn") end, function() F("QuestMapToggle") end,
       "! where to pick up a quest, ? where to turn one in, dots for objectives. Off by itself while Questie runs.")
     L[#L + 1] = Toggle("   A pin for each objective", function() return F("MapPinsEach") end, function() F("MapPinsEachToggle") end,
-      "Each thing to kill, click or loot gets its own pin, done ones go away. Off: one pin per area for the whole quest.")
+      "A big pin where each thing to kill, click or loot is most, a dot in the quest's colour at every other spawn. Off: one pin per area.")
+    L[#L + 1] = Choice("   Pin size", function() return F("MapPinScaleName") end, function() F("MapPinScaleCycle") end,
+      "How big the quest pins and dots are on the world map.", { { "Small", "small" }, { "Normal", "normal" }, { "Large", "large" } })
     L[#L + 1] = Toggle("Zone box on the world map", function() return F("MapBoxOn") end, function() F("MapBoxToggle") end,
       "A small box in a corner of the world map: the zone's quests, your log quests, XP, the trip and the best grind spot.")
     L[#L + 1] = Toggle("Dungeon entrances on the map", function() return F("DungeonPinsOn") end, function() F("DungeonPinsToggle") end,
@@ -998,7 +1000,7 @@ local RESET = {
   ["Guide & route"] = { db = { "maxAhead", "showXP", "dungeonMode", "guideMode", "logRoute", "logPickups" } },
   ["Quests"] = { db = { "hideBlizz", "trackerSort", "tabsMode", "lowQuests", "foreverStrict", "seasonAll", "learnGivers" }, helpers = { "timed" } },
   ["Arrow"] = { db = { "arrow", "gps", "arrowStyle", "ghostTarget" } },
-  ["World map"] = { db = { "questMap", "mapPinsEach", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
+  ["World map"] = { db = { "questMap", "mapPinsEach", "mapPinScale", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
   ["XP bar"] = { db = { "xpbar", "skinXPBar" }, helpers = { "xpbar" } },
   ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
     "rareSound", "rareMap", "gear", "disenchant", "campfire", "sleepbag" } },
@@ -1755,7 +1757,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
 end)
 
 -- 0.52: /rlite help shows the common commands; /rlite help all every one
-RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|reset] | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|reset] | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
 RL.HELP_SHORT = {
   "/rlite - the RouteLite menu",
   "/rlite settings - every setting, by topic",
@@ -1779,9 +1781,9 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
-  "Hero Book replaces Sky Raid (Menu > Extras, or /rlite book): a short adventure in which you are the hero.",
-  "Pick a Fighter, Wizard or Rogue, read a page, choose, and roll a d20 when it gets risky. Every roll shows its sum.",
-  "Book 1, The Lantern Mine: 61 pages, 4 chapters, 6 endings to find. It saves on every page, per character.",
+  "Quest pins like pfQuest: a big pin where each thing is most, and a dot in the quest's colour at every other spawn.",
+  "Hover a pin: the other quests' pins fade. Settings > World map > Pin size: small, normal or large.",
+  "The pins no longer blink while the map is open. /rlite pins says how many are drawn on the open map.",
 }
 function RL.Version()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
@@ -1893,6 +1895,8 @@ SlashCmdList.ROUTELITE = function(msg)
     if RL.SeasonCommand then RL.SeasonCommand(arg) end
   elseif cmd == "camp" then
     if RL.CampCommand then RL.CampCommand(arg) end
+  elseif cmd == "pins" then
+    if RL.QuestMapPinsCommand then RL.QuestMapPinsCommand() end
   elseif cmd == "de" or cmd == "disenchant" then
     if RL.DisenchantCommand then RL.DisenchantCommand(arg) end
   elseif cmd == "fromlog" then
