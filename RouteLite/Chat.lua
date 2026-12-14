@@ -188,3 +188,8 @@ end
 
 local add = G("ChatFrame_AddMessageEventFilter")
 if type(add) == "function" then pcall(add, "CHAT_MSG_SYSTEM", RL.ChatAuctionFilter) end
+
+-- 0.53: Settings asks first
+function RL.ChatRemoveAsk()
+  RL.Confirm("Close the Whispers, Guild, Party, Loot, Trade/LFG and Auctions tabs?\nTheir messages go back to the main tab.", "Close tabs", function() RL.ChatRemove() end)
+end

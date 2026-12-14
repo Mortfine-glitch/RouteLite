@@ -132,3 +132,8 @@ ev:SetScript("OnEvent", function(_, event)
     end)
   end
 end)
+
+-- 0.53: Settings asks first
+function RL.MemReloadAsk()
+  RL.Confirm("Reload the interface now?", "Reload", function() RL.MemReload() end)
+end

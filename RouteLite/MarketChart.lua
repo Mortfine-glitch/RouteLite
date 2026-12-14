@@ -9,6 +9,7 @@ local ROWH = 16
 local LISTW = 300
 local SPARKW = 48
 local views = {}           -- every view built (the tab and the window), refreshed together
+function RL.MarketViewsForTest() return views end
 local data, dirty, builtAt = nil, true, -1
 
 local function Coins(c) return RL.MarketCoins and RL.MarketCoins(c) or tostring(c) end
@@ -283,12 +284,229 @@ local function BuildView(parent, w, h, withScans)
   end
   v.empty = Text(parent, "GameFontHighlight", cw, "CENTER")
   v.empty:SetPoint("TOPLEFT", cx, -(chartTop + 60))
+  -- 0.53: the drawn chart (every style but the table) and the options under it
+  v.gf = CreateFrame("Frame", nil, parent)
+  v.gf:SetPoint("TOPLEFT", cx, -chartTop); v.gf:SetSize(cw, math.max(120, h - chartTop - 34))
+  v.gw, v.gh = cw, math.max(120, h - chartTop - 34)
+  v.pool = { tex = {}, line = {}, text = {}, hit = {} }
+  v.big = Text(parent, "GameFontNormalHuge", cw); v.big:SetPoint("TOPLEFT", cx, -(chartTop + 4))
+  local opts = {
+    { "style", 104, function() RL.MarketChartOpt("style") end, "Chart style",
+      "Price line, range bars, candles, day by day table or ticker card. Also in Settings > Market." },
+    { "vol", 54, function() RL.MarketChartOpt("vol") end, "How many were listed", "Bars at the bottom: how many were listed each day." },
+    { "avg", 62, function() RL.MarketChartOpt("avg") end, "Average price line", "A dashed line at the average last price of the days shown." },
+    { "band", 50, function() RL.MarketChartOpt("band") end, "Low to high band", "Price line only: a soft bar from each day's lowest to highest price." },
+    { "days", 64, function() RL.MarketChartOpt("days") end, "Days shown", "The whole week, or only the last 3 days." },
+  }
+  v.opt = {}
+  local ox = cx
+  for _, o in ipairs(opts) do
+    local b = Button(parent, "", o[2], o[3], o[4], o[5])
+    b:SetSize(o[2], 20); b:SetPoint("BOTTOMLEFT", ox, 6)
+    local fs = b.GetFontString and b:GetFontString()
+    if fs and fs.SetWidth then fs:SetWidth(o[2] - 8) end
+    v.opt[o[1]] = b
+    ox = ox + o[2] + 4
+  end
   views[#views + 1] = v
   return v
 end
 
+-- ===== 0.53: chart styles and options (Settings > Market, or the buttons under the chart) =====
+local STYLES = { "table", "line", "range", "candle", "ticker" }
+local STYLE_LABEL = { line = "Price line", range = "Range bars", candle = "Candles", table = "Day by day", ticker = "Ticker card" }
+function RL.MarketChartStyle()
+  local s = RouteLiteDB and RouteLiteDB.chartStyle
+  return STYLE_LABEL[s or ""] and s or "table"          -- the table stays the default (Jacob's pick in 0.41.4)
+end
+function RL.MarketChartStyleLabel() return STYLE_LABEL[RL.MarketChartStyle()] end
+function RL.MarketChartOn(k)
+  local db = RouteLiteDB or {}
+  if k == "vol" then return db.chartVol ~= false end
+  if k == "avg" then return db.chartAvg == true end
+  if k == "band" then return db.chartBand ~= false end
+  return false
+end
+function RL.MarketChartDays() return (RouteLiteDB and RouteLiteDB.chartDays == 3) and 3 or DAYS end
+function RL.MarketChartOpt(k)
+  RouteLiteDB = RouteLiteDB or {}
+  local db = RouteLiteDB
+  if k == "style" then
+    local cur, nxt = RL.MarketChartStyle(), STYLES[1]
+    for i, s in ipairs(STYLES) do if s == cur then nxt = STYLES[i % #STYLES + 1] end end
+    db.chartStyle = (nxt ~= "table") and nxt or nil
+  elseif k == "vol" then db.chartVol = (not RL.MarketChartOn("vol")) and true or false; if db.chartVol then db.chartVol = nil end
+  elseif k == "avg" then db.chartAvg = (not RL.MarketChartOn("avg")) or nil
+  elseif k == "band" then db.chartBand = (not RL.MarketChartOn("band")) and true or false; if db.chartBand then db.chartBand = nil end
+  elseif k == "days" then db.chartDays = (RL.MarketChartDays() == DAYS) and 3 or nil end
+  for _, v in ipairs(views) do RL.MarketViewDraw(v) end
+  if RL.SettingsRefresh then RL.SettingsRefresh() end
+end
+
+local function Pool(v, kind)
+  local p = v.pool[kind]
+  p.n = (p.n or 0) + 1
+  local o = p[p.n]
+  if not o then
+    if kind == "tex" then o = v.gf:CreateTexture(nil, "ARTWORK")
+    elseif kind == "line" then o = v.gf.CreateLine and v.gf:CreateLine(nil, "ARTWORK") or nil
+    elseif kind == "text" then o = Text(v.gf, "GameFontHighlightSmall", 90)
+    elseif kind == "hit" then
+      o = CreateFrame("Button", nil, v.gf)
+      o:SetScript("OnEnter", function(self)
+        local d = self.d
+        if not (d and GameTooltip) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(DayLabel(d[1]), 1, 0.82, 0)
+        GameTooltip:AddDoubleLine("Lowest", Coins(d[4]), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Highest", Coins(d[3]), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Last", Coins(d[5]), 1, 1, 1, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Listed", tostring(d[6]), 1, 1, 1, 1, 1, 1)
+        GameTooltip:Show()
+      end)
+      o:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    end
+    if not o then p.n = p.n - 1; return nil end
+    p[p.n] = o
+  end
+  if o.ClearAllPoints and kind ~= "line" then o:ClearAllPoints() end
+  o:Show()
+  return o
+end
+local function PoolReset(v)
+  for _, p in pairs(v.pool) do
+    for i = 1, #p do p[i]:Hide() end
+    p.n = 0
+  end
+end
+local function Rect(v, x, y, w, h, r, g, b, a)
+  local t = Pool(v, "tex")
+  if t.SetColorTexture then t:SetColorTexture(r, g, b, a or 1) else t:SetTexture(r, g, b, a or 1) end
+  t:SetSize(math.max(1, w), math.max(1, h)); t:SetPoint("BOTTOMLEFT", v.gf, "BOTTOMLEFT", x, y)
+  return t
+end
+local function Seg(v, x1, y1, x2, y2, r, g, b, a, thick)
+  local l = Pool(v, "line")
+  if not l then return nil end                         -- old client: the dots alone
+  if l.SetThickness then l:SetThickness(thick or 2) end
+  l:SetStartPoint("BOTTOMLEFT", v.gf, x1, y1); l:SetEndPoint("BOTTOMLEFT", v.gf, x2, y2)
+  if l.SetColorTexture then l:SetColorTexture(r, g, b, a or 1) end
+  return l
+end
+local function Label(v, s, x, y, justify, r, g, b)
+  local t = Pool(v, "text")
+  t:SetJustifyH(justify or "LEFT"); t:SetText(s); t:SetTextColor(r or 0.62, g or 0.62, b or 0.62)
+  t:SetPoint("BOTTOMLEFT", v.gf, "BOTTOMLEFT", x, y)
+  return t
+end
+
+-- draws the item's days in the chosen style on v.gf
+local function DrawGraph(v, it, style)
+  PoolReset(v)
+  v.big:SetText("")
+  local all = it and it.days or {}
+  local n0 = math.min(#all, RL.MarketChartDays())
+  if n0 == 0 or style == "table" then v.gf:Hide(); return end
+  v.gf:Show()
+  local days = {}
+  for i = #all - n0 + 1, #all do days[#days + 1] = all[i] end
+  local n, W, H = #days, v.gw, v.gh
+  local ticker = style == "ticker"
+  local L, B = ticker and 4 or 58, 18                 -- room for the price labels on the left, the day names under
+  local volH = (RL.MarketChartOn("vol") and not ticker) and 28 or 0
+  local top = ticker and H - 70 or H - 6
+  local bot = B + volH + 6
+  if ticker then bot = 70 end
+  local lo, hi, sum = math.huge, 0, 0
+  for _, d in ipairs(days) do lo = math.min(lo, d[4], d[5]); hi = math.max(hi, d[3], d[5]); sum = sum + d[5] end
+  if hi <= lo then hi = lo + 1 end
+  local pad = (hi - lo) * 0.08
+  lo, hi = math.max(0, lo - pad), hi + pad
+  local function Y(p) return bot + (p - lo) / (hi - lo) * (top - bot) end
+  local step = (W - L) / n
+  local function X(i) return L + (i - 0.5) * step end
+  local up = it.pct >= 0
+  -- grid and price labels
+  if not ticker then
+    for k = 0, 2 do
+      local p = lo + (hi - lo) * (0.15 + k * 0.35)
+      Rect(v, L, Y(p), W - L, 1, 1, 1, 1, 0.07)
+      Label(v, Coins(math.floor(p)), 0, Y(p) - 6, "LEFT")
+    end
+  end
+  -- how many were listed, as bars along the bottom
+  if volH > 0 then
+    local mx = 1
+    for _, d in ipairs(days) do mx = math.max(mx, d[6] or 0) end
+    for i, d in ipairs(days) do
+      local h = math.max(1, (d[6] or 0) / mx * (volH - 2))
+      Rect(v, X(i) - step * 0.22, B + 2, step * 0.44, h, 0.55, 0.45, 0.25, 0.55)
+    end
+  end
+  for i, d in ipairs(days) do
+    if not ticker then Label(v, DayLabel(d[1]), X(i) - 45, 2, "CENTER") end
+    local x = X(i)
+    if style == "line" and RL.MarketChartOn("band") then
+      Rect(v, x - step * 0.3, Y(d[4]), step * 0.6, Y(d[3]) - Y(d[4]), 0.79, 0.64, 0.15, 0.16)
+    elseif style == "range" then
+      Rect(v, x - 4, Y(d[4]), 8, Y(d[3]) - Y(d[4]), 0.55, 0.45, 0.25, 0.9)
+      local prev = days[i - 1] and days[i - 1][5] or d[2]
+      local g = d[5] >= prev
+      Rect(v, x - 4, Y(d[5]) - 4, 8, 8, g and 0.25 or 1, g and 1 or 0.31, g and 0.25 or 0.31, 1)
+    elseif style == "candle" then
+      local o, c = d[2], d[5]
+      local g = c >= o
+      local r1, g1, b1 = g and 0.25 or 1, g and 1 or 0.31, g and 0.25 or 0.31
+      Rect(v, x - 1, Y(d[4]), 2, Y(d[3]) - Y(d[4]), r1, g1, b1, 1)
+      Rect(v, x - step * 0.2, Y(math.min(o, c)), step * 0.4, math.max(2, math.abs(Y(o) - Y(c))), r1, g1, b1, 1)
+    end
+    -- the day's hover box
+    local hb = Pool(v, "hit")
+    hb.d = d; hb:SetSize(step, top - B); hb:SetPoint("BOTTOMLEFT", v.gf, "BOTTOMLEFT", x - step / 2, B)
+  end
+  if style == "line" or ticker then
+    local r, g, b = 1, 0.82, 0
+    if ticker then r, g, b = up and 0.25 or 1, up and 1 or 0.31, up and 0.25 or 0.31 end
+    for i = 1, n do
+      local x, y = X(i), Y(days[i][5])
+      if i < n then Seg(v, x, y, X(i + 1), Y(days[i + 1][5]), r, g, b, 1, ticker and 2.5 or 2) end
+      if not ticker then Rect(v, x - 3, y - 3, 6, 6, r, g, b, 1) end
+    end
+  end
+  if RL.MarketChartOn("avg") and not ticker then
+    local avg = sum / n
+    for x = L, W - 8, 12 do Rect(v, x, Y(avg), 7, 1.5, 0.71, 0.55, 1, 0.9) end
+    Label(v, "average " .. Coins(math.floor(avg)), W - 90, Y(avg) + 3, "RIGHT", 0.77, 0.71, 0.99)
+  end
+  if ticker then
+    local col = up and "|cff40ff40+" or "|cffff5050"
+    v.big:SetText(Coins(it.last) .. ("   %s%.1f%%|r"):format(col, it.pct))
+    local dlo, dhi = math.huge, 0
+    for _, d in ipairs(days) do dlo = math.min(dlo, d[4]); dhi = math.max(dhi, d[3]) end
+    local stats = { { "Lowest", Coins(dlo) }, { "Highest", Coins(dhi) }, { "Average", Coins(math.floor(sum / n)) },
+                    { "Listed now", tostring(days[n][6] or 0) } }
+    for k, s in ipairs(stats) do
+      local x = (k - 1) * (W / 4)
+      Rect(v, x + 2, 6, W / 4 - 8, 44, 1, 1, 1, 0.05)
+      Label(v, s[1], x + 8, 30, "LEFT")
+      Label(v, s[2], x + 8, 12, "LEFT", 1, 1, 1)
+    end
+  end
+end
+
 local function DrawChart(v, it)
-  local show = it ~= nil
+  local style = RL.MarketChartStyle()
+  local show = it ~= nil and style == "table"
+  if v.opt then
+    v.opt.style:SetText(STYLE_LABEL[style])
+    v.opt.vol:SetText(RL.MarketChartOn("vol") and "|cff40ff40Listed|r" or "|cff9d9d9dListed|r")
+    v.opt.avg:SetText(RL.MarketChartOn("avg") and "|cff40ff40Average|r" or "|cff9d9d9dAverage|r")
+    v.opt.band:SetText(RL.MarketChartOn("band") and "|cff40ff40Band|r" or "|cff9d9d9dBand|r")
+    v.opt.days:SetText(RL.MarketChartDays() == 3 and "Last 3 days" or "Week")
+    v.opt.band:SetShown(style == "line"); v.opt.avg:SetShown(style ~= "table" and style ~= "ticker")
+    v.opt.vol:SetShown(style ~= "ticker")
+  end
+  if v.gf then DrawGraph(v, it, style) end
   for _, f in ipairs(v.head) do f:SetShown(show) end
   v.headLine:SetShown(show)
   local days = it and it.days or {}
@@ -309,11 +527,12 @@ local function DrawChart(v, it)
       typ and ("   |cff9d9d9dtypical|r " .. Coins(typ)) or ""))
   end
   -- oldest day on top, like a diary; the change is from the day before's last price (the first day: from its first)
+  local first = math.max(0, #days - RL.MarketChartDays())
   for i, s in ipairs(v.slots) do
-    local d = days[i]
+    local d = show and days[first + i] or nil
     s.hit.d = d
     if d then
-      local prev = days[i - 1]
+      local prev = days[first + i - 1]
       local base = prev and prev[5] or d[2]
       local pct = base > 0 and (d[5] - base) * 100 / base or 0
       local cc = pct > 0.05 and "|cff40ff40+" or (pct < -0.05 and "|cffff5050" or "|cff9d9d9d")
@@ -547,6 +766,7 @@ function RL.MarketChartOpen(id)
     win.title = win:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     win.title:SetPoint("TOPLEFT", 10, -8); win.title:SetText("RouteLite Market: charts")
     if RL.AddCloseX then RL.AddCloseX(win, function() win:Hide() end, "Close", "Closes the charts.") end
+    if RL.AddHelpQ then RL.AddHelpQ(win, "charts") end
     local inner = CreateFrame("Frame", nil, win)
     inner:SetPoint("TOPLEFT", 0, -22); inner:SetSize(780, 448)
     inner.bg = inner:CreateTexture(nil, "BACKGROUND"); inner.bg:SetPoint("TOPLEFT", 4, 0); inner.bg:SetPoint("BOTTOMRIGHT", -4, 4)

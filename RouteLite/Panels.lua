@@ -80,6 +80,9 @@ function RL.PanelBind(name, frame, docked)
   if RL.AddCloseX and not frame.closeX then
     RL.AddCloseX(frame, function() frame:Hide() end, "Close", "Closes this window. The others stay open.")
   end
+  -- 0.53: a "?" with how to use the window, left of the buttons on its title bar
+  local HELP_X = { farm = -164, calc = -92, dungeons = "title" }
+  if RL.AddHelpQ then RL.AddHelpQ(frame, name, HELP_X[name]) end
   -- its own size, from the grip in its corner (a window of the block is sized with the guide)
   if not docked and RL.AddResizeGrip then
     frame._rlSavePos = function(self)

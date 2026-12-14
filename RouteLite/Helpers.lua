@@ -471,3 +471,15 @@ function RL.CreditsPrint()
   RL.Print("Credits:")
   for _, l in ipairs(RL.CREDITS) do print("  " .. l) end
 end
+
+-- 0.53: a yes/no box before anything that removes something (the game's own box). Without one, it just runs.
+-- RL.Confirm(text, yes, fn): text = the question, yes = the label of the button that does it.
+function RL.Confirm(text, yes, fn)
+  if not (StaticPopupDialogs and StaticPopup_Show) then return fn() end
+  StaticPopupDialogs.ROUTELITE_CONFIRM = {
+    text = text, button1 = yes or "Yes", button2 = "Cancel", timeout = 0, whileDead = true, hideOnEscape = true,
+    showAlert = false, preferredIndex = 3,
+    OnAccept = function() pcall(fn) end,
+  }
+  StaticPopup_Show("ROUTELITE_CONFIRM")
+end

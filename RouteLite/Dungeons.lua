@@ -857,10 +857,12 @@ local function EnsureFrame()
   if RL.Style then RL.Style(frame, 0.92) end
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", 10, -8); title:SetText("Dungeons")
+  frame.titleFS = title                               -- 0.53: the "?" sits after it
+  if RL.AddHelpQ then RL.AddHelpQ(frame, "dungeons", "title") end
   frame.modeBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.modeBtn:SetSize(108, 18); frame.modeBtn:SetPoint("TOPLEFT", 78, -5)
+  frame.modeBtn:SetSize(100, 18); frame.modeBtn:SetPoint("TOPLEFT", 88, -5)   -- 0.53: room for the ?
   local mfs = frame.modeBtn.GetFontString and frame.modeBtn:GetFontString()
-  if mfs and mfs.SetWidth then mfs:SetWidth(100) end
+  if mfs and mfs.SetWidth then mfs:SetWidth(92) end
   frame.modeBtn:SetScript("OnClick", function() RL.DungeonQuestModeToggle() end)
   if RL.AddTooltip then
     RL.AddTooltip(frame.modeBtn, "Which quests are listed",

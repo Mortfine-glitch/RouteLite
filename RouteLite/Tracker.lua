@@ -678,6 +678,7 @@ local function EnsureUI()
   end)
   RL.AddCloseX(frame, function() if RL.TrackerToggle then RL.TrackerToggle() else frame:Hide() end end,
     "Close the quest window", "Hides your quest list. The Menu brings it back, or type /rlite tracker.")
+  if RL.AddHelpQ then RL.AddHelpQ(frame, "tracker", -200) end      -- 0.53: left of the tabs
 
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   frame.title:SetPoint("TOPLEFT", 10, -8)

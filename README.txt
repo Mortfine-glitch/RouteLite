@@ -1,4 +1,4 @@
-RouteLite 0.52.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.53.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,13 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.53.0   Easier to use. Forget, Remove and Reload ask first, then say what was done. Each Settings page
+                  ends with "Reset this page" and how many of its settings you changed. A small ? on each window
+                  explains it. Item tooltips show one line per topic: hold Shift for the details. The Market chart
+                  comes in 5 styles (price line, range bars, candles, day by day, ticker) with options under it
+                  (listed, average, band, last 3 days or the week), also in Settings > Market. /rlite new lists
+                  what changed after an update.
+
   New in 0.52.1   An Auctions chat tab. Settings > Look > Set up chat tabs now adds it: only the auction house lines
                   (sold, expired, outbid, won, cancelled) show there, and they leave General. Already set up? Click
                   Set up chat tabs once more: only the new tab is added.

@@ -384,9 +384,12 @@ end
 function RL.FlightsCommand(arg)
   local sub = (arg or ""):match("^(%S*)")
   if sub == "forget" then
+    local n = 0
+    local f = DB()
+    for _, m in pairs((f and f.nodes) or {}) do if m then n = n + 1 end end
     if RouteLiteDB then RouteLiteDB.flights = nil; RouteLiteDB.flightTimes = nil end
     indexCache = nil
-    RL.Print("Recorded flight paths deleted.")
+    RL.Print(("Flight paths forgotten (%d). They come back as you visit flight masters."):format(n))
     return
   end
   local f = DB()
@@ -449,3 +452,8 @@ ev:SetScript("OnEvent", function(_, event)
     end)
   end
 end)
+
+-- 0.53: Settings asks first
+function RL.FlightsForgetAsk()
+  RL.Confirm("Forget the flight masters you've learned?\nThey come back as you visit them.", "Forget", function() RL.FlightsCommand("forget") end)
+end

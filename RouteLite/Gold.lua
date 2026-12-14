@@ -143,7 +143,19 @@ function RL.GoldLootOpened()
   while #seenOrder > 200 do seen[table.remove(seenOrder, 1)] = nil end
 end
 function RL.GoldLootLog() return Log() end
-function RL.GoldLootForget() DB().lootLog = {} end
+function RL.GoldLootForget()
+  local kills = 0
+  for _, rec in pairs(Log()) do if type(rec) == "table" then kills = kills + (tonumber(rec.k) or 0) end end
+  DB().lootLog = {}
+  return kills
+end
+-- 0.53: asks first, then says how many kills were forgotten
+function RL.GoldLootForgetAsk()
+  RL.Confirm("Forget what every mob dropped for you?\nRouteLite starts learning again from zero.", "Forget", function()
+    local n = RL.GoldLootForget()
+    RL.Print(("Loot records forgotten (%s kill%s)."):format(tostring(n), n == 1 and "" or "s"))
+  end)
+end
 
 -- ===================== Value of a kill =====================
 -- { ev, sd, coin, junk, items, skin, gp, gv, bp, bv, src = "data" / "yours" / "mixed", kills, top = { { id, p, v } } }

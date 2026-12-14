@@ -24,7 +24,7 @@ run("PRINTED = {}; RL.CreditsPrint()")
 p = clean(" ".join(str(v) for v in lua("PRINTED").values()))
 ok("credits name the data sources", "QuestieDB" in p and "CMaNGOS" in p and "DonData" in p and "Forever Gear Database" in p and "guidelime" in p, p[:80])
 labels = lua("(function() local o = {} for _, l in ipairs(RL.SettingsTopicLines('Advanced')) do o[#o+1] = l.label end return table.concat(o, '|') end)()")
-ok("Advanced: Credits, then For testing last", "Data sources and licences" in labels and labels.endswith("For testing|Check route names"), labels)
+ok("Advanced: Credits, then For testing last", "Data sources and licences" in labels and "For testing|Check route names|Reset|Reset this page" in labels, labels)
 labels = lua("(function() local o = {} for _, l in ipairs(RL.SettingsTopicLines('Helpers')) do o[#o+1] = l.label end return table.concat(o, '|') end)()")
 ok("Helpers in sections: Tooltips, Merchants, Alerts, Gold farming",
    labels.index("Tooltips") < labels.index("Merchants") < labels.index("Alerts") < labels.index("Gold farming"), labels)

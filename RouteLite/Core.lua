@@ -714,7 +714,7 @@ local function SkinCards()
   return out
 end
 
-local function TopicLines(topic)
+local function TopicBody(topic)
   local L = {}
   if topic == "Guide & route" then
     L[#L + 1] = Section("Guide")
@@ -853,14 +853,26 @@ local function TopicLines(topic)
       "Gold or an item (cloth, leather...): the best spots near you, per hour, a goal with a countdown. /rlite want silk cloth 40", "Open")
     L[#L + 1] = Toggle("Count skinning", function() return F("GoldSkinOn") end, function() F("GoldSkinToggle") end,
       "Adds the leather and hides of a skinned mob to its value. On by itself when you know Skinning.")
-    L[#L + 1] = Action("Forget my loot records", function() F("GoldLootForget") end,
-      "RouteLite learns what each mob drops for you and blends it in after about 50 kills. This starts over.", "Forget")
+    L[#L + 1] = Action("Forget my loot records", function() F("GoldLootForgetAsk") end,
+      "RouteLite learns what each mob drops for you and blends it in after about 50 kills. This starts over.", "Forget...")
   elseif topic == "Market" then
     L[#L + 1] = Toggle("AH price on item tooltips", function() return RL.HelperOn and RL.HelperOn("ahtips") end,
       function() F("HelperToggle", "ahtips") end, "The latest scan price on one line. Hold Shift: what your stack, all you own and a full stack are worth.")
     L[#L + 1] = Toggle("Fill the sell price (old auction house)", function() return RL.HelperOn and RL.HelperOn("ahsell") end,
       function() F("HelperToggle", "ahsell") end, "Old auction house only. Forever's own sell box already suggests the price.")
-    L[#L + 1] = Action("Open the charts", function() F("MarketChartOpen") end, "Every item you priced, with its week day by day.", "Open")
+    -- 0.53: how the price chart is drawn (the same buttons sit under the chart)
+    L[#L + 1] = Section("Price chart")
+    L[#L + 1] = Choice("Chart style", function() return F("MarketChartStyleLabel") or "" end, function() F("MarketChartOpt", "style") end,
+      "Price line, range bars (low to high, a dot for the last price), candles, day by day table or ticker card.")
+    L[#L + 1] = Toggle("How many were listed", function() return RL.MarketChartOn and RL.MarketChartOn("vol") end,
+      function() F("MarketChartOpt", "vol") end, "Bars along the bottom of the chart.")
+    L[#L + 1] = Toggle("Average price line", function() return RL.MarketChartOn and RL.MarketChartOn("avg") end,
+      function() F("MarketChartOpt", "avg") end, "A dashed line at the average price of the days shown.")
+    L[#L + 1] = Toggle("Low to high band", function() return RL.MarketChartOn and RL.MarketChartOn("band") end,
+      function() F("MarketChartOpt", "band") end, "Price line only: a soft bar from each day's lowest to highest price.")
+    L[#L + 1] = Choice("Days shown", function() return (RL.MarketChartDays and RL.MarketChartDays() == 3) and "last 3" or "week" end,
+      function() F("MarketChartOpt", "days") end, "The whole week, or only the last 3 days.")
+    L[#L + 1] = Action("Open the charts", function() F("MarketChartOpen") end, "Every item you priced, with its week.", "Open")
     L[#L + 1] = Action("Open the Market window", function() F("MarketOpen") end, "Scans, export and the week's biggest moves.", "Open")
     L[#L + 1] = Note("|cff9d9d9dProfession guides: wow-professions.com/forever|r")
   elseif topic == "Look" then
@@ -874,16 +886,16 @@ local function TopicLines(topic)
     L[#L + 1] = Section("Chat")
     L[#L + 1] = Action("Set up chat tabs", function() F("ChatSetup") end,
       "General, Whispers, Guild, Party, Loot, Trade/LFG and Auctions (only auction house lines: sold, expired, outbid) tabs. Your other tabs and the Combat Log are left alone.", "Set up")
-    L[#L + 1] = Action("Remove RouteLite chat tabs", function() F("ChatRemove") end, "Closes the Whispers, Guild, Party, Loot, Trade/LFG and Auctions tabs and puts things back in the main tab.", "Remove")
+    L[#L + 1] = Action("Remove RouteLite chat tabs", function() F("ChatRemoveAsk") end, "Closes the Whispers, Guild, Party, Loot, Trade/LFG and Auctions tabs and puts things back in the main tab.", "Remove...")
   elseif topic == "Advanced" then
     L[#L + 1] = Section("Checks")
     L[#L + 1] = Action("Why is a quest missing?", function() F("AvailCommand", "where") end, "Your zone and how nearby quests are matched, in chat.", "Show")
-    L[#L + 1] = Action("Forget the flight paths", function() F("FlightsCommand", "forget") end, "Forgets the flight masters RouteLite saw you learn.", "Forget")
+    L[#L + 1] = Action("Forget the flight paths", function() F("FlightsForgetAsk") end, "Forgets the flight masters RouteLite saw you learn.", "Forget...")
     -- 0.44.0: memory
     L[#L + 1] = Section("Memory")
     L[#L + 1] = Choice("In use now", function() return F("MemLabel") or "" end, function() F("MemClean") end,
       "What RouteLite uses right now. Click to empty its caches (they come back by themselves when needed).")
-    L[#L + 1] = Action("Reload UI", function() F("MemReload") end, "Reloads the interface (same as /reload): RouteLite starts fresh with the least memory.", "Reload")
+    L[#L + 1] = Action("Reload UI", function() F("MemReloadAsk") end, "Reloads the interface (same as /reload): RouteLite starts fresh with the least memory.", "Reload...")
     L[#L + 1] = Toggle("Keep quests of other races and classes", function() return F("AllQuestsOn") end, function() F("AllQuestsToggle") end,
       "Off: at login RouteLite forgets the quests your character can never do, to use less memory. Takes effect after a reload.")
     -- 0.52: where RouteLite's information comes from, in one place instead of in each tip
@@ -891,6 +903,85 @@ local function TopicLines(topic)
     L[#L + 1] = Action("Data sources and licences", function() F("CreditsPrint") end, "Who made the quest, item, drop and guide information RouteLite uses, and their licences. In chat.", "Show")
     L[#L + 1] = Section("For testing")
     L[#L + 1] = Action("Check route names", function() F("CheckRoute") end, "For testing: checks every quest and NPC name the route uses. Result in chat.", "Check")
+  end
+  return L
+end
+-- ===== 0.53: Reset this page =====
+-- What each topic saves (nil = as at install). The default of each line is found by clearing these keys for a moment
+-- and reading the lines again; Reset then uses each line's own switch or choice until it shows that default, so every
+-- change is applied the same way as a click.
+local RESET = {
+  ["Guide & route"] = { db = { "maxAhead", "showXP", "dungeonMode", "guideMode", "logRoute", "logPickups" } },
+  ["Quests"] = { db = { "hideBlizz", "trackerSort", "tabsMode", "lowQuests", "foreverStrict", "seasonAll", "learnGivers" }, helpers = { "timed" } },
+  ["Arrow"] = { db = { "arrow", "gps", "arrowStyle", "ghostTarget" } },
+  ["World map"] = { db = { "questMap", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
+  ["XP bar"] = { db = { "xpbar", "skinXPBar" }, helpers = { "xpbar" } },
+  ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
+    "rareSound", "rareMap", "gear", "campfire", "sleepbag" } },
+  ["Market"] = { db = { "chartStyle", "chartVol", "chartAvg", "chartBand", "chartDays" }, helpers = { "ahtips", "ahsell" } },
+  ["Look"] = { db = { "skinFont" } },
+  ["Advanced"] = { db = { "allQuests" } },
+}
+RL.SETTINGS_RESET = RESET
+
+local function LineValue(l)
+  if l.kind == "toggle" then local ok, v = pcall(l.get); return ok and tostring(v and true or false) or "?" end
+  if l.kind == "choice" then local ok, v = pcall(l.value); return ok and tostring(v) or "?" end
+end
+local NOT_SETTING = { ["In use now"] = true }       -- a reading, not a setting
+local function Values(topic)
+  local out = {}
+  for _, l in ipairs(TopicBody(topic)) do
+    local v = not NOT_SETTING[l.label or ""] and LineValue(l)
+    if v and l.label then out[l.label] = v end
+  end
+  return out
+end
+-- { [label] = value at install } for the lines of a topic
+function RL.SettingsDefaults(topic)
+  local r = RESET[topic]
+  if not (r and RouteLiteDB) then return {} end
+  local saved, savedH = {}, {}
+  for _, k in ipairs(r.db or {}) do saved[k] = RouteLiteDB[k]; RouteLiteDB[k] = nil end
+  local h = RouteLiteDB.helpers
+  if h then for _, k in ipairs(r.helpers or {}) do savedH[k] = h[k]; h[k] = nil end end
+  local ok, d = pcall(Values, topic)
+  for _, k in ipairs(r.db or {}) do RouteLiteDB[k] = saved[k] end
+  if h then for _, k in ipairs(r.helpers or {}) do h[k] = savedH[k] end end
+  return ok and d or {}
+end
+-- how many lines of the topic differ from the install
+function RL.SettingsChanged(topic)
+  local d, n = RL.SettingsDefaults(topic), 0
+  for label, v in pairs(Values(topic)) do if d[label] ~= nil and d[label] ~= v then n = n + 1 end end
+  if topic == "Look" and RouteLiteDB and RouteLiteDB.theme ~= nil then n = n + 1 end
+  return n
+end
+function RL.SettingsReset(topic)
+  local d = RL.SettingsDefaults(topic)
+  for _ = 1, 3 do                                    -- again: a switch can show or hide the lines under it
+    for _, l in ipairs(TopicBody(topic)) do
+      local want = l.label and d[l.label]
+      if want and LineValue(l) ~= want then
+        if l.kind == "toggle" then pcall(l.set)
+        else for _ = 1, 8 do pcall(l.click); if LineValue(l) == want then break end end end
+      end
+    end
+  end
+  if topic == "Look" and RouteLiteDB and RouteLiteDB.theme ~= nil and RL.SkinSet then RL.SkinSet("auto") end
+  RL.Print(("%s settings are back to default."):format(topic))
+  if RL.SettingsRefresh then RL.SettingsRefresh() end
+end
+
+local function TopicLines(topic)
+  local L = TopicBody(topic)
+  if RESET[topic] then
+    local n = RL.SettingsChanged(topic)
+    L[#L + 1] = Section("Reset")
+    L[#L + 1] = Action(n == 0 and "Reset this page (all at default)" or ("Reset this page (%d changed)"):format(n),
+      function()
+        RL.Confirm(("Put every %s setting back to how it was at install?"):format(topic), "Reset", function() RL.SettingsReset(topic) end)
+      end, "Puts this page's settings back to how they were when you installed RouteLite. Asks first.", "Reset...")
   end
   return L
 end
@@ -1017,6 +1108,7 @@ function RL.SettingsOpen(topic)
     s.title = s:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     s.title:SetPoint("TOPLEFT", 14, -14); s.title:SetText("RouteLite settings")
     if RL.AddCloseX then RL.AddCloseX(s, function() s:Hide() end, "Close", "Closes the settings.") end
+    RL.AddHelpQ(s, "settings")
     -- search
     local e = CreateFrame("EditBox", "RouteLiteSettingsSearch", s, "InputBoxTemplate")
     s.searchBox = e
@@ -1300,6 +1392,55 @@ function RL.GuideHidden() return frame ~= nil and not frame:IsShown() end
 
 -- A small "x" in the top-right corner of a window. Every RouteLite window that an option opens has one, so it can be
 -- closed without hunting for the button that opened it.
+-- 0.53: a "?" left of a window's x: hover it for 2 or 3 lines on how to use the window (RL.WINDOW_HELP[key])
+RL.WINDOW_HELP = {
+  guide = { "RouteLite guide", "The step you are on and what comes next. Follow the arrow.",
+    "Menu: every window. The arrows step the guide back or forward." },
+  tracker = { "Quest tracker", "Your quests with live progress, ready ones first.",
+    "Click a quest or objective: the arrow points there. Click a zone title: fold it." },
+  zonequests = { "Quests to do here", "The quests you can take around you.",
+    "Click: the arrow points to its giver. Right-click: hide a quest you can't take." },
+  zones = { "Choose a zone", "The zones for your level, with how many quests and how much XP.",
+    "Click a zone: the steps to travel there. The quest list starts when you arrive." },
+  dungeons = { "Dungeons", "The dungeons for your level and how many quests each has for you.",
+    "Click a dungeon for its quests and where to pick them up." },
+  places = { "Places of interest", "Innkeepers, flight masters, repair, bank and vendors, closest first.",
+    "Click: go there. Shift-click: share it in party chat. Type a name to search." },
+  train = { "What to train", "What your class trainer has for you now and soon, with prices.",
+    "Click a trainer: go there. Shift-click: share in party chat. Red !: too expensive for now." },
+  farm = { "Farm and gold", "What this farming session brings in, and gold per hour.",
+    "Start, pause or start a new session at the top. Prices: your scans, else a vendor's." },
+  calc = { "Calculator", "Type or click a sum, Enter for the result.", "In chat: /rlite calc 12*(3+4)" },
+  settings = { "Settings", "Every setting, by topic on the left. Search finds a setting in any topic.",
+    "Hover a line for what it does. Reset this page (at the bottom) puts a topic back as it was at install." },
+  charts = { "Market charts", "Every item you priced. Click one for its week.",
+    "Chart style, what it shows and the days: the options on the right (also Settings > Market)." },
+}
+function RL.AddHelpQ(parent, key, x)
+  local h = RL.WINDOW_HELP[key]
+  if not (parent and h) or parent.helpQ then return parent and parent.helpQ end
+  if x == "title" and not parent.titleFS then return nil end           -- placed later, once its title exists
+  local b = CreateFrame("Button", nil, parent)
+  b:SetSize(16, 16)
+  if x == "title" and parent.titleFS then b:SetPoint("LEFT", parent.titleFS, "RIGHT", 2, 0)   -- no room on the right
+  else b:SetPoint("TOPRIGHT", type(x) == "number" and x or -22, -4) end
+  b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  b.label:SetPoint("CENTER", 0, 0); b.label:SetText("?"); b.label:SetTextColor(0.85, 0.75, 0.5)
+  b:SetScript("OnEnter", function(self)
+    self.label:SetTextColor(1, 0.9, 0.6)
+    if GameTooltip then
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      GameTooltip:SetText(h[1], 1, 0.82, 0)
+      for i = 2, #h do GameTooltip:AddLine(h[i], 1, 1, 1, true) end
+      GameTooltip:Show()
+    end
+  end)
+  b:SetScript("OnLeave", function(self) self.label:SetTextColor(0.85, 0.75, 0.5); if GameTooltip then GameTooltip:Hide() end end)
+  b.key = key
+  parent.helpQ = b
+  return b
+end
+
 function RL.AddCloseX(parent, onClick, tipTitle, tipBody)
   local b = CreateFrame("Button", nil, parent)
   b:SetSize(16, 16)
@@ -1427,6 +1568,7 @@ local function BuildUI()
   frame.tabs = { [train] = true, [zonesBtn] = true, [dunBtn] = true, [placesBtn] = true }   -- kept when the guide is folded
   RL.AddCloseX(frame, function() RL.HideAll() end, "Close RouteLite",
     "Hides the guide and the quest window. Type /rlite to bring them back.")
+  RL.AddHelpQ(frame, "guide", -76)                  -- 0.53: left of the Menu button
   RL.frame = frame
   if RL.CalloutAttach then RL.CalloutAttach(frame) end
   -- the grip in the corner sizes the whole block: the guide, the quest window and the quests here
@@ -1453,6 +1595,7 @@ ev:RegisterEvent("QUEST_ACCEPTED")
 ev:RegisterEvent("QUEST_TURNED_IN")
 ev:SetScript("OnEvent", function(_, event, a1, a2)
   if event == "ADDON_LOADED" and a1 == ADDON then
+    RL.freshInstall = RouteLiteDB == nil              -- 0.53: nothing saved yet for this character
     RouteLiteDB = RouteLiteDB or {}
     db = RouteLiteDB
     db.step = db.step or 1
@@ -1474,6 +1617,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
     local st = Steps()
     if st and db.step > #st then db.step = math.max(1, #st) end
     BuildUI(); CatchUp()
+    RL.HelloLine()
   elseif event == "PLAYER_LEVEL_UP" then
     C_Timer.After(0.5, function() CatchUp(); if RL.TrainLevelUp then RL.TrainLevelUp() end end)   -- UnitLevel() is up to date right after the event
   elseif event == "QUEST_ACCEPTED" then
@@ -1497,12 +1641,41 @@ RL.HELP_SHORT = {
   "/rlite dungeons - the dungeons for your level",
   "/rlite market - auction house prices",
   "/rlite hide | show - hide or show RouteLite",
+  "/rlite new - what changed in this version",
 }
 function RL.HelpPrint(arg)
   if (arg or ""):lower():match("^all") then Print(RL.HELP_ALL); return end
   Print("Common commands:")
   for _, l in ipairs(RL.HELP_SHORT) do print("  " .. l) end
   print("  /rlite help all - every command")
+end
+
+-- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
+RL.WHATS_NEW = {
+  "Yes/no boxes before Forget, Remove and Reload, and a chat line saying what was done.",
+  "Settings: Reset this page, a count of what you changed, and a ? with help on each window.",
+  "Tooltips: one short line per topic; hold Shift for the details.",
+  "Market chart: pick its style (price line, range bars, candles, table or ticker), what it shows and how many days.",
+}
+function RL.Version()
+  local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")
+  local ok, v = false, nil
+  if get then ok, v = pcall(get, ADDON, "Version") end
+  return (ok and type(v) == "string" and v) or "?"
+end
+function RL.HelloLine()
+  local v = RL.Version()
+  if db.seenVersion == v then return end
+  if RL.freshInstall then
+    Print("RouteLite is ready. Type /rlite for the menu, or follow the arrow to start.")
+  else
+    Print(("RouteLite updated to %s. Type /rlite new to see what changed."):format(v))
+  end
+  db.seenVersion = v
+end
+function RL.WhatsNew()
+  Print(("What's new in %s:"):format(RL.Version()))
+  for _, l in ipairs(RL.WHATS_NEW) do print("  - " .. l) end
 end
 
 SLASH_ROUTELITE1, SLASH_ROUTELITE2 = "/rlite", "/routelite"
@@ -1515,6 +1688,7 @@ SlashCmdList.ROUTELITE = function(msg)
   elseif cmd == "reset" then GoTo(1)
   elseif cmd == "hide" then RL.HideAll()
   elseif cmd == "show" then RL.ShowAll()
+  elseif cmd == "new" or cmd == "news" then RL.WhatsNew()
   elseif cmd == "fold" then RL.GuideCollapse(not RL.GuideCollapsed())
   elseif cmd == "tabs" then
     local a = arg:lower()

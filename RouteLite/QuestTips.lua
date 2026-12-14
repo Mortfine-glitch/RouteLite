@@ -198,18 +198,52 @@ function RL.QuestGiverTip(tip, unit)
   if tip.Show then tip:Show() end
 end
 
+-- 0.53: one line per topic; the rest waits for Shift. Shift held: everything at once. Shift pressed while the
+-- tooltip is open: the rest is added once (the tooltip is never rebuilt, see Market.lua 0.43.3).
+local pend = nil          -- { tip = , lines = { { text, r, g, b } } } waiting for Shift
+local function ShiftHeld() return IsShiftKeyDown ~= nil and IsShiftKeyDown() == true end
 function RL.QuestTipItem(tip, itemId)
+  pend = nil
+  local shift, more = ShiftHeld(), {}
   -- 0.50: new or changed in Forever, and its vendor (GearInfo.lua; its own helper switch)
-  if RL.ForeverGearTip then pcall(RL.ForeverGearTip, tip, itemId) end
-  if not RL.HelperOn("tips") then return end
-  local needs = itemId and RL.QuestNeedsItem(itemId)
-  if needs then AddLines(tip, needs) end
-  -- 0.48.2: where it drops on Forever, for a quest item ForeverDB measured
-  local fl = itemId and RL.ForeverDropLines and RL.ForeverDropLines(itemId)
-  if fl and tip and tip.AddLine then
-    for _, l in ipairs(fl) do tip:AddLine(l, 0.55, 0.8, 1) end
+  if RL.ForeverGearTip then
+    local ok, m = pcall(RL.ForeverGearTip, tip, itemId, shift)
+    if ok and type(m) == "table" then for _, l in ipairs(m) do more[#more + 1] = l end end
+  end
+  if RL.HelperOn("tips") then
+    local needs = itemId and RL.QuestNeedsItem(itemId)
+    if needs then AddLines(tip, needs) end
+    -- 0.48.2: where it drops on Forever, for a quest item ForeverDB measured (0.53: the best one; Shift: all)
+    local fl = itemId and RL.ForeverDropLines and RL.ForeverDropLines(itemId)
+    if fl and tip and tip.AddLine then
+      for i, l in ipairs(fl) do
+        if i == 1 or shift then tip:AddLine(l, 0.55, 0.8, 1) else more[#more + 1] = { l, 0.55, 0.8, 1 } end
+      end
+      if tip.Show then tip:Show() end
+    end
+  end
+  if #more > 0 and tip and tip.AddLine then
+    tip:AddLine("Shift: more", 0.6, 0.6, 0.6)
+    pend = { tip = tip, lines = more }
     if tip.Show then tip:Show() end
   end
+end
+-- Shift pressed over an open item tooltip: its details, once
+function RL.QuestTipShift()
+  local p = pend
+  if not (p and ShiftHeld() and p.tip and p.tip.IsShown and p.tip:IsShown()) then return false end
+  pend = nil
+  for _, l in ipairs(p.lines) do p.tip:AddLine(l[1], l[2], l[3], l[4], true) end
+  if p.tip.Show then p.tip:Show() end
+  return true
+end
+do
+  local mod = CreateFrame and CreateFrame("Frame")
+  if mod and mod.RegisterEvent then
+    pcall(mod.RegisterEvent, mod, "MODIFIER_STATE_CHANGED")
+    mod:SetScript("OnEvent", function(_, _, key) if key == "LSHIFT" or key == "RSHIFT" then pcall(RL.QuestTipShift) end end)
+  end
+  if GameTooltip and GameTooltip.HookScript then pcall(GameTooltip.HookScript, GameTooltip, "OnHide", function() pend = nil end) end
 end
 
 local function ItemIdFromLink(link)

@@ -41,12 +41,29 @@ function RL.ForeverGearLines(item)
   return out
 end
 
-function RL.ForeverGearTip(tip, item)
-  if not (RL.HelperOn("gear") and tip and tip.AddLine and item) then return end
+-- 0.53: one short line ("New in Forever" / "Changed in Forever"); what changed and the vendor are the Shift details.
+-- Returns the detail lines it did not show ({ text, r, g, b }), for the Shift key.
+function RL.ForeverGearTip(tip, item, shift)
+  if not (RL.HelperOn("gear") and tip and tip.AddLine and item) then return nil end
   local lines = RL.ForeverGearLines(item)
-  if #lines == 0 then return end
-  for _, l in ipairs(lines) do tip:AddLine(l[1], l[2], l[3], l[4], true) end
+  if #lines == 0 then return nil end
+  if shift then
+    for _, l in ipairs(lines) do tip:AddLine(l[1], l[2], l[3], l[4], true) end
+    if tip.Show then tip:Show() end
+    return nil
+  end
+  local r, more = RL.ForeverGear(item), {}
+  local first = 1
+  if r then
+    tip:AddLine(r[1] == 1 and "New in Forever" or "Changed in Forever", 0.4, 0.8, 1, true)
+    local what = lines[1][1]:match("^Changed in Forever[.:]%s*(.+)$")
+    if what then more[#more + 1] = { "  " .. what, 0.4, 0.8, 1 } end
+    first = 2
+  end
+  for i = first, #lines do more[#more + 1] = lines[i] end
+  if not r and lines[1] then tip:AddLine(lines[1][1], lines[1][2], lines[1][3], lines[1][4], true); table.remove(more, 1) end
   if tip.Show then tip:Show() end
+  return more
 end
 
 -- ===== 0.51.1: Forever items in the Market =====
