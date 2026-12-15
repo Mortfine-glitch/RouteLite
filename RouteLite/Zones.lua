@@ -226,13 +226,18 @@ local statCache = {}
 local function Now() return (GetTime and GetTime()) or 0 end
 
 function RL.ZoneInfo(map) return ZONE_BY_MAP[map] end
--- 0.57: the zones (of your side) whose name holds the text, for the tracker's search box
-function RL.ZoneSearch(text)
+-- 0.57: the zones of your side, then the dungeons, whose name holds the text (near: a close spelling, RL.SearchMatch),
+-- for the tracker's search box. A dungeon comes as { name, min, max, dungeon = its catalog entry }.
+function RL.ZoneSearch(text, near)
   local out = {}
   text = type(text) == "string" and text:lower() or ""
   if text == "" then return out end
+  local function hit(s) return RL.SearchMatch and RL.SearchMatch(s, text, near) or (s or ""):lower():find(text, 1, true) ~= nil end
   for _, z in ipairs(ZONE_LIST) do
-    if RL.ZoneForMe(z) and (z.name:lower():find(text, 1, true) or z.short:lower():find(text, 1, true)) then out[#out + 1] = z end
+    if RL.ZoneForMe(z) and (hit(z.name) or hit(z.short)) then out[#out + 1] = z end
+  end
+  for _, d in ipairs(RL.DungeonCatalog or {}) do
+    if RL.ForMySide(d.side) and hit(d.name) then out[#out + 1] = { name = d.name, min = d.min, max = d.max, dungeon = d } end
   end
   return out
 end

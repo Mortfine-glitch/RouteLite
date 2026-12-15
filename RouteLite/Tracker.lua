@@ -263,8 +263,14 @@ local function TrackerLines(onlyHere)
     local before = #quests
     local kept = {}
     for _, q in ipairs(quests) do if RL.TrackerQuestMatches(q, sq) then kept[#kept + 1] = q end end
+    -- nothing found as typed: a near spelling ("blacr" finds Blackrock Depths)
+    local near = false
+    if #kept == 0 then
+      for _, q in ipairs(quests) do if RL.TrackerQuestMatches(q, sq, true) then kept[#kept + 1] = q end end
+      near = #kept > 0
+    end
     quests = kept
-    searchLines = RL.TrackerSearchLines(sq, #kept, before)
+    searchLines = RL.TrackerSearchLines(sq, #kept, before, near)
   end
   local lines = SummaryLines(quests)
   if searchLines then
@@ -610,22 +616,47 @@ end
 -- ===== 0.57: search =====
 local search = nil          -- the text in the box, lower case, nil when empty
 function RL.TrackerSearchText() return search end
-function RL.TrackerQuestMatches(q, text)
-  local function has(s) return type(s) == "string" and s:lower():find(text, 1, true) ~= nil end
+-- 0.57: the text as typed anywhere in s, or (near) its letters in order inside one word that starts with the same letter,
+-- so a missed letter still finds it: "blacr" -> "Blackrock Depths", "wstfal" -> "Westfall"
+function RL.SearchMatch(s, text, near)
+  if type(s) ~= "string" or type(text) ~= "string" or text == "" then return false end
+  s = s:lower()
+  if s:find(text, 1, true) then return true end
+  if not near or #text < 3 then return false end
+  local first = text:sub(1, 1)
+  for word in s:gmatch("[%w']+") do
+    if word:sub(1, 1) == first and #word >= #text then
+      local i = 1
+      for c = 1, #word do
+        if word:sub(c, c) == text:sub(i, i) then i = i + 1; if i > #text then return true end end
+      end
+    end
+  end
+  return false
+end
+function RL.TrackerQuestMatches(q, text, near)
+  local function has(s) return RL.SearchMatch(s, text, near) end
   if has(q.title) or has(q.zone) then return true end
   for _, o in ipairs(q.objectives or {}) do if has(o.text) then return true end end
   return false
 end
-function RL.TrackerSearchLines(text, shown, total)
+function RL.TrackerSearchLines(text, shown, total, near)
   local lines = {
-    { text = ("|cffffd100Search:|r \"%s\"  |cff9d9d9d%d of %d quests|r"):format(text, shown, total), right = "|cff9d9d9dclear|r",
-      onClick = function() RL.TrackerSearchToggle(false) end },
+    { text = ("|cffffd100Search:|r \"%s\"  |cff9d9d9d%d of %d%s|r"):format(text, shown, total, near and " (close spelling)" or " quests"),
+      right = "|cff9d9d9dclear|r", onClick = function() RL.TrackerSearchToggle(false) end },
   }
-  for i, z in ipairs(RL.ZoneSearch and RL.ZoneSearch(text) or {}) do
-    if i > 3 then break end
+  -- zones and dungeons by that name (a close spelling too): click for their quests
+  local places = RL.ZoneSearch and RL.ZoneSearch(text) or {}
+  if #places == 0 and RL.ZoneSearch then places = RL.ZoneSearch(text, true) end
+  for i, z in ipairs(places) do
+    if i > 4 then break end
     lines[#lines + 1] = {
-      text = ("   |cff66ccff%s|r |cff9d9d9d%d-%d|r"):format(z.name, z.min, z.max), right = "|cff9d9d9dits quests|r",
-      onClick = function() if RL.ZonePreview then RL.ZonePreview(z) end end,
+      text = ("   |cff66ccff%s|r |cff9d9d9d%s%d-%d|r"):format(z.name, z.dungeon and "dungeon " or "", z.min, z.max),
+      right = "|cff9d9d9dits quests|r",
+      onClick = function()
+        if z.dungeon then if RL.DungeonDetach then RL.DungeonDetach(z.dungeon) end
+        elseif RL.ZonePreview then RL.ZonePreview(z) end
+      end,
     }
   end
   if shown == 0 then lines[#lines + 1] = { text = "|cff9d9d9dNo quest of your log matches.|r" } end
