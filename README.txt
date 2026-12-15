@@ -1,4 +1,4 @@
-RouteLite 0.55.6  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.56.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,17 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.56.0   Hero Book is a campaign. It opens on a bookshelf: each book with its levels, the endings you
+                  found and where your hero stands. Your hero walks from book to book and keeps level, XP, gold,
+                  bag and the deals made; a "Previously..." page says what the coast remembers. Book II, Ashes of
+                  Aurenth (levels 3 to 5): a fallen sky-city on the Ashfall Moor, 6 endings. Never played book I?
+                  Take a ready-made level 3 hero. Levels 4 and 5: choose how your abilities grow, then Extra
+                  Attack (Fighter), Fireball (Wizard), Uncanny Dodge and Sneak Attack 3d6 (Rogue). Heroes lists
+                  every hero you made; Campaign log shows each book finished. /rlite book shelf.
+                  Pictures by Jacob: book covers, chapter pictures, speakers' portraits, foes and bosses in
+                  fights, ending pictures for each class, item icons in the bag and faction emblems
+                  (Settings > Look > Hero Book pictures, or /rlite book pictures, to turn them off).
+
   New in 0.55.6   Quest pins on the minimap: the big pins, the spawn dots and the ! and ? around you, in each
                   quest's colour. They turn with the minimap if yours turns, fade near its edge, and show the same
                   tooltip as on the world map. New pin look on both maps: WoW's own attack sword, use cog and loot

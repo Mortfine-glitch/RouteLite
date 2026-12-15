@@ -33,7 +33,7 @@ run("RouteLiteDB.herobook = nil; H = HB.NewHero('Brenna', 'rogue')")
 ok("a level 1 rogue: 20 health (doubled for one hero alone), AC 14", lua("H.maxhp") == 20 and lua("H.hp") == 20 and lua("HB.ArmorClass(H)") == 14)
 ok("   starts on the road with 15 gold, a potion and thieves' tools", lua("H.page") == "road" and lua("H.gold") == 15 and lua("H.bag.potion") == 1 and lua("H.bag.picks") == 1)
 ok("   the inn is the first camp", lua("H.camp") == "inn")
-ok("   saved per character", lua("RouteLiteDB.herobook.hero == H") is True)
+ok("   saved per character", lua("HB.Hero() == H and RouteLiteDB.herobook.heroes[RouteLiteDB.herobook.active] == H") is True)
 ok("a wizard gets spell slots, a fighter Second Wind", lua("HB.NewHero('W', 'wizard').slots") == 2 and lua("HB.NewHero('F', 'fighter').wind") == 1)
 ok("   fighter: 24 health, AC 16 (chain mail)", lua("HB.Hero().maxhp") == 24 and lua("HB.ArmorClass(HB.Hero())") == 16)
 
@@ -56,7 +56,7 @@ ok("   with advantage, 84%", lua("HB.Chance(H, 'dex', 'stealth', 16, true)") == 
 print("=== the story ===")
 bad = lua("""(function() local o = {} local P = RL.HB_STORY.pages
  for id, p in pairs(P) do for _, c in ipairs(p.choices or {}) do
-   for _, k in ipairs({ 'go', 'ok', 'fail', 'win', 'flee' }) do local v = c[k]; if v and v ~= '_new' and not P[v] then o[#o + 1] = id .. '.' .. k end end
+   for _, k in ipairs({ 'go', 'ok', 'fail', 'win', 'flee' }) do local v = c[k]; if v and v:sub(1, 1) ~= '_' and not P[v] then o[#o + 1] = id .. '.' .. k end end
    if c.fight then for _, m in ipairs(c.fight) do if not HB.MONSTERS[m] then o[#o + 1] = 'monster ' .. m end end end
    if c.need and not HB.ITEMS[c.need] then o[#o + 1] = 'item ' .. c.need end
    if c.check and not (HB.AB_NAME[c.check[1]] and (not c.check.skill or HB.SKILL_NAME[c.check.skill])) then o[#o + 1] = 'check ' .. id end
@@ -153,15 +153,16 @@ ok("900 XP: level 3, no further in this book", lua("H.lvl") == 3 and lua("HB.Gai
 
 print("=== endings ===")
 run("H = HB.NewHero('R', 'rogue'); H.page = 'sluice'; HB.Choose(H, 2)")
-ok("an ending page is recorded", lua("RouteLiteDB.herobook.endings.drowned") is True and lua("H.ended") == "drowned")
+ok("an ending page is recorded", lua("RouteLiteDB.herobook.books.lantern.endings.drowned") is True and lua("H.ended") == "drowned")
 ok("   its choice starts a new hero", lua("HB.Choose(H, 1)") == "new")
 run("HB.StartOver()")
-ok("starting over keeps the endings found", lua("HB.Hero() == nil and RouteLiteDB.herobook.endings.drowned == true") is True)
+ok("starting over keeps the endings found", lua("HB.Hero() == nil and RouteLiteDB.herobook.books.lantern.endings.drowned == true") is True)
 ok("   the Endings list shows 1 found of 6", lua("(function() local n = 0 for _, e in ipairs(HB.EndingList()) do if e.found then n = n + 1 end end return n end)()") == 1)
 
 print("=== the window ===")
 run("RouteLiteDB.herobook = nil; HB.rand = function(n) return math.random(n) end; RL.HeroBookToggle()")
-ok("the window opens on the book's cover", lua("RouteLiteHeroBook:IsShown()") is True and lua("HB.View()") == "intro")
+ok("the window opens on the bookshelf (0.56), the book's cover is one click away", lua("RouteLiteHeroBook:IsShown()") is True and lua("HB.View()") == "shelf")
+run("HB.SetView('intro')")
 ok("   with a ? and an x on its title bar, and a size grip", lua("RouteLiteHeroBook.helpQ ~= nil and RouteLiteHeroBook.closeX ~= nil and RouteLiteHeroBook._rlGrip ~= nil") is True)
 ok("   the SRD credit is on the cover", "System Reference Document 5.2.1" in lua("HB.Views().intro.credit:GetText()"))
 run("V = HB.Views(); V.intro.newBtn._s.OnClick(V.intro.newBtn)")
@@ -204,7 +205,7 @@ ok("/rlite book new opens the hero screen", lua("RouteLiteHeroBook:IsShown()") i
 run("SHOWN = nil; StaticPopupDialogs = {}; function StaticPopup_Show(w) SHOWN = w end; SlashCmdList.ROUTELITE('book reset')")
 ok("   it asks first", lua("RouteLiteDB.herobook ~= nil and SHOWN == 'ROUTELITE_CONFIRM'") is True)
 run("if StaticPopupDialogs and StaticPopupDialogs.ROUTELITE_CONFIRM then StaticPopupDialogs.ROUTELITE_CONFIRM.OnAccept() end")
-ok("/rlite book reset clears the hero and the endings", lua("RouteLiteDB.herobook == nil or (RouteLiteDB.herobook.hero == nil and next(RouteLiteDB.herobook.endings) == nil)") is True)
+ok("/rlite book reset clears the hero and the endings", lua("RouteLiteDB.herobook == nil or (HB.Hero() == nil and next(HB.Endings('lantern')) == nil)") is True)
 ok("the credits name the SRD", "System Reference Document 5.2.1" in " ".join(lua("RL.CREDITS").values()))
 ok("What's new is filled", len(lua("RL.WHATS_NEW[1]") or '') > 20)
 summary()
