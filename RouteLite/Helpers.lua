@@ -108,8 +108,14 @@ end
 -- Forever can hand addons "secret" values; one of those reads as unknown here.
 local function Readable(v)
   if v == nil then return nil end
-  if issecretvalue and issecretvalue(v) then return nil end
-  if canaccessvalue and not canaccessvalue(v) then return nil end
+  if issecretvalue then
+    local ok, secret = pcall(issecretvalue, v)
+    if not ok or secret then return nil end
+  end
+  if canaccessvalue then
+    local ok, can = pcall(canaccessvalue, v)
+    if not ok or not can then return nil end
+  end
   return v
 end
 RL.HelperReadable = Readable

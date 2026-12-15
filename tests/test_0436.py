@@ -39,8 +39,8 @@ ok("main tab: social yes, loot and Trade no", lua("ChatFrame1.groups.SAY and Cha
 ok("   your own channel stays in the main tab", lua("ChatFrame1.chans.MyChannel") is True)
 ok("your own tab is left alone", lua("WIN[3].name == 'Guild stuff' and ChatFrame3.groups.GUILD and not ChatFrame3.groups.SAY") is True)
 ok("Combat Log untouched", lua("WIN[2].name == 'Combat Log' and next(ChatFrame2.groups) == nil") is True)
-ok("the main tab is selected after", lua("SELECTED == ChatFrame1") is True)
-ok("a line in chat says what was done", "Chat tabs set up" in clean(lua("PRINTS[#PRINTS]")), lua("PRINTS[#PRINTS]"))
+ok("0.56.1: the dock is left alone (no addon-selected tab)", lua("SELECTED == nil") is True)
+ok("a line in chat says what was done", "Chat tabs set up" in clean(lua("PRINTS[#PRINTS - 1]")) and "/reload" in lua("PRINTS[#PRINTS]"), lua("PRINTS[#PRINTS - 1]"))
 
 ok("Guild: guild and officer only", lua("(function() local f = RL.ChatFindTab('Guild'); return f and f.groups.GUILD and f.groups.OFFICER and not f.groups.SAY and not f.groups.PARTY end)()") is True)
 ok("Party: party, raid, instance", lua("(function() local f = RL.ChatFindTab('Party'); return f and f.groups.PARTY and f.groups.RAID and f.groups.INSTANCE_CHAT and not f.groups.GUILD end)()") is True)

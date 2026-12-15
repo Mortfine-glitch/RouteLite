@@ -41,6 +41,17 @@ function RL.PinHyperlink(map, x, y, useGameLink)
   return ("|cffffff00|Hworldmap:%d:%d:%d|h[Map Pin: %s %.1f, %.1f]|h|r"):format(map, fx, fy, RL.MapName and RL.MapName(map) or "map", x, y)
 end
 
+-- 0.56.1: chat refuses textures, atlases, colours and links typed into a line ("Invalid escape code"): a step's label
+-- ("1. |T..bag..|t Collect: ...") is sent as its plain words; only the pin link itself keeps its codes
+function RL.ChatSafeText(s)
+  if type(s) ~= "string" then return nil end
+  s = s:gsub("|T.-|t", ""):gsub("|A.-|a", ""):gsub("|K.-|k", "")
+  s = s:gsub("|H.-|h(.-)|h", "%1"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  s = s:gsub("|n", " "):gsub("||", "\1"):gsub("|", ""):gsub("\1", "||")
+  s = s:gsub("%s+", " "):gsub("^%s+", ""):gsub("[%s:]+$", "")
+  return s ~= "" and s or nil
+end
+
 -- Sends the message to the group, or into your chat box when that is not possible. Returns the channel used (nil = chat box).
 local function Send(msg, forced)
   local channel = forced or GroupChannel()
@@ -77,6 +88,7 @@ function RL.SharePin(channel)
   local label
   local m = RL.ArrowManual and RL.ArrowManual()
   if m and m.map == map and math.abs(m.x - x) < 0.2 and math.abs(m.y - y) < 0.2 then label = m.l1 end
+  label = RL.ChatSafeText(label)
   local msg = (label and (label .. ": ") or "") .. RL.PinHyperlink(map, x, y, true)
   Report(Send(msg, forced), forced)
   return true
@@ -85,6 +97,7 @@ end
 -- Shares a given spot (a place or a trainer of the lists) without setting the pin on your own map
 function RL.ShareSpot(map, x, y, name)
   if not (map and x and y) then return false end
+  name = RL.ChatSafeText(name)
   local msg = (name and (name .. ": ") or "") .. RL.PinHyperlink(map, x, y, false)
   Report(Send(msg))
   return true

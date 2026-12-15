@@ -4,7 +4,8 @@
 -- few minutes; never for a unit on your side. Ideas from Polestar (GPLv3); the code is RouteLite's own.
 local _, RL = ...
 
-local function Readable(v) return RL.HelperReadable and RL.HelperReadable(v) or v end
+-- 0.56.1: a secret value reads as nil (the old "X and Y(v) or v" handed the secret straight back)
+local function Readable(v) if RL.HelperReadable then return RL.HelperReadable(v) end; return v end
 local function Now() return (GetTime and GetTime()) or 0 end
 
 local AGAIN = 300          -- seconds before the same rare alerts again

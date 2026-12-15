@@ -6,7 +6,8 @@
 -- such a unit is passed over.
 local _, RL = ...
 
-local function Readable(v) return RL.HelperReadable and RL.HelperReadable(v) or v end
+-- 0.56.1: a secret value reads as nil (the old "X and Y(v) or v" handed the secret straight back)
+local function Readable(v) if RL.HelperReadable then return RL.HelperReadable(v) end; return v end
 local function Lib() return RL.Lib and RL.Lib() end
 
 -- ===== The index: npc -> needs, item -> needs =====
@@ -69,14 +70,20 @@ function RL.QuestNeedsNpc(id) local n = Index(); return n[tonumber(id) or 0] end
 function RL.QuestNeedsItem(id) local _, i = Index(); return i[tonumber(id) or 0] end
 
 -- the npc id in a creature's GUID: "Creature-0-1-2-3-<npc>-<spawn>"
-function RL.NpcIdFromGUID(guid)
-  guid = Readable(guid)
-  if type(guid) ~= "string" then return nil end
+local function ParseGUID(guid)
   local parts = {}
   for p in guid:gmatch("[^%-]+") do parts[#parts + 1] = p end
   local kind, id = parts[1], parts[6]
   if kind ~= "Creature" and kind ~= "Vehicle" then return nil end
   return tonumber(id)
+end
+-- 0.56.1: a secret GUID (mouseover, nameplates) gives nil; the parse is guarded too, so a value the game hides in a new
+-- way can never raise an error here
+function RL.NpcIdFromGUID(guid)
+  guid = Readable(guid)
+  if type(guid) ~= "string" then return nil end
+  local ok, id = pcall(ParseGUID, guid)
+  return ok and id or nil
 end
 
 local MAX_TIP_QUESTS = 3

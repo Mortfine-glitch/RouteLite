@@ -1,4 +1,4 @@
-RouteLite 0.56.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.56.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,13 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.56.1   Fixes from BugSack. No more "secret string" error on every target, mouseover and nameplate
+                  (thousands a session). Farm and grind spot tooltips in the detached windows show again. Sharing a
+                  step's map pin to /say no longer fails with "Invalid escape code": the step's icon is left out.
+                  Chat tabs: setting them up no longer leaves the chat dock with an addon's value (the cause of the
+                  blocked ChatFrame1 and the secret lineID errors); type /reload once after setting them up. The
+                  auction filter only runs while you have an Auctions tab.
+
   New in 0.56.0   Hero Book is a campaign. It opens on a bookshelf: each book with its levels, the endings you
                   found and where your hero stands. Your hero walks from book to book and keeps level, XP, gold,
                   bag and the deals made; a "Previously..." page says what the coast remembers. Book II, Ashes of

@@ -57,7 +57,8 @@ function RL.SeasonLabel() return RL.SeasonAllOn() and "always show" or "only dur
 -- ===== What the calendar says =====
 local active, known = {}, false
 
-local function Readable(v) return RL.HelperReadable and RL.HelperReadable(v) or v end
+-- 0.56.1: a secret value reads as nil (the old "X and Y(v) or v" handed the secret straight back)
+local function Readable(v) if RL.HelperReadable then return RL.HelperReadable(v) end; return v end
 
 local function MatchTitle(title)
   title = type(title) == "string" and title:lower() or nil
@@ -109,7 +110,9 @@ end
 -- ===== Givers seen in this session (the fallback when the calendar cannot tell) =====
 local seen = {}
 local function SeeUnit(unit)
-  local guid = UnitGUID and Readable(UnitGUID(unit))
+  if not UnitGUID then return end
+  local okG, raw = pcall(UnitGUID, unit)
+  local guid = okG and Readable(raw) or nil
   local npc = guid and RL.NpcIdFromGUID and RL.NpcIdFromGUID(guid)
   if npc and not seen[npc] then
     seen[npc] = true
