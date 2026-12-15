@@ -216,7 +216,7 @@ ok("Magister Calda is drawn as a boss", "b2_foe_magister_calda" in lua("V.fight.
 run("H.hp = 1; HB.rand = function(n) return n end; for i = 1, 40 do if not H.fight then break end; HB.FightAct(H, 'attack') end; HB.rand = function(n) return math.random(n) end; HB.Draw()")
 ok("after a fall, the fallen picture beside the words", lua("H.fallen") is True and "moment_fallen" in lua("V.page.portrait._tex"))
 ok("book II's fourth chapter: the engine crown", lua("HB.Book('aurenth').banners[4]") == "b2_ch_engine_crown")
-ok("What's new names the campaign", "Hero Book" in " ".join(lua("RL.WHATS_NEW").values()))
+ok("What's new has its lines (0.57 replaced the campaign's)", len(lua("RL.WHATS_NEW")) >= 1)
 # every picture the addon names is in Media/HeroBook (names follow Jacob's asset sheet), and nothing else is there
 import re
 MED = os.path.join(ADDON, "Media", "HeroBook")

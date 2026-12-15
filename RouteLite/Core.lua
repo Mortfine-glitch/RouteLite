@@ -857,6 +857,10 @@ local function TopicBody(topic)
     L[#L + 1] = Choice("The arrow follows", function() return F("RouteEnabled") and "best route" or "closest giver" end,
       function() F("RouteToggle") end, "Best route: the shortest plan for everything around here. Closest giver: the nearest quest.",
       { { "Best route", "best route" }, { "Closest", "closest giver" } })
+    L[#L + 1] = Choice("Arrow look", function() return (F("ArrowLook") == "card") and "window" or "floating" end,
+      function() F("ArrowLookSet", (F("ArrowLook") == "card") and "float" or "card") end,
+      "Floating: just the arrow, the distance and where it goes; hover it for Skip, Share and close. Window: all of it in a box.",
+      { { "Floating", "floating" }, { "Window", "window" } })
     L[#L + 1] = Choice("Arrow style", function() return F("ArrowStyleClassic") and "classic" or "the skin's" end,
       function() F("ArrowStyleToggle") end, "The full skins have an arrow of their own (compass, seal, spearhead...). Classic keeps the usual arrow.",
       { { "Skin's", "the skin's" }, { "Classic", "classic" } })
@@ -1003,7 +1007,7 @@ end
 local RESET = {
   ["Guide & route"] = { db = { "maxAhead", "showXP", "dungeonMode", "guideMode", "logRoute", "logPickups" } },
   ["Quests"] = { db = { "hideBlizz", "trackerSort", "tabsMode", "lowQuests", "foreverStrict", "seasonAll", "learnGivers" }, helpers = { "timed" } },
-  ["Arrow"] = { db = { "arrow", "gps", "arrowStyle", "ghostTarget" } },
+  ["Arrow"] = { db = { "arrow", "gps", "arrowStyle", "arrowLook", "ghostTarget" } },
   ["World map"] = { db = { "questMap", "mapPinsEach", "mapPinScale", "miniPins", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
   ["XP bar"] = { db = { "xpbar", "skinXPBar" }, helpers = { "xpbar" } },
   ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
@@ -1761,7 +1765,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
 end)
 
 -- 0.52: /rlite help shows the common commands; /rlite help all every one
-RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|shelf|pictures|reset] | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|shelf|pictures|reset] | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|look float|card|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
 RL.HELP_SHORT = {
   "/rlite - the RouteLite menu",
   "/rlite settings - every setting, by topic",
@@ -1785,9 +1789,9 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
-  "Hero Book is now a campaign: a bookshelf of books with covers, and your hero walks from one to the next with level, gold and bag.",
-  "Book II, Ashes of Aurenth (levels 3 to 5): a fallen sky-city on the Ashfall Moor, 6 endings. No hero? Take a ready-made one.",
-  "Levels 4 and 5: choose how your abilities grow, then Extra Attack, Fireball or Uncanny Dodge. /rlite book shelf.",
+  "Click a zone in 'Where do you want to quest?' to see its quests (ready, opening later, behind an earlier quest). Shift-click travels.",
+  "Click a quest in the tracker: what comes next in its chain and what to prepare. Shift-click sets the waypoint as before.",
+  "The tracker has a search box (magnifier), and the arrow floats over the world: hover it for Skip, Share and close.",
 }
 function RL.Version()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")

@@ -226,6 +226,21 @@ local statCache = {}
 local function Now() return (GetTime and GetTime()) or 0 end
 
 function RL.ZoneInfo(map) return ZONE_BY_MAP[map] end
+-- 0.57: the zones of your side, then the dungeons, whose name holds the text (near: a close spelling, RL.SearchMatch),
+-- for the tracker's search box. A dungeon comes as { name, min, max, dungeon = its catalog entry }.
+function RL.ZoneSearch(text, near)
+  local out = {}
+  text = type(text) == "string" and text:lower() or ""
+  if text == "" then return out end
+  local function hit(s) return RL.SearchMatch and RL.SearchMatch(s, text, near) or (s or ""):lower():find(text, 1, true) ~= nil end
+  for _, z in ipairs(ZONE_LIST) do
+    if RL.ZoneForMe(z) and (hit(z.name) or hit(z.short)) then out[#out + 1] = z end
+  end
+  for _, d in ipairs(RL.DungeonCatalog or {}) do
+    if RL.ForMySide(d.side) and hit(d.name) then out[#out + 1] = { name = d.name, min = d.min, max = d.max, dungeon = d } end
+  end
+  return out
+end
 
 local REV
 -- "Durotar", "The Barrens", "Orgrimmar"... -> map id (nil when unknown)
@@ -802,7 +817,7 @@ local function PickerLines()
     return {
       tip = tip, tipTitle = z.name,
       text = ("%s%s|r  |cff9d9d9d%d-%d|r%s%s"):format(grey and "|cff9d9d9d" or "|cffffffff", z.name, z.min, z.max, LogTag(z.map), (z.map == here) and "  |cff40ff40(you are here)|r" or ""),
-      right = right, action = function() RL.SetDestination(z) end,
+      right = right, action = function() RL.ZonePreview(z) end, keep = true, travel = function() RL.SetDestination(z) end,
     }
   end
   local prog = RL.PlayerProgress()
@@ -831,7 +846,7 @@ local function PickerLines()
       if showXP and b.xp > 0 then right = right .. ("  %s+%s XP|r"):format(RL.XP_COLOR, RL.XPShort(b.xp)) end
       lines[#lines + 1] = {
         text = ("|cff66ccff%s|r  |cff9d9d9d%d-%d|r%s"):format(z.name, z.min, z.max, (z.map == here) and "  |cff40ff40(you are here)|r" or ""),
-        right = right, action = function() RL.SetDestination(z) end,
+        right = right, action = function() RL.ZonePreview(z) end, keep = true, travel = function() RL.SetDestination(z) end,
       }
     end
   end
@@ -845,7 +860,7 @@ local function PickerLines()
   for _, z in ipairs(ZONE_LIST) do if z.min > lvl + 2 and z.min <= lvl + 6 and RL.ZoneForMe(z) then soon[#soon + 1] = z end end
   if #soon > 0 then
     lines[#lines + 1] = { text = "|cffffd100Coming up|r" }
-    for _, z in ipairs(soon) do lines[#lines + 1] = { text = ("|cff9d9d9d%s  %d-%d|r"):format(z.name, z.min, z.max), action = function() RL.SetDestination(z) end } end
+    for _, z in ipairs(soon) do lines[#lines + 1] = { text = ("|cff9d9d9d%s  %d-%d|r"):format(z.name, z.min, z.max), action = function() RL.ZonePreview(z) end, keep = true, travel = function() RL.SetDestination(z) end } end
   end
   local dg = RL.DungeonsForLevel(lvl)
   if #dg > 0 then
@@ -875,9 +890,9 @@ function RL.ZonesRefresh()
     if l then
       -- a heading has no figures on the right, so it gets the whole row rather than being cut short
       row.text:SetWidth((l.right and l.right ~= "") and 232 or 414)
-      row.text:SetText(l.text); row.right:SetText(l.right or ""); row.action = l.action; row.tip = l.tip; row.tipTitle = l.tipTitle; row:Show()
+      row.text:SetText(l.text); row.right:SetText(l.right or ""); row.action = l.action; row.tip = l.tip; row.tipTitle = l.tipTitle; row.keep = l.keep; row.travel = l.travel; row:Show()
     else
-      row:Hide(); row.action = nil; row.tip = nil
+      row:Hide(); row.action = nil; row.tip = nil; row.keep = nil; row.travel = nil
     end
   end
 end
@@ -896,7 +911,7 @@ local function EnsurePicker()
   local hint = picker:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   -- two short lines inside the window (one long line ran past the right edge in 0.32)
   hint:SetPoint("BOTTOMLEFT", 10, 8); hint:SetWidth(420); hint:SetJustifyH("LEFT")
-  hint:SetText("|cff9d9d9dq = quests you can do. XP and level gain are estimates.|r\n|cff9d9d9dTrips count the flights you opened. Click a zone to travel.|r")
+  hint:SetText("|cff9d9d9dq = quests you can do. XP and level gain are estimates.|r\n|cff9d9d9dClick a zone: its quests. Shift-click: travel (flights you opened).|r")
   picker.hint = hint
   picker:EnableMouseWheel(true)
   picker:SetScript("OnMouseWheel", function(_, delta) poffset = math.max(0, poffset - delta); RL.ZonesRefresh() end)
@@ -910,12 +925,16 @@ local function EnsurePicker()
     b.right = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.right:SetPoint("RIGHT"); b.right:SetJustifyH("RIGHT"); b.right:SetWidth(186)
     b:SetScript("OnClick", function(self)
-      if self.action then self.action(); picker:Hide() end
+      -- 0.57: a zone opens its quest preview and the list stays open (compare zones); Shift-click travels at once
+      if self.travel and IsShiftKeyDown and IsShiftKeyDown() then self.travel(); picker:Hide()
+      elseif self.action then self.action(); if not self.keep then picker:Hide() end end
     end)
     b:SetScript("OnEnter", function(self)
       if self.tip and GameTooltip then
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.tipTitle or "", 1, 0.82, 0)
-        GameTooltip:AddLine(self.tip, 1, 1, 1, true); GameTooltip:Show()
+        GameTooltip:AddLine(self.tip, 1, 1, 1, true)
+        if self.travel then GameTooltip:AddLine("Click: its quests. Shift-click: travel there.", 0.62, 0.62, 0.62, true) end
+        GameTooltip:Show()
       end
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
