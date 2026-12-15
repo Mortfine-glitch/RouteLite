@@ -3,7 +3,7 @@ RouteLite/Media/HeroBook/. Small on purpose: the addon zip must stay under Disco
 Covers 128x256, chapter banners 512x128 (the middle strip of the 512x256 picture), BLP2 with DXT1, no mipmaps.
 Fight pictures (transparent): bosses 128x128, foes 64x64; portraits 64x64, icons 32x32; DXT1 with 1-bit alpha.
 Endings and page pictures 256x64 (the zip budget), bosses (Harl, Warden, Calda) 128x128, moments 64x64.
-usage: python3 tests/tools/herobookart.py SRC_DIR OUT_DIR   (SRC_DIR = the herobook-art folder, with source/ and v2/)
+usage: python3 tests/tools/herobookart.py SRC_DIR OUT_DIR   (SRC_DIR = the herobook-art folder, with v2/)
 Books III, IV and the side tales (v2/b3_*, b4_*, side_*) are left out until those books are written."""
 import os, struct, sys
 import numpy as np
@@ -91,20 +91,17 @@ def square(im, n):
     return out
 
 def jobs(src):
-    sdir = os.path.join(src, "source")
+    # covers and the first batch's chapter banners (book I, book II ch. 1-2) sit at the top of the folder; everything
+    # else comes from v2/, named after Jacob's own asset sheet
     for f in sorted(os.listdir(src)):
-        if f.endswith(".png") and f != "preview.png":
+        if f.endswith(".png") and f.startswith(("cover_", "ch_")):
             yield f[:-4], os.path.join(src, f)
-    for f in sorted(os.listdir(sdir)) if os.path.isdir(sdir) else []:
-        name = f[:-4].replace("_original", "")
-        if f.startswith(("boss_", "foe_", "icon_", "portrait_")) or (f.startswith("ch_") and not os.path.exists(os.path.join(src, name + ".png"))):
-            yield name, os.path.join(sdir, f)
     vdir = os.path.join(src, "v2")
     for f in sorted(os.listdir(vdir)) if os.path.isdir(vdir) else []:
         if f.endswith(".png") and f.startswith(("b1_", "b2_", "end_", "moment_")):
             yield f[:-4], os.path.join(vdir, f)
 
-BOSSES = ("boss_", "b2_foe_magister_calda")
+BOSSES = ("b1_boss_", "b2_boss_", "b2_foe_magister_calda")
 
 def main(src, out):
     os.makedirs(out, exist_ok=True)
@@ -115,14 +112,12 @@ def main(src, out):
             im = fit(im.convert("RGB"), 128, 256)
         elif name.startswith(BOSSES):
             im, alpha = square(im, 128), True
-        elif "_foe_" in name or name.startswith("moment_"):
+        elif "_foe_" in name or "_portrait_" in name or name.startswith("moment_"):
             im, alpha = square(im, 64), True
+        elif "_icon_" in name:
+            im, alpha = square(im, 32), True
         elif name.startswith(("end_", "b1_end_", "b1_camp")):
             im = fit(im.convert("RGB"), 256, 128).crop((0, 24, 256, 88))
-        elif name.startswith(("foe_", "portrait_")):
-            im, alpha = square(im, 64), True
-        elif name.startswith("icon_"):
-            im, alpha = square(im, 32), True
         else:
             im = fit(im.convert("RGB"), 512, 256).crop((0, 48, 512, 176))
         with open(os.path.join(out, name + ".blp"), "wb") as fh:

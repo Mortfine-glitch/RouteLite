@@ -206,7 +206,7 @@ page("moor_hounds_seen", { ch = 2, place = "the Ashfall Moor",
 page("moor_hounds_won", { ch = 2, place = "the Ashfall Moor",
   text = "The hound breaks apart into embers and cooling ash. Ahead the spire fills the sky, and at its foot you can see tents and a thin line of smoke.",
   choices = { { t = "Go to the camp", go = "moor_camp" } } })
-page("moor_camp", { pic = "ch_b2_camp", ch = 2, place = "the scholars' camp", camp = true,
+page("moor_camp", { pic = "b2_ch_ashen_camp", ch = 2, place = "the scholars' camp", camp = true,
   text = "At the foot of the spire a handful of grey tents shelter behind a fallen wall. A fire, a kettle, books stacked on crates. The scholars here look tired, not mad.\n\nAbove you the spire rises, enormous, its white stone veined with light. Three ways up: the great gate, the outer wall, and a chain lift on the east side.",
   on = { milestone = 4 },
   choices = {
@@ -486,17 +486,17 @@ end
 local function Remembered(h)
   local f = h.flags
   local out = {}
-  out[#out + 1] = { "The Lamplighters", f.f_lamp and "friends: Sergeant Brandt has a horn for you" or "know your name", "icon_lamplighters" }
+  out[#out + 1] = { "The Lamplighters", f.f_lamp and "friends: Sergeant Brandt has a horn for you" or "know your name", "b1_icon_lamplighters" }
   out[#out + 1] = { "The Ashen Circle", (f.f_ash and "owe you: Ostric will tell you what he knows")
-    or (f.f_ash_broke and "you broke your word to Ostric") or "never met you", "icon_ashen_circle" }
+    or (f.f_ash_broke and "you broke your word to Ostric") or "never met you", "b1_icon_ashen_circle" }
   out[#out + 1] = { "The Brass Hand", (f.f_brass and "partners: Wren has a lift token for you")
-    or (f.f_brass_broke and "you cost them a fortune: the lift will cost you") or "never met you", "icon_brass_hand" }
+    or (f.f_brass_broke and "you cost them a fortune: the lift will cost you") or "never met you", "b1_icon_brass_hand" }
   return out
 end
 
 HB.AddBook("aurenth", {
   title = "Ashes of Aurenth", num = 2, levels = "3-5", maxLevel = 5, after = "lantern",
-  cover = "cover_book2", banners = { "ch_b2_emberroad", "ch_b2_moor", "ch_b2_dome", "b2_ch4_engine_crown" },
+  cover = "cover_book2", banners = { "ch_b2_emberroad", "ch_b2_moor", "b2_ch_cracked_dome", "b2_ch_engine_crown" },
   setting = "The Ember Coast",
   start = "cf_road",
   firstCamp = "cf_inn",

@@ -195,18 +195,18 @@ ok("   Begin: Ada walks into book II", lua("HB.Hero().name") == "Ada" and lua("H
 run("SlashCmdList.ROUTELITE('book shelf')")
 ok("/rlite book shelf opens the shelf", lua("HB.View()") == "shelf")
 run("H = HB.ReadyHero('rogue', 'aurenth', 'Pic'); HB.Enter(H, 'camp_ostric'); HB.SetView('page')")
-ok("a speaker's portrait beside the words (Ostric), the words narrower", "portrait_ostric" in lua("V.page.portrait._tex") and lua("V.page.portrait:IsShown()") is True and lua("V.page.text._w") < 376)
+ok("a speaker's portrait beside the words (Ostric), the words narrower", "b1_portrait_ostric" in lua("V.page.portrait._tex") and lua("V.page.portrait:IsShown()") is True and lua("V.page.text._w") < 376)
 run("H.asi = nil; H.page = 'moor_hounds'; HB.Enter(H, 'moor_camp'); H.asi = nil; HB.Draw()")
-ok("the scholars' camp has its own picture (the Ashen Circle camp)", lua("V.page.banner:IsShown()") is True and "ch_b2_camp" in lua("V.page.banner._tex"))
-ok("book II's third chapter has the dome", lua("HB.Book('aurenth').banners[3]") == "ch_b2_dome" and lua("HB.Book('aurenth').chFirst[3]") == "sp_gate")
+ok("the scholars' camp has its own picture (the Ashen Circle camp)", lua("V.page.banner:IsShown()") is True and "b2_ch_ashen_camp" in lua("V.page.banner._tex"))
+ok("book II's third chapter has the dome", lua("HB.Book('aurenth').banners[3]") == "b2_ch_cracked_dome" and lua("HB.Book('aurenth').chFirst[3]") == "sp_gate")
 run("HB.FightStart(H, { 'warden' }, 'cr_won'); HB.SetView('fight')")
-ok("a fight shows the foe's picture, a boss bigger", "boss_ashen_warden" in lua("V.fight.pic._tex") and lua("V.fight.pic._w") == 96 and lua("V.fight.log._w") < 376)
+ok("a fight shows the foe's picture, a boss bigger", "b2_boss_ashen_warden" in lua("V.fight.pic._tex") and lua("V.fight.pic._w") == 96 and lua("V.fight.log._w") < 376)
 run("H.fight = nil; HB.FightStart(H, { 'thug' }, 'cr_won'); HB.Draw()")
 ok("   a foe with no picture: the log takes the full width", lua("V.fight.pic:IsShown()") is False and lua("V.fight.log._w") == 376)
 run("H.fight = nil; H.bag.torch = 1; HB.SetView('sheet'); V.sheet.tabs.bag._s.OnClick(V.sheet.tabs.bag)")
-ok("the bag shows item icons", "icon_potion" in lua("V.sheet.body:GetText()") and "icon_torch" in lua("V.sheet.body:GetText()"))
+ok("the bag shows item icons", "b1_icon_potion" in lua("V.sheet.body:GetText()") and "b1_icon_torch" in lua("V.sheet.body:GetText()"))
 run("HB.SetPrevious('aurenth', true, 'rogue'); HB.SetView('previously')")
-ok("what the coast remembers: each faction's emblem", "icon_brass_hand" in lua("V.previously.mem[3].who:GetText()"))
+ok("what the coast remembers: each faction's emblem", "b1_icon_brass_hand" in lua("V.previously.mem[3].who:GetText()"))
 run("H = HB.ReadyHero('wizard', 'aurenth', 'Endy'); HB.Enter(H, 'end_ash'); HB.SetView('page')")
 ok("an ending of book II: the picture for the class and the mood (wizard, dark)", lua("V.page.banner:IsShown()") is True and "end_wizard_dark" in lua("V.page.banner._tex"))
 run("H = HB.NewHero('Endo', 'rogue'); HB.Enter(H, 'end_keeper'); HB.SetView('page')")
@@ -215,6 +215,22 @@ run("H = HB.ReadyHero('fighter', 'aurenth', 'Cal'); HB.FightStart(H, { 'calda' }
 ok("Magister Calda is drawn as a boss", "b2_foe_magister_calda" in lua("V.fight.pic._tex") and lua("V.fight.pic._w") == 96)
 run("H.hp = 1; HB.rand = function(n) return n end; for i = 1, 40 do if not H.fight then break end; HB.FightAct(H, 'attack') end; HB.rand = function(n) return math.random(n) end; HB.Draw()")
 ok("after a fall, the fallen picture beside the words", lua("H.fallen") is True and "moment_fallen" in lua("V.page.portrait._tex"))
-ok("book II's fourth chapter: the engine crown", lua("HB.Book('aurenth').banners[4]") == "b2_ch4_engine_crown")
+ok("book II's fourth chapter: the engine crown", lua("HB.Book('aurenth').banners[4]") == "b2_ch_engine_crown")
 ok("What's new names the campaign", "Hero Book" in " ".join(lua("RL.WHATS_NEW").values()))
+# every picture the addon names is in Media/HeroBook (names follow Jacob's asset sheet), and nothing else is there
+import re
+MED = os.path.join(ADDON, "Media", "HeroBook")
+src = "".join(open(os.path.join(ADDON, f)).read() for f in ["HeroBook.lua", "HeroStory.lua", "HeroStory2.lua"])
+named = set(re.findall(r'"((?:b1_|b2_|ch_b|cover_book|moment_)[a-z0-9_]+)"', src))
+named |= {"b1_portrait_" + w for w in re.findall(r'who = "([a-z]+)"', src)}
+for c in ["fighter", "rogue", "wizard"]:
+    for m in ["triumph", "bitter", "dark"]:
+        n = "end_%s_%s" % (c, m)
+        named |= {n + "_v1", n + "_v2"} if n in ("end_fighter_bitter", "end_rogue_dark") else {n}
+named = {n for n in named if n != "b1_portrait_"}
+have = {f[:-4] for f in os.listdir(MED)}
+ok("every picture named in the addon is there (%d)" % len(named), named <= have, sorted(named - have))
+ok("   and no stray picture is shipped", have <= named | {"cover_book3", "cover_book4"}, sorted(have - named))
+run("H = HB.ReadyHero('fighter', 'aurenth', 'Bo'); HB.Enter(H, 'end_salvage'); HB.SetView('page')")
+ok("   a fighter's bitter ending uses one of Jacob's two takes", "end_fighter_bitter_v" in lua("V.page.banner._tex"))
 summary()

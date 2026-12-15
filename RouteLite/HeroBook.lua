@@ -28,23 +28,26 @@ local SOON = {
 }
 function RL.HeroBookPictures() return not (RouteLiteDB and RouteLiteDB.heroPictures == false) end
 -- fight pictures by monster (bosses are drawn bigger), and the bag's item icons
-local FOE_PIC = { goblin = "foe_goblin", spider = "foe_spider", ghoul = "foe_ghoul", ooze = "foe_ooze", zombie = "foe_zombie",
-  harl = "boss_harl", warden = "boss_ashen_warden", warden_weak = "boss_ashen_warden", bats = "b1_foe_bats",
+local FOE_PIC = { goblin = "b1_foe_goblin", spider = "b1_foe_spider", ghoul = "b1_foe_ghoul", ooze = "b1_foe_ooze",
+  zombie = "b1_foe_zombie", harl = "b1_boss_harl", warden = "b2_boss_ashen_warden", warden_weak = "b2_boss_ashen_warden", bats = "b1_foe_bats",
   ashwolf = "b2_foe_ash_wolf", hound = "b2_foe_hell_hound", gargoyle = "b2_foe_gargoyle", sentinel = "b2_foe_brass_sentinel",
   zealot = "b2_foe_zealot", calda = "b2_foe_magister_calda" }
-local ITEM_ICON = { potion = "icon_potion", torch = "icon_torch", oil = "icon_oil", picks = "icon_picks", key = "icon_key",
-  journal = "icon_journal", map = "icon_map" }
+local ITEM_ICON = { potion = "b1_icon_potion", torch = "b1_icon_torch", oil = "b1_icon_oil", picks = "b1_icon_picks",
+  key = "b1_icon_key", journal = "b1_icon_journal", map = "b1_icon_map" }
 -- ending pictures by class and mood (triumph, bitter, dark): Media/HeroBook/end_<class>_<mood>. The game can't tell
 -- whether a file exists, so a picture is listed here once it is in the addon. A book's own ending picture (the
--- page's pic) comes first.
+-- page's pic) comes first. Two pictures (fighter bitter, rogue dark) come in two takes: each hero keeps one of them.
 local ENDING_ART = {}
 for _, c in ipairs({ "fighter", "rogue", "wizard" }) do
   for _, m in ipairs({ "triumph", "bitter", "dark" }) do ENDING_ART[("end_%s_%s"):format(c, m)] = true end
 end
+local ENDING_TAKES = { end_fighter_bitter = 2, end_rogue_dark = 2 }
 local function EndingPic(h, st, key)
   local e = st and st.endingOf and st.endingOf[key]
   local name = e and e.mood and ("end_%s_%s"):format(h.cls, e.mood)
-  return name and ENDING_ART[name] and name or nil
+  if not (name and ENDING_ART[name]) then return nil end
+  local takes = ENDING_TAKES[name]
+  return takes and ("%s_v%d"):format(name, #(h.name or "") % takes + 1) or name
 end
 local function Icon(name, size)
   if not (name and RL.HeroBookPictures()) then return "" end
@@ -420,7 +423,7 @@ local function DrawPage()
   if banner and (52 + bh + 6 + lines * 14 + 40 + nCh * 28 + 34) > H then banner = nil end
   if ShowPic(v.banner, banner or nil) then top = top - bh - 6 end
   -- the speaker's portrait beside the words (or the moment: you fell, you rested)
-  local face = ShowPic(v.portrait, (h.fallen and "moment_fallen") or (h.rested and "moment_rest") or (p.who and ("portrait_" .. p.who)) or nil)
+  local face = ShowPic(v.portrait, (h.fallen and "moment_fallen") or (h.rested and "moment_rest") or (p.who and ("b1_portrait_" .. p.who)) or nil)
   if face then v.portrait:ClearAllPoints(); v.portrait:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, top) end
   v.text:SetWidth(face and (IN - 60) or IN)
   v.text:ClearAllPoints(); v.text:SetPoint("TOPLEFT", 12, top)
