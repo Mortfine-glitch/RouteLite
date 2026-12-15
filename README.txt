@@ -28,7 +28,10 @@ WHAT YOU GET
                   quest line, and a small arrow button next to Reroute brings it back too. New arrow look: the arrow
                   floats over the world with the distance and the target under it; hover it for the quest, XP,
                   Skip, Share and close. Settings > Arrow > Arrow look (or /rlite arrow look card) brings back the
-                  window.
+                  window. Quest items you use (a rod, a flare, a sample jar) get a button at the start of their
+                  quest in the tracker: click it to use the item, in combat too, with its cooldown and count. In a
+                  fight the buttons stay put (the game locks them) and catch up with the list right after. The
+                  search box also finds a close spelling ("blacr" finds Blackrock Depths) and offers dungeons.
 
   New in 0.56.1   Fixes from BugSack. No more "secret string" error on every target, mouseover and nameplate
                   (thousands a session). Farm and grind spot tooltips in the detached windows show again. Sharing a

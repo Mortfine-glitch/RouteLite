@@ -357,6 +357,7 @@ local function TrackerLines(onlyHere)
         (q.complete and "|cff40ff40" or "|cffffd100") .. q.title .. "|r" .. (RL.ChainTag and RL.ChainTag(q.id) or ""),
       right = xp and RL.XPText(xp) or "", glow = lit, questId = q.id, isTitle = true, complete = q.complete and true or nil,
       preview = q.id,                                            -- 0.57: click = what comes next; Shift-click = waypoint
+      useItem = RL.QuestUseItem and RL.QuestUseItem(q.id) or nil,  -- 0.57: a button to use the quest's item
       watch = { qid = q.id, head = not q.complete or nil },      -- 0.47.4: the waypoint goes when this step is done
       -- nothing to point at on this map? point at the quest where it really is, so the click still works
       target = Target(map, headTarget) or (RL.QuestAnywhere and RL.QuestAnywhere(q.id)) or nil,
@@ -458,6 +459,7 @@ local function WrapLine(line, maxChars)
   end
   if curLen > 0 then out[#out + 1] = { text = cur, onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch, preview = line.preview } end
   out[1].right = line.right
+  out[1].useItem = line.useItem
   return out
 end
 RL.TrackerWrapLine = WrapLine
@@ -684,6 +686,122 @@ function RL.TrackerSearchToggle(open)
   end
 end
 
+-- ===== 0.57: quest items you can use, as buttons on the tracker =====
+-- The game's own "use item" button (SecureActionButtonTemplate, type "item"), so a click uses the item, in combat too.
+-- The game locks these buttons during a fight: they cannot be made, moved, shown or hidden then. So they are placed
+-- out of combat only; in a fight they stay where they are (and keep working, cooldown and count kept up to date), and
+-- catch up with the list when the fight ends. They hang on UIParent, not on the tracker, so the tracker itself stays
+-- free to grow, shrink and hide in combat.
+local ITEM_MAX = 8
+local itemBtns, itemsPending = {}, false
+local function InCombatNow() return InCombatLockdown ~= nil and InCombatLockdown() == true end
+local function ItemCount(id)
+  local f = (C_Item and C_Item.GetItemCount) or rawget(_G, "GetItemCount")
+  return f and tonumber(f(id)) or 0
+end
+local function ItemIcon(id)
+  local f = (C_Item and C_Item.GetItemIconByID) or rawget(_G, "GetItemIcon")
+  return f and f(id) or nil
+end
+
+-- { id, tex } of the item a quest gives you to use: the quest log's own (what the game's tracker shows), else the item the
+-- quest hands you when it has a use and is in your bags
+function RL.QuestUseItem(questId)
+  local idx = C_QuestLog and C_QuestLog.GetLogIndexForQuestID and C_QuestLog.GetLogIndexForQuestID(questId)
+  local special = rawget(_G, "GetQuestLogSpecialItemInfo")
+  if idx and special then
+    local ok, link, tex = pcall(special, idx)
+    local id = ok and type(link) == "string" and tonumber(link:match("item:(%d+)")) or nil
+    if id then return { id = id, tex = tex or ItemIcon(id) } end
+  end
+  local x = RL.QuestExtra and RL.QuestExtra(questId) or {}
+  local g = x.given
+  local spell = (C_Item and C_Item.GetItemSpell) or rawget(_G, "GetItemSpell")
+  if g and ItemCount(g) > 0 and spell and spell(g) then return { id = g, tex = ItemIcon(g) } end
+  return nil
+end
+
+local function ItemButton(i)
+  if itemBtns[i] or InCombatNow() then return itemBtns[i] end
+  local b = CreateFrame("Button", "RouteLiteQuestItem" .. i, UIParent, "SecureActionButtonTemplate")
+  b:SetSize(15, 15)
+  b:RegisterForClicks("AnyUp", "AnyDown")
+  b:SetAttribute("type", "item")
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(b)
+  b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(b); b.hl:SetColorTexture(1, 1, 1, 0.25)
+  b.cd = CreateFrame("Cooldown", nil, b, "CooldownFrameTemplate"); b.cd:SetAllPoints(b)
+  b.count = b:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall"); b.count:SetPoint("BOTTOMRIGHT", 3, -2)
+  b:SetScript("OnEnter", function(self)
+    if not (GameTooltip and self.itemID) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    if GameTooltip.SetItemByID then GameTooltip:SetItemByID(self.itemID) else GameTooltip:SetHyperlink("item:" .. self.itemID) end
+    GameTooltip:AddLine("Click: use it.", 0.62, 0.62, 0.62)
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  b:Hide()
+  itemBtns[i] = b
+  return b
+end
+
+local function ItemState(b)
+  if not b.itemID then return end
+  local n = ItemCount(b.itemID)
+  b.count:SetText(n > 1 and tostring(n) or "")
+  local cdf = (C_Item and C_Item.GetItemCooldown) or rawget(_G, "GetItemCooldown")
+  if cdf and b.cd.SetCooldown then
+    local start, dur = cdf(b.itemID)
+    b.cd:SetCooldown(tonumber(start) or 0, tonumber(dur) or 0)
+  end
+  if b.icon.SetDesaturated then b.icon:SetDesaturated(n == 0) end
+end
+
+function RL.TrackerItemsPlace()
+  local want = {}
+  if frame and frame:IsShown() and rows then
+    for _, row in ipairs(rows) do
+      if row:IsShown() and row.useItem and #want < ITEM_MAX then want[#want + 1] = row end
+    end
+  end
+  if InCombatNow() then
+    itemsPending = true
+    for _, b in pairs(itemBtns) do if b:IsShown() then ItemState(b) end end
+    return
+  end
+  itemsPending = false
+  for i = 1, ITEM_MAX do
+    local row = want[i]
+    local b = row and ItemButton(i) or itemBtns[i]
+    if b then
+      if row then
+        b:ClearAllPoints(); b:SetPoint("LEFT", row, "LEFT", 0, 0)
+        b:SetFrameStrata((frame.GetFrameStrata and frame:GetFrameStrata()) or "MEDIUM")
+        b:SetFrameLevel((frame:GetFrameLevel() or 1) + 10)
+        if b.itemID ~= row.useItem.id then
+          b.itemID = row.useItem.id
+          b:SetAttribute("item", "item:" .. row.useItem.id)
+        end
+        b.icon:SetTexture(row.useItem.tex or "Interface\\Icons\\INV_Misc_QuestionMark")
+        ItemState(b)
+        b:Show()
+      elseif b:IsShown() then
+        b:Hide()
+      end
+    end
+  end
+end
+function RL.TrackerItemButtons() return itemBtns end
+
+local itemEv = CreateFrame("Frame")
+for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "BAG_UPDATE_COOLDOWN", "BAG_UPDATE_DELAYED" }) do pcall(itemEv.RegisterEvent, itemEv, e) end
+itemEv:SetScript("OnEvent", function(_, event)
+  if event == "PLAYER_REGEN_ENABLED" then
+    if itemsPending then RL.TrackerRefresh(); RL.TrackerItemsPlace() end
+  else
+    for _, b in pairs(itemBtns) do if b:IsShown() then ItemState(b) end end
+  end
+end)
+
 function RL.TrackerRefresh()
   if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (frame and frame:IsShown()) then return end
@@ -724,17 +842,20 @@ function RL.TrackerRefresh()
     local l = lines[offset + i]
     if l then
       -- a line with no figures on the right gets the whole row, so nothing is cut short
-      row.text:SetWidth((l.right and l.right ~= "") and 246 or (RL.BLOCK_W - 26))
+      local indent = l.useItem and 17 or 0      -- 0.57: room for the quest item button at the start of the title
+      row.text:SetWidth(((l.right and l.right ~= "") and 246 or (RL.BLOCK_W - 26)) - indent)
       row.text:SetText(l.text or ""); row.right:SetText(l.right or ""); row.target = l.target; row.onClick = l.onClick; row:Show()
-      row.questId = l.questId; row.watch = l.watch; row.preview = l.preview
+      row.questId = l.questId; row.watch = l.watch; row.preview = l.preview; row.useItem = l.useItem
+      if not RL.SkinTrackerRow then row.text:ClearAllPoints(); row.text:SetPoint("LEFT", indent, 0) end   -- else the skin places it
       if RL.SkinTrackerRow then RL.SkinTrackerRow(row, l) end
       if row.glow then if l.glow then row.glow:Show() else row.glow:Hide() end end
     else
-      row:Hide(); row.target = nil; row.onClick = nil; row.questId = nil; row.watch = nil; row.preview = nil
+      row:Hide(); row.target = nil; row.onClick = nil; row.questId = nil; row.watch = nil; row.preview = nil; row.useItem = nil
       if RL.SkinTrackerRow then RL.SkinTrackerRow(row, nil) end
       if row.glow then row.glow:Hide() end
     end
   end
+  RL.TrackerItemsPlace()
 end
 
 local function SetTab(t)
@@ -754,6 +875,9 @@ local function EnsureUI()
   if RL.Style then RL.Style(frame, 0.75) end
   frame:SetMovable(true); frame:EnableMouse(true); frame:SetClampedToScreen(true)
   frame:RegisterForDrag("LeftButton")
+  -- 0.57: the quest item buttons go with the window (once out of combat)
+  frame:HookScript("OnHide", function() RL.TrackerItemsPlace() end)
+  frame:HookScript("OnShow", function() RL.TrackerItemsPlace() end)
   -- the two windows are one block: dragging this one moves the guide, and this one follows
   frame:SetScript("OnDragStart", function(self)
     local g = RL.frame

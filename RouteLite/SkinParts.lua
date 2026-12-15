@@ -292,14 +292,17 @@ function RL.SkinTrackerRow(row, l)
   local r = RowParts(row)
   r.marker:Hide(); r.ring:Hide(); r.stampBg:Hide()
   for _, t in ipairs(r.segs) do t:Hide() end
-  row.text:ClearAllPoints(); row.text:SetPoint("LEFT")
+  -- 0.57: a quest item button sits at the very start of a title: the marker and the text move right of it
+  local base = (l and l.useItem) and 17 or 0
+  row.text:ClearAllPoints(); row.text:SetPoint("LEFT", base, 0)
+  r.marker:ClearAllPoints(); r.marker:SetPoint("LEFT", base, 0)
   local p = Parts()
   if not (p and l) then return end
   local acc = Accent()
   local title = RL.SkinTitleColor and RL.SkinTitleColor() or acc
   if l.isTitle and p.marker then
     Tex(r.marker, "Marker_" .. p.marker, l.complete and { 0.4, 1, 0.4 } or title); r.marker:Show()
-    row.text:ClearAllPoints(); row.text:SetPoint("LEFT", 12, 0)
+    row.text:ClearAllPoints(); row.text:SetPoint("LEFT", base + 12, 0)
     if row.text.GetWidth and row.text:GetWidth() > 24 then row.text:SetWidth(row.text:GetWidth() - 12) end
   end
   if l.isTitle and l.complete and p.stamp then

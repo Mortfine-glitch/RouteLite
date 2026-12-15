@@ -175,5 +175,32 @@ run("SL = RL.SettingsLines and RL.SettingsLines('Arrow')")
 has = lua("(function() if not SL then return nil end for _, l in ipairs(SL) do if l.label == 'Arrow look' then return true end end return false end)()")
 ok("Settings > Arrow has 'Arrow look'", has is True or has is None, has)
 
+print()
+print("=== 8. QUEST ITEMS ON THE TRACKER ===")
+run("""C_QuestLog.GetLogIndexForQuestID = function(id) for i, l in ipairs(LOG) do if l.questID == id then return i end end end
+SPECIAL = { [36] = 'item:9999' }
+GetQuestLogSpecialItemInfo = function(i) local l = LOG[i]; local link = l and SPECIAL[l.questID]; if link then return link, 'Interface\\\\Icons\\\\INV_Misc_Food_15', 1 end end
+GetItemCount = function(id) return id == 9999 and 3 or 0 end; C_Item.GetItemCount = GetItemCount
+COMBAT = false; InCombatLockdown = function() return COMBAT end
+RouteLiteDB.trackerTab = 'tracker'; RL.TrackerShow('tracker'); RL.TrackerRefresh()
+B = RL.TrackerItemButtons()[1]
+STEWROW = nil; for _, f in ipairs(FRAMES) do if f._parent == TR and f.useItem and f:IsShown() then STEWROW = f; break end end""")
+ok("Westfall Stew's item gets a button", lua("B ~= nil and B:IsShown()") is True)
+ok("   the game's own 'use item' button, set to that item", lua("B._template") == "SecureActionButtonTemplate" and lua("B:GetAttribute('type')") == "item" and lua("B:GetAttribute('item')") == "item:9999")
+ok("   on the quest's title, the title moved right to make room", lua("B._pt[2] == STEWROW and STEWROW.text._pt[2] == 17") is True)
+ok("   with its icon and how many you carry", lua("B.icon._tex") is not None and lua("B.count._text") == "3")
+ok("   hung on UIParent, so the tracker can still change in combat", lua("B._parent == UIParent") is True)
+ok("a quest with no item has no button", lua("RL.TrackerItemButtons()[2] == nil or not RL.TrackerItemButtons()[2]:IsShown()") is True)
+run("COMBAT = true; SPECIAL[36] = nil; RL.TrackerRefresh()")
+ok("in combat the button is left alone (the game forbids moving or hiding it)", lua("B:IsShown() and B:GetAttribute('item') == 'item:9999'") is True)
+run("COMBAT = false; FireEvent('PLAYER_REGEN_ENABLED')")
+ok("   after the fight it catches up: no item, no button", lua("B:IsShown()") is False)
+run("SPECIAL[36] = 'item:9999'; RL.TrackerRefresh()")
+ok("the item back: the button back", lua("B:IsShown()") is True)
+run("TR:Hide()")
+ok("closing the tracker hides the buttons", lua("B:IsShown()") is False)
+run("TR:Show()")
+ok("   and opening it brings them back", lua("B:IsShown()") is True)
+
 import sys
 sys.exit(summary())

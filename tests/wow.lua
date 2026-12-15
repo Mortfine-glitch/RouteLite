@@ -155,6 +155,9 @@ function CreateFrame(kind, name, parent, template)
   function f:GetName() return self._name end
   function f:GetObjectType() return self._kind end
   function f:SetAutoFocus() end
+  function f:SetAttribute(k, v) self._attr = self._attr or {}; self._attr[k] = v end
+  function f:GetAttribute(k) return self._attr and self._attr[k] end
+  function f:GetFrameStrata() return self._strata or 'MEDIUM' end
   function f:SetMaxLetters() end
   function f:SetFontObject() end
   function f:SetTextInsets() end
