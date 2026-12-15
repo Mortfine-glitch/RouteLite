@@ -59,6 +59,7 @@ LogRoute.lua
 Zones.lua
 Grind.lua
 QuestMap.lua
+MiniPins.lua
 MapInfo.lua
 DungeonMap.lua
 Flights.lua

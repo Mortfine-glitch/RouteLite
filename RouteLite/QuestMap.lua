@@ -86,10 +86,11 @@ function RL.QuestMapObjectiveFor(objectives, label)
   end
   return nil
 end
--- 0.55.3: WoW-like (Jacob): the game's own icons, made round, in the gold ring of the minimap buttons. Game files only,
--- so nothing new for the game to load.
-local PIN_ICON = { slay = "Interface\\Icons\\Ability_DualWield", object = "Interface\\Icons\\INV_Misc_Gear_01",
-                   loot = "Interface\\Icons\\INV_Misc_Bag_10" }
+-- 0.55.3: WoW-like (Jacob): the game's own art only, so nothing new for the game to load.
+-- 0.55.6 (Jacob: better pins): WoW's own cursor art, the sword you attack with and the cog you use things with, and
+-- the vendor's bag for loot, on a dark disc ringed in the quest's colour (the colour of its dots)
+local PIN_ICON = { slay = "Interface\\Cursor\\Attack", object = "Interface\\Cursor\\Interact",
+                   loot = "Interface\\GossipFrame\\VendorGossipIcon" }
 local PIN_RING = "Interface\\Minimap\\MiniMap-TrackingBorder"
 local PIN_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 RL.MAP_PIN_ICON = PIN_ICON
@@ -280,20 +281,14 @@ local function Pin(i)
   p = CreateFrame("Button", nil, layer)
   p.tex = p:CreateTexture(nil, "OVERLAY")
   p.tex:SetAllPoints(p)
-  -- 0.55.3: for the pins of one thing: a round icon and the minimap buttons' gold ring around it
-  p.icon = p:CreateTexture(nil, "ARTWORK")
-  p.icon:SetPoint("TOPLEFT", p, "TOPLEFT", 0, 0); p.icon:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
-  if p.CreateMaskTexture then
-    local ok, m = pcall(p.CreateMaskTexture, p)
-    if ok and m then
-      m:SetAllPoints(p.icon); m:SetTexture(PIN_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-      if p.icon.AddMaskTexture then p.icon:AddMaskTexture(m) end
-    end
-  end
+  -- 0.55.6: the cursor art of a big pin, over its dark disc (no round mask: the art has its own shape)
+  p.icon = p:CreateTexture(nil, "OVERLAY", nil, 2)
   p.ring = p:CreateTexture(nil, "OVERLAY")
   p.ring:SetTexture(PIN_RING)
+  -- 0.55.6: the quest's colour around the big pin
+  p.rim = p:CreateTexture(nil, "BACKGROUND")
   -- 0.55.4: a spawn dot: the round mask art is a white disc, dark under, the quest's colour over
-  p.dot = p:CreateTexture(nil, "OVERLAY")
+  p.dot = p:CreateTexture(nil, "OVERLAY", nil, 1)
   p.dot:SetTexture(PIN_MASK)
   p.icon:Hide(); p.ring:Hide(); p.dot:Hide()
   p:SetScript("OnEnter", function(self)
@@ -319,6 +314,7 @@ end
 local function Look(p, d, size)
   size = size * RL.MapPinScale()
   p.icon:Hide(); p.ring:Hide(); p.dot:Hide()
+  if p.rim then p.rim:Hide() end
   if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 1) end
   if d.kind == "rare" then
     p:SetSize(size * 0.8, size * 0.8)
@@ -336,13 +332,21 @@ local function Look(p, d, size)
       if p.dot.SetVertexColor then p.dot:SetVertexColor(c[1], c[2], c[3], 1) end
       p.dot:Show()
     elseif d.one then
+      -- 0.55.6: a dark disc, the quest's colour around it, the cursor art inside
       local s = size * 0.9
+      local c = d.color or QUEST_COLORS[1]
       p:SetSize(s, s)
-      p.tex:SetTexture(nil)
-      p.icon:SetTexture(PIN_ICON[d.obj or "slay"] or PIN_ICON.slay); p.icon:Show()
-      -- the ring art is 52 wide for a 20 wide icon, the icon's corner 6 in from the ring's
-      local k = s / 20
-      p.ring:ClearAllPoints(); p.ring:SetSize(52 * k, 52 * k); p.ring:SetPoint("TOPLEFT", p, "TOPLEFT", -6 * k, 6 * k); p.ring:Show()
+      p.tex:SetTexture(PIN_MASK)
+      if p.tex.SetVertexColor then p.tex:SetVertexColor(0.08, 0.07, 0.06, 0.92) end
+      if p.rim then
+        p.rim:SetTexture(PIN_MASK); p.rim:ClearAllPoints(); p.rim:SetPoint("CENTER", p, "CENTER", 0, 0)
+        p.rim:SetSize(s * 1.28, s * 1.28)
+        if p.rim.SetVertexColor then p.rim:SetVertexColor(c[1], c[2], c[3], 1) end
+        p.rim:Show()
+      end
+      p.icon:SetTexture(PIN_ICON[d.obj or "slay"] or PIN_ICON.slay)
+      p.icon:ClearAllPoints(); p.icon:SetPoint("CENTER", p, "CENTER", 0, 0); p.icon:SetSize(s * 0.72, s * 0.72)
+      p.icon:Show()
     else
       p.tex:SetTexture(RL.IconPath and RL.IconPath(d.obj or "slay") or nil)
       if p.tex.SetVertexColor then p.tex:SetVertexColor(1, 1, 1, 0.9) end
@@ -352,6 +356,8 @@ local function Look(p, d, size)
     p.tex:SetTexture(d.kind == "avail" and ICON_AVAIL or ICON_TURNIN)
   end
 end
+
+RL.QuestPinLook = Look   -- 0.55.6: the minimap pins look the same
 
 -- what is drawn, in a few words, to tell a real change from the same pins again
 local function Signature(list)

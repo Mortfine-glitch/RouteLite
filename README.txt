@@ -24,8 +24,13 @@ WHAT YOU GET
                   Attack (Fighter), Fireball (Wizard), Uncanny Dodge and Sneak Attack 3d6 (Rogue). Heroes lists
                   every hero you made; Campaign log shows each book finished. /rlite book shelf.
                   Pictures by Jacob: book covers, chapter pictures, speakers' portraits, foes and bosses in
-                  fights, item icons in the bag and faction emblems
+                  fights, ending pictures for each class, item icons in the bag and faction emblems
                   (Settings > Look > Hero Book pictures, or /rlite book pictures, to turn them off).
+
+  New in 0.55.6   Quest pins on the minimap: the big pins, the spawn dots and the ! and ? around you, in each
+                  quest's colour. They turn with the minimap if yours turns, fade near its edge, and show the same
+                  tooltip as on the world map. New pin look on both maps: WoW's own attack sword, use cog and loot
+                  bag on a dark disc ringed in the quest's colour. Settings > World map > Quest pins on the minimap.
 
   New in 0.55.5   The quest dots and grind squares no longer fade on the world map: they are drawn at the level of
                   the map's own points of interest, so the game's map art no longer covers them.

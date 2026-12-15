@@ -51,6 +51,8 @@ local function MapSize(map)
   return d[1], d[2]
 end
 
+RL.MapSizeYards = function(map) return MapSize(map) end   -- 0.55.6: the minimap pins measure with it too
+
 local function PlayerPos(map)
   if not map then return nil end           -- 0.43.3: inside an instance there is no map (it was called with nil)
   local pos = C_Map.GetPlayerMapPosition(map, "player")
