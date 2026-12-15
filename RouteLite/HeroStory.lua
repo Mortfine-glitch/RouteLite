@@ -45,7 +45,7 @@ page("marta_fail", { who = "marta", ch = 1, place = "Hollowmere",
     { t = "Take the badge: you'll go down", set = "lamp", go = "square", hideIf = "lamp" },
     { t = "Go to the inn", go = "inn" },
   } })
-page("inn", { ch = 1, place = "the Copper Kettle", camp = true,
+page("inn", { pic = "b1_camp_copper_kettle", ch = 1, place = "the Copper Kettle", camp = true,
   text = "The Copper Kettle is warm and half empty. Miners' wives talk low at the bar. In the corner a man in grey robes writes in a ledger, very neatly. By the fire a cheerful halfling sits on a fish barrel, selling things out of it.\n\nA room for the night is free for anyone going down the mine.",
   choices = {
     { t = "Talk to the man in grey", go = "ostric" },
@@ -324,22 +324,22 @@ page("v_won", { ch = 4, place = "the Sunglass Vault",
 -- 0.56: a hero who lived goes on to book II with everything; one who fell can only make way for a new hero
 local AGAIN = { { t = "Continue to book II", go = "_next" }, { t = "Back to the shelf", go = "_shelf" }, { t = "Start a new hero", go = "_new" } }
 local FELL = { { t = "Start a new hero", go = "_new" }, { t = "Back to the shelf", go = "_shelf" } }
-page("end_relit", { ch = 5, place = "Hollowmere", ending = "relit", on = { gold = 50 },
+page("end_relit", { pic = "b1_end_relit", ch = 5, place = "Hollowmere", ending = "relit", on = { gold = 50 },
   text = "THE LANTERN RELIT\n\nYou climb into the dawn with the survivors behind you. Marta lights the first lantern herself, then all of them, and the mine glows gold from the lake to the hills. She pays you fifty gold and the town sings your name in the Copper Kettle for a week.\n\nUnder Hollowmere, the heart sleeps.",
   choices = AGAIN })
-page("end_sun", { ch = 5, place = "Hollowmere", ending = "sun",
+page("end_sun", { pic = "b1_end_sun", ch = 5, place = "Hollowmere", ending = "sun",
   text = "A BRIGHTER SUN\n\nOstric lifts the heart out like a newborn and the vault goes dark and quiet. The town is safe. The Ashen Circle is grateful, and the Circle's gratitude is worth a great deal.\n\nBut on the road west, you keep wondering what they will do with a piece of the sun.",
   on = { gold = 30 }, choices = AGAIN })
-page("end_brass", { ch = 5, place = "the south shaft", ending = "brass",
+page("end_brass", { pic = "b1_end_brass", ch = 5, place = "the south shaft", ending = "brass",
   text = "BRASS AND SILENCE\n\nDace weighs the heart, whistles, and pays you more gold than you've seen in your life. Behind you the south shaft comes down in a roar of black powder. No vault, no questions.\n\nThe miners who were still below are never mentioned again. Not by you.",
   on = { gold = 200 }, choices = AGAIN })
-page("end_keeper", { ch = 5, place = "the Sunglass Vault", ending = "keeper",
+page("end_keeper", { pic = "b1_end_keeper", ch = 5, place = "the Sunglass Vault", ending = "keeper",
   text = "KEEPER OF THE DEEP\n\nHarl walks out into the morning, blinking, an old man and a free one. You stay. The heart's song is warm, and you understand it now: not a prison, a duty. The lanterns of Hollowmere will never go dark again while you keep the deep.\n\nSometimes, at night, miners hear you tapping. It is a friendly sound.",
   choices = AGAIN })
-page("end_drowned", { ch = 5, place = "the Flooded Gallery", ending = "drowned",
+page("end_drowned", { pic = "b1_end_drowned", ch = 5, place = "the Flooded Gallery", ending = "drowned",
   text = "THE DROWNED GALLERY\n\nThe gate tears free and the lake comes with it, a black wall of water down every tunnel at once. You hear the tapping stop. Then you hear nothing at all.\n\nHollowmere seals the mine that winter.",
   choices = FELL })
-page("end_buried", { ch = 5, place = "the Sunglass Vault", ending = "buried",
+page("end_buried", { pic = "b1_end_buried", ch = 5, place = "the Sunglass Vault", ending = "buried",
   text = "BURIED ALIVE\n\nThe heart cracks with a sound like a bell, and the light pours out of it. Everything it held up comes down: the vault, the gallery, a mile of rock. Ostric's scream is the last thing you hear.\n\nThe Ashen Circle sends another scholar the next spring.",
   choices = FELL })
 

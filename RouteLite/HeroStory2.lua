@@ -496,7 +496,7 @@ end
 
 HB.AddBook("aurenth", {
   title = "Ashes of Aurenth", num = 2, levels = "3-5", maxLevel = 5, after = "lantern",
-  cover = "cover_book2", banners = { "ch_b2_emberroad", "ch_b2_moor", "ch_b2_dome" },
+  cover = "cover_book2", banners = { "ch_b2_emberroad", "ch_b2_moor", "ch_b2_dome", "b2_ch4_engine_crown" },
   setting = "The Ember Coast",
   start = "cf_road",
   firstCamp = "cf_inn",

@@ -29,12 +29,18 @@ local SOON = {
 function RL.HeroBookPictures() return not (RouteLiteDB and RouteLiteDB.heroPictures == false) end
 -- fight pictures by monster (bosses are drawn bigger), and the bag's item icons
 local FOE_PIC = { goblin = "foe_goblin", spider = "foe_spider", ghoul = "foe_ghoul", ooze = "foe_ooze", zombie = "foe_zombie",
-  harl = "boss_harl", warden = "boss_ashen_warden", warden_weak = "boss_ashen_warden" }
+  harl = "boss_harl", warden = "boss_ashen_warden", warden_weak = "boss_ashen_warden", bats = "b1_foe_bats",
+  ashwolf = "b2_foe_ash_wolf", hound = "b2_foe_hell_hound", gargoyle = "b2_foe_gargoyle", sentinel = "b2_foe_brass_sentinel",
+  zealot = "b2_foe_zealot", calda = "b2_foe_magister_calda" }
 local ITEM_ICON = { potion = "icon_potion", torch = "icon_torch", oil = "icon_oil", picks = "icon_picks", key = "icon_key",
   journal = "icon_journal", map = "icon_map" }
 -- ending pictures by class and mood (triumph, bitter, dark): Media/HeroBook/end_<class>_<mood>. The game can't tell
--- whether a file exists, so a picture is listed here once it is in the addon. None yet: Jacob is drawing them.
+-- whether a file exists, so a picture is listed here once it is in the addon. A book's own ending picture (the
+-- page's pic) comes first.
 local ENDING_ART = {}
+for _, c in ipairs({ "fighter", "rogue", "wizard" }) do
+  for _, m in ipairs({ "triumph", "bitter", "dark" }) do ENDING_ART[("end_%s_%s"):format(c, m)] = true end
+end
 local function EndingPic(h, st, key)
   local e = st and st.endingOf and st.endingOf[key]
   local name = e and e.mood and ("end_%s_%s"):format(h.cls, e.mood)
@@ -413,8 +419,8 @@ local function DrawPage()
   local bh = math.floor(IN / 4)
   if banner and (52 + bh + 6 + lines * 14 + 40 + nCh * 28 + 34) > H then banner = nil end
   if ShowPic(v.banner, banner or nil) then top = top - bh - 6 end
-  -- the speaker's portrait beside the words
-  local face = ShowPic(v.portrait, p.who and ("portrait_" .. p.who) or nil)
+  -- the speaker's portrait beside the words (or the moment: you fell, you rested)
+  local face = ShowPic(v.portrait, (h.fallen and "moment_fallen") or (h.rested and "moment_rest") or (p.who and ("portrait_" .. p.who)) or nil)
   if face then v.portrait:ClearAllPoints(); v.portrait:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, top) end
   v.text:SetWidth(face and (IN - 60) or IN)
   v.text:ClearAllPoints(); v.text:SetPoint("TOPLEFT", 12, top)
@@ -875,8 +881,9 @@ end
 -- ===== Level 4: raise your abilities (mockup board 11) =====
 local function BuildLevelUp()
   local v = NewView("levelup")
-  v.head = TitleFS(v, 18, IN); v.head:SetPoint("TOPLEFT", 12, -32)
-  v.gain = FS(v, "GameFontHighlight", IN); v.gain:SetPoint("TOPLEFT", 12, -60); v.gain:SetWordWrap(true)
+  v.head = TitleFS(v, 18, IN - 70); v.head:SetPoint("TOPLEFT", 12, -32)
+  v.moment = Pic(v, 64, 64); v.moment:SetPoint("TOPRIGHT", v, "TOPRIGHT", -12, -28)
+  v.gain = FS(v, "GameFontHighlight", IN - 70); v.gain:SetPoint("TOPLEFT", 12, -60); v.gain:SetWordWrap(true)
   v.ask = TitleFS(v, 14, IN); v.ask:SetPoint("TOPLEFT", 12, -150); v.ask:SetText("Level 4 choice: raise your abilities")
   v.opts = {}
   for i = 1, 3 do
@@ -903,6 +910,7 @@ local function DrawLevelUp()
   if not (h and h.asi) then view = "page"; return DrawPage() end
   local c = HB.CLASSES[h.cls]
   v.head:SetText(("%s reaches level %d"):format(h.name, h.lvl))
+  ShowPic(v.moment, "moment_levelup")
   local lines = { ("%s  -  %d health  -  proficiency %s"):format(C(c.color, c.name .. " " .. h.lvl), h.maxhp, HB.Signed(HB.Prof(h))) }
   if h.lvl >= 5 then lines[#lines + 1] = C(GOLD, HB.LevelText(h)) end
   v.gain:SetText(table.concat(lines, "\n"))

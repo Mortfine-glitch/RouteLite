@@ -531,14 +531,14 @@ function HB.Choose(h, i)
   if ch.go == "_new" then return "new" end
   if ch.go == "_shelf" then return "shelf" end
   if ch.go == "_next" then return "next" end
-  h.roll, h.fallen = nil, nil
+  h.roll, h.fallen, h.rested = nil, nil, nil
   local plain = not (ch.check or ch.fight or ch.cost or ch.give or ch.take or ch.set or ch.rest)
   local from = h.page
   if ch.cost then h.gold = h.gold - ch.cost end
   if ch.give then for k, n in pairs(ch.give) do h.bag[k] = (h.bag[k] or 0) + n end end
   if ch.take then for k, n in pairs(ch.take) do h.bag[k] = math.max(0, (h.bag[k] or 0) - n); if h.bag[k] == 0 then h.bag[k] = nil end end end
   if ch.set then h.flags[ch.set] = true end
-  if ch.rest == "long" then HB.LongRest(h) end
+  if ch.rest == "long" then HB.LongRest(h); h.rested = true end
   if ch.check then
     local c = ch.check
     local dc = c.dc or HB.DC[c.diff or "medium"] or 13
