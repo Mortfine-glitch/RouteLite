@@ -322,4 +322,13 @@ function RL.ChainTag(id)
   return (" |cff66ccff(Chain %d/%d%s%s)|r"):format(s.pos, s.total, s.branch and "+" or "", s.incomplete and "?" or "")
 end
 
+-- 0.57: for the quest preview (Previews.lua): a quest's base data, and the quests it opens (nil until the index is built)
+RL.ChainEntry = Entry
+function RL.ChainKids(id)
+  if not children then EnsureChildren(); return nil end
+  local out = {}
+  for _, k in ipairs(children[id] or {}) do if Entry(k) then out[#out + 1] = k end end
+  return out
+end
+
 function RL.ChainsOnReady(fn) if childState == "ready" then fn() else waiting[#waiting + 1] = fn end end

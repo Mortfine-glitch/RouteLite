@@ -70,6 +70,7 @@ ok("cliquer 'Cancel this trip' dans l'onglet Route annule le trajet", lua("RL.Jo
 
 print()
 print("=== 2. LA FLECHE SE FERME AVEC SON X ===")
+run("RL.ArrowLookSet('card')")   # 0.57: the window look (the floating one keeps its x on the hover card)
 run("RL.SetManualWaypoint(1425, 40, 40, 'A test spot', 'you picked this')")
 ok("la fleche est affichee", lua("RouteLiteArrow:IsShown()") == True)
 ok("   elle porte un x dans son coin haut-droit", lua("RouteLiteArrow.closeX ~= nil") == True and lua("RouteLiteArrow.closeX._pt[1]") == "TOPRIGHT")

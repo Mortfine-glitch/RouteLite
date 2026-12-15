@@ -256,7 +256,21 @@ local function TrackerLines(onlyHere)
     dmode = { name = dIn.name, shown = #kept, total = #all, d = dIn }
     quests = kept
   end
+  -- 0.57: the search box keeps the quests whose title, zone or objectives hold the text, and offers matching zones
+  local sq = RL.TrackerSearchText()
+  local searchLines
+  if sq then
+    local before = #quests
+    local kept = {}
+    for _, q in ipairs(quests) do if RL.TrackerQuestMatches(q, sq) then kept[#kept + 1] = q end end
+    quests = kept
+    searchLines = RL.TrackerSearchLines(sq, #kept, before)
+  end
   local lines = SummaryLines(quests)
+  if searchLines then
+    for i = #searchLines, 1, -1 do table.insert(lines, 1, searchLines[i]) end
+    if #quests == 0 then return lines end
+  end
   if dmode then
     table.insert(lines, 1, { text = ("|cff66ccffDungeon mode:|r %s - %d of your %d quests (Menu to turn off)"):format(dmode.name, dmode.shown, dmode.total) })
   end
@@ -336,6 +350,7 @@ local function TrackerLines(onlyHere)
       text = ("|cff%s[%d]|r "):format(RL.DiffColor and RL.DiffColor(q.level) or "ffd100", q.level) ..
         (q.complete and "|cff40ff40" or "|cffffd100") .. q.title .. "|r" .. (RL.ChainTag and RL.ChainTag(q.id) or ""),
       right = xp and RL.XPText(xp) or "", glow = lit, questId = q.id, isTitle = true, complete = q.complete and true or nil,
+      preview = q.id,                                            -- 0.57: click = what comes next; Shift-click = waypoint
       watch = { qid = q.id, head = not q.complete or nil },      -- 0.47.4: the waypoint goes when this step is done
       -- nothing to point at on this map? point at the quest where it really is, so the click still works
       target = Target(map, headTarget) or (RL.QuestAnywhere and RL.QuestAnywhere(q.id)) or nil,
@@ -416,7 +431,7 @@ local function WrapLine(line, maxChars)
   local out, cur, curLen, color = {}, "", 0, nil
   local indent = "     "
   local function flush()
-    out[#out + 1] = { text = cur .. (color and "|r" or ""), onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch }
+    out[#out + 1] = { text = cur .. (color and "|r" or ""), onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch, preview = line.preview }
     if #out == 1 then out[1].isTitle, out[1].complete, out[1].prog = line.isTitle, line.complete, line.prog end
     cur = indent .. (color or ""); curLen = #indent
   end
@@ -435,7 +450,7 @@ local function WrapLine(line, maxChars)
     for i in word:gmatch("()|r") do lastClose = i end
     if lastClose > lastOpen then color = nil end
   end
-  if curLen > 0 then out[#out + 1] = { text = cur, onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch } end
+  if curLen > 0 then out[#out + 1] = { text = cur, onClick = line.onClick, target = line.target, glow = line.glow, questId = line.questId, watch = line.watch, preview = line.preview } end
   out[1].right = line.right
   return out
 end
@@ -592,6 +607,52 @@ function RL.TrackerDungeon()
   return RL.CurrentDungeon()
 end
 
+-- ===== 0.57: search =====
+local search = nil          -- the text in the box, lower case, nil when empty
+function RL.TrackerSearchText() return search end
+function RL.TrackerQuestMatches(q, text)
+  local function has(s) return type(s) == "string" and s:lower():find(text, 1, true) ~= nil end
+  if has(q.title) or has(q.zone) then return true end
+  for _, o in ipairs(q.objectives or {}) do if has(o.text) then return true end end
+  return false
+end
+function RL.TrackerSearchLines(text, shown, total)
+  local lines = {
+    { text = ("|cffffd100Search:|r \"%s\"  |cff9d9d9d%d of %d quests|r"):format(text, shown, total), right = "|cff9d9d9dclear|r",
+      onClick = function() RL.TrackerSearchToggle(false) end },
+  }
+  for i, z in ipairs(RL.ZoneSearch and RL.ZoneSearch(text) or {}) do
+    if i > 3 then break end
+    lines[#lines + 1] = {
+      text = ("   |cff66ccff%s|r |cff9d9d9d%d-%d|r"):format(z.name, z.min, z.max), right = "|cff9d9d9dits quests|r",
+      onClick = function() if RL.ZonePreview then RL.ZonePreview(z) end end,
+    }
+  end
+  if shown == 0 then lines[#lines + 1] = { text = "|cff9d9d9dNo quest of your log matches.|r" } end
+  return lines
+end
+function RL.TrackerSearchSet(text)
+  text = type(text) == "string" and text:gsub("^%s+", ""):gsub("%s+$", ""):lower() or ""
+  local new = (text ~= "") and text or nil
+  if new == search then return end
+  search, offset = new, 0
+  -- the Route tab lists stops, not quests: a search shows the Tracker
+  if search and tab == "route" then tab = "tracker" end
+  RL.TrackerRefresh()
+end
+function RL.TrackerSearchToggle(open)
+  if not frame then return end
+  local box = frame.search
+  if open == nil then open = not (box and box:IsShown()) end
+  if open then
+    box:Show(); frame.title:Hide(); box:SetFocus()
+  else
+    if box then box:SetText(""); box:ClearFocus(); box:Hide() end
+    frame.title:Show()
+    RL.TrackerSearchSet("")
+  end
+end
+
 function RL.TrackerRefresh()
   if RL.SkinFontsSoon then RL.SkinFontsSoon() end     -- 0.53.1: new rows get the skin lettering
   if not (frame and frame:IsShown()) then return end
@@ -621,7 +682,7 @@ function RL.TrackerRefresh()
     if over then
       frame.hint:SetText(("|cffffd100Scroll for more: %d-%d of %d|r"):format(offset + 1, math.min(offset + MAX_ROWS, #lines), #lines))
     else
-      frame.hint:SetText("|cff9d9d9dClick: waypoint. Click a title: fold it.|r")
+      frame.hint:SetText(RL.TrackerSearchText() and "|cff9d9d9dEsc: show every quest again.|r" or "|cff9d9d9dClick: waypoint. Quest: what's next.|r")
     end
   end
   frame.title:SetText((tab == "route" and "Route") or (tab == "zone" and "Zone Quests") or (RL.SkinName and RL.SkinName("tracker", "Quest Tracker")) or "Quest Tracker")
@@ -634,11 +695,11 @@ function RL.TrackerRefresh()
       -- a line with no figures on the right gets the whole row, so nothing is cut short
       row.text:SetWidth((l.right and l.right ~= "") and 246 or (RL.BLOCK_W - 26))
       row.text:SetText(l.text or ""); row.right:SetText(l.right or ""); row.target = l.target; row.onClick = l.onClick; row:Show()
-      row.questId = l.questId; row.watch = l.watch
+      row.questId = l.questId; row.watch = l.watch; row.preview = l.preview
       if RL.SkinTrackerRow then RL.SkinTrackerRow(row, l) end
       if row.glow then if l.glow then row.glow:Show() else row.glow:Hide() end end
     else
-      row:Hide(); row.target = nil; row.onClick = nil; row.questId = nil; row.watch = nil
+      row:Hide(); row.target = nil; row.onClick = nil; row.questId = nil; row.watch = nil; row.preview = nil
       if RL.SkinTrackerRow then RL.SkinTrackerRow(row, nil) end
       if row.glow then row.glow:Hide() end
     end
@@ -699,16 +760,46 @@ local function EnsureUI()
   local reroute = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   reroute:SetSize(70, 18); reroute:SetText("Reroute"); reroute:SetPoint("BOTTOMRIGHT", -8, 6)
   reroute:SetScript("OnClick", function() if RL.RouteRebuild then RL.RouteRebuild() end; RL.TrackerRefresh() end)
+  -- 0.57: a small arrow beside Reroute brings the direction arrow back after it was closed
+  local arrowBtn = CreateFrame("Button", nil, frame)
+  arrowBtn:SetSize(20, 18); arrowBtn:SetPoint("RIGHT", reroute, "LEFT", -4, 0)
+  arrowBtn.icon = arrowBtn:CreateTexture(nil, "ARTWORK")
+  arrowBtn.icon:SetSize(14, 14); arrowBtn.icon:SetPoint("CENTER")
+  arrowBtn.icon:SetTexture("Interface\\Minimap\\MiniMap-QuestArrow")
+  arrowBtn.hl = arrowBtn:CreateTexture(nil, "HIGHLIGHT"); arrowBtn.hl:SetAllPoints(arrowBtn); arrowBtn.hl:SetColorTexture(1, 0.82, 0.2, 0.2)
+  arrowBtn:SetScript("OnClick", function() if RL.ArrowBringBack then RL.ArrowBringBack() end end)
+  frame.arrowBtn = arrowBtn
   local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  hint:SetPoint("BOTTOMLEFT", 10, 9); hint:SetText("|cff9d9d9dClick: waypoint. Click a title: fold it.|r")
-  hint:SetWidth(RL.BLOCK_W - 96); hint:SetJustifyH("LEFT"); hint:SetWordWrap(false)
+  hint:SetPoint("BOTTOMLEFT", 10, 9); hint:SetText("|cff9d9d9dClick: waypoint. Quest: what's next.|r")
+  hint:SetWidth(RL.BLOCK_W - 112); hint:SetJustifyH("LEFT"); hint:SetWordWrap(false)
   frame.hint = hint
   -- the scroll bar: a thin track along the rows and a gold thumb showing which part of the list is on screen
   if RL.AddTooltip then
     RL.AddTooltip(tabTracker, "Quest Tracker", "The quests in your log with live objective progress. A line shows the distance to the nearest spot to do it.")
     RL.AddTooltip(tabZone, "Zone", "Only the quests of the zone you stand in: the ones the quest log files under it, and any with something to do on this map.")
     RL.AddTooltip(tabRoute, "Route", "A trip to another zone shows its travel steps here. Then the best order for everything to do around here (pick up, objectives, turn in), like turn-by-turn directions.")
+    RL.AddTooltip(arrowBtn, "Show the arrow", "Brings the direction arrow back if you closed it. Clicking a quest line also brings it back, pointing at what you clicked.")
     RL.AddTooltip(reroute, "Reroute", "Recalculates the best route from where you stand now. It also updates by itself as you move and when quests change.")
+  end
+
+  -- 0.57: search. The magnifier opens a box over the title; typing keeps only the matching quests (and offers zones)
+  local find = CreateFrame("Button", nil, frame)
+  find:SetSize(16, 16); find:SetPoint("TOPRIGHT", -218, -5)
+  find.icon = find:CreateTexture(nil, "ARTWORK")
+  find.icon:SetAllPoints(find); find.icon:SetTexture("Interface\\Common\\UI-Searchbox-Icon")
+  find.hl = find:CreateTexture(nil, "HIGHLIGHT"); find.hl:SetAllPoints(find); find.hl:SetColorTexture(1, 0.82, 0.2, 0.2)
+  find:SetScript("OnClick", function() RL.TrackerSearchToggle() end)
+  frame.find = find
+  local box = CreateFrame("EditBox", "RouteLiteTrackerSearch", frame, "InputBoxTemplate")
+  box:SetSize(118, 18); box:SetPoint("TOPLEFT", 14, -5)
+  box:SetAutoFocus(false); box:SetMaxLetters(40)
+  box:SetScript("OnTextChanged", function(self) RL.TrackerSearchSet(self:GetText()) end)
+  box:SetScript("OnEscapePressed", function() RL.TrackerSearchToggle(false) end)
+  box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+  box:Hide()
+  frame.search = box
+  if RL.AddTooltip then
+    RL.AddTooltip(find, "Search", "Type part of a quest, a zone or a mob: only the matching quests stay, and matching zones show at the top (click one for its quests). Click again or Esc to show everything.")
   end
 
   frame:EnableMouseWheel(true)
@@ -732,7 +823,9 @@ local function EnsureUI()
     b.glow:SetColorTexture(1, 0.82, 0.2, 0.22)
     b.glow:Hide()
     b:SetScript("OnClick", function(self)
+      local shift = IsShiftKeyDown and IsShiftKeyDown() and true or false
       if self.onClick then self.onClick()
+      elseif self.preview and not shift and RL.QuestPreview then RL.QuestPreview(self.preview)
       elseif self.target and RL.SetManualWaypoint then
         local txt = self.text and self.text.GetText and self.text:GetText()
         if type(txt) == "string" then txt = (txt:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) else txt = nil end

@@ -1,4 +1,4 @@
-RouteLite 0.56.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.57.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,20 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.57.0   Previews. In "Where do you want to quest?", click a zone to see its quests in a window of its
+                  own: the quests of your log there, the ones ready to pick up (with XP, or "hard"), the ones that
+                  open at a higher level, and the later steps of chains (folded). Click a quest for a waypoint to
+                  its giver; Shift-click a zone to travel there at once. In the Quest Tracker, click a quest for
+                  what comes next in its chain: each next step, where it starts, the level it needs, and what to
+                  prepare (items to keep or bring, a next step in another zone). Shift-click a quest sets the
+                  waypoint as before. The tracker has a search box (the magnifier at the top): type part of a
+                  quest, a zone or a mob and only the matching quests stay; matching zones show on top (click one
+                  for its quests); Esc shows everything again. The arrow comes back on by itself when you click a
+                  quest line, and a small arrow button next to Reroute brings it back too. New arrow look: the arrow
+                  floats over the world with the distance and the target under it; hover it for the quest, XP,
+                  Skip, Share and close. Settings > Arrow > Arrow look (or /rlite arrow look card) brings back the
+                  window.
+
   New in 0.56.1   Fixes from BugSack. No more "secret string" error on every target, mouseover and nameplate
                   (thousands a session). Farm and grind spot tooltips in the detached windows show again. Sharing a
                   step's map pin to /say no longer fails with "Invalid escape code": the step's icon is left out.

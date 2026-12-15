@@ -3,6 +3,7 @@ from harness import *
 import subprocess
 
 fire("ADDON_LOADED", "RouteLite"); fire("PLAYER_LOGIN"); fire("PLAYER_ENTERING_WORLD")
+run("RouteLiteDB.arrowLook = 'card'")   # 0.57: these checks are for the window look (the floating one is in test_057)
 run("LibQuestieDB = { Quest = { GetAllIds = function() return {} end, name = function() return nil end, Exists = function() return false end }, Npc = { GetAllIds = function() return {} end } }")
 run("RL.questieReady = true; RL.OnQuestieReady(); RL.AvailSetShown(true)")
 

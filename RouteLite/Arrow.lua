@@ -211,6 +211,12 @@ local function ArrowFit()
   fitAge = fitAge + 1
   if not changed and fitAge < 20 then return end
   changed, fitAge = false, 0
+  if arrow.card then        -- 0.57 floating look: the frame fits the lines under the arrow, the hover card its own
+    arrow:SetHeight(math.max(92, 56 + arrow.dist:GetStringHeight() + 1 + arrow.name:GetStringHeight() + 4))
+    local h = 12 + arrow.quest:GetStringHeight() + 2 + arrow.xp:GetStringHeight() + 30
+    arrow.card:SetHeight(math.max(52, h))
+    return
+  end
   local h = 16 + arrow.name:GetStringHeight() + 2 + arrow.quest:GetStringHeight() + 2 + arrow.dist:GetStringHeight() + 26
   arrow:SetHeight(math.max(76, h))
 end
@@ -228,6 +234,7 @@ local function Update()
       else note = ("|cffffd100Timing this flight: %s|r"):format(Clock(f.elapsed)) end
     end
     Set(arrow.dist, note)
+    if arrow.xp then Set(arrow.xp, "") end
     Tint(0.5, 0.5, 0.5)
     ArrowFit()
     return
@@ -253,7 +260,12 @@ local function Update()
     return
   end
   local where = near and "|cff40ff40You are here|r" or ("%d yd"):format(math.floor(dist + 0.5))
-  if target.xp and target.xp > 0 and RL.XPText then where = where .. "   " .. RL.XPText(target.xp) end
+  local xpText = (target.xp and target.xp > 0 and RL.XPText) and RL.XPText(target.xp) or nil
+  if arrow.xp then                 -- 0.57 floating look: the distance alone under the arrow, the XP on the hover card
+    Set(arrow.xp, xpText or "")
+  elseif xpText then
+    where = where .. "   " .. xpText
+  end
   Set(arrow.dist, where)
   local sc = RL.SkinArrowColor and RL.SkinArrowColor()
   if near then Tint(0.3, 1, 0.3) elseif sc then Tint(sc[1], sc[2], sc[3]) else Tint(1, 1, 1) end
@@ -297,35 +309,54 @@ function RL.ArrowApplyTexture()
     i = i + 1
   end
   local size = tonumber(RouteLiteDB and RouteLiteDB.arrowSize) or (skinArt and 56) or TEXTURE_SIZE[path:lower()] or OTHER_SIZE
+  if arrow.card then size = math.floor(size * 1.3 + 0.5) end      -- 0.57 floating look: no window, a bigger arrow
   arrow.tex:SetSize(size, size)
   arrow.tex:ClearAllPoints()
-  arrow.tex:SetPoint("CENTER", arrow, "LEFT", 30, 0)
+  if arrow.card then arrow.tex:SetPoint("CENTER", arrow, "TOP", 0, -28)
+  else arrow.tex:SetPoint("CENTER", arrow, "LEFT", 30, 0) end
   arrow.texPath = path
 end
 
-local function EnsureArrow()
-  if arrow then return end
+-- 0.57: two looks. "float" (Jacob's pick, the default): no window, the arrow floats with the distance and the target
+-- under it, and hovering it shows a small card with the quest, the XP, Skip, Share and close. "card": the window of
+-- before. /rlite arrow look float|card, or Settings > Arrow.
+function RL.ArrowLook() return (RouteLiteDB and RouteLiteDB.arrowLook == "card") and "card" or "float" end
+
+local function SavePosition(self)
+  self:StopMovingOrSizing()
+  local p, _, rp, x, y = self:GetPoint()
+  if RouteLiteDB and type(p) == "string" then RouteLiteDB.arrowPos = { p, rp, x, y } end
+end
+
+local function AddButtons(host)
+  arrow.share = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+  arrow.share:SetSize(46, 16); arrow.share:SetText("Share"); arrow.share:SetPoint("BOTTOMRIGHT", -52, 5)   -- anchored to the bottom, so it follows when the window grows
+  arrow.share:SetScript("OnClick", function() if RL.SharePin then RL.SharePin() end end)
+  if RL.AddTooltip then
+    RL.AddTooltip(arrow.share, "Share this map pin", "Sends the map pin you have now to your party chat (raid or instance group too). Alone, the link goes into your chat box so you can send it to a friend or the guild. Whoever clicks the link gets the pin on their map.")
+  end
+  arrow.share:Hide()
+  local skip = CreateFrame("Button", nil, host, "UIPanelButtonTemplate")
+  skip:SetSize(40, 16); skip:SetText("Skip"); skip:SetPoint("BOTTOMRIGHT", -6, 5)
+  skip:SetScript("OnClick", RL.ArrowSkip)
+  if RL.AddTooltip then
+    RL.AddTooltip(skip, "Skip", "Not interested in this quest giver? Skip to the next closest one. Skipped givers come back when you change zone.")
+  end
+  arrow.skip = skip
+  -- the x turns the arrow off (the same as Menu > Direction arrow); the Menu, /rlite arrow on, the small arrow next to
+  -- Reroute in the quest window or a click on a quest line brings it back
+  if RL.AddCloseX then
+    RL.AddCloseX(host, function() RL.ArrowClose() end, "Close the arrow",
+      "Turns the direction arrow off. The small arrow next to Reroute in the quest window, a click on a quest line, Menu > Direction arrow or /rlite arrow on brings it back.")
+    arrow.closeX = host.closeX
+  end
+end
+
+local function BuildCard()
   arrow = CreateFrame("Frame", "RouteLiteArrow", UIParent, "BackdropTemplate")
   arrow:SetSize(240, 76)
-  local pos = RouteLiteDB and RouteLiteDB.arrowPos
-  if type(pos) == "table" and type(pos[1]) == "string" then
-    arrow:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
-  else
-    arrow:SetPoint("TOP", UIParent, "TOP", 0, -140)
-  end
   if RL.Style then RL.Style(arrow, 0.75) end
-  arrow:SetMovable(true); arrow:EnableMouse(true); arrow:SetClampedToScreen(true)
-  arrow:RegisterForDrag("LeftButton")
-  arrow:SetScript("OnDragStart", arrow.StartMoving)
-  arrow:SetScript("OnDragStop", function(self)
-    self:StopMovingOrSizing()
-    local p, _, rp, x, y = self:GetPoint()
-    if RouteLiteDB and type(p) == "string" then RouteLiteDB.arrowPos = { p, rp, x, y } end
-  end)
-
   arrow.tex = arrow:CreateTexture(nil, "ARTWORK")
-  RL.ArrowApplyTexture()
-
   arrow.name = arrow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   -- a travel step can be a long sentence: the name wraps instead of being cut, the two lines under it follow, and the
   -- window grows to fit (RL.ArrowFit)
@@ -335,37 +366,92 @@ local function EnsureArrow()
   arrow.quest:SetPoint("TOPLEFT", arrow.name, "BOTTOMLEFT", 0, -2); arrow.quest:SetWidth(174); arrow.quest:SetJustifyH("LEFT"); arrow.quest:SetWordWrap(true)
   arrow.dist = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   arrow.dist:SetPoint("TOPLEFT", arrow.quest, "BOTTOMLEFT", 0, -2); arrow.dist:SetWidth(174); arrow.dist:SetJustifyH("LEFT")
+  AddButtons(arrow)
+end
 
-  arrow.share = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
-  arrow.share:SetSize(46, 16); arrow.share:SetText("Share"); arrow.share:SetPoint("BOTTOMRIGHT", -52, 5)   -- anchored to the bottom, so it follows when the window grows
-  arrow.share:SetScript("OnClick", function() if RL.SharePin then RL.SharePin() end end)
-  if RL.AddTooltip then
-    RL.AddTooltip(arrow.share, "Share this map pin", "Sends the map pin you have now to your party chat (raid or instance group too). Alone, the link goes into your chat box so you can send it to a friend or the guild. Whoever clicks the link gets the pin on their map.")
+local HOVER_HOLD = 0.4          -- the card stays this long after the mouse leaves, so it can be reached
+local function BuildFloat()
+  arrow = CreateFrame("Frame", "RouteLiteArrow", UIParent)
+  arrow:SetSize(240, 92)
+  arrow.tex = arrow:CreateTexture(nil, "ARTWORK")
+  arrow.dist = arrow:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+  arrow.dist:SetPoint("TOP", arrow, "TOP", 0, -56); arrow.dist:SetWidth(240); arrow.dist:SetJustifyH("CENTER"); arrow.dist:SetWordWrap(false)
+  arrow.name = arrow:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  -- a travel step can be a long sentence: it wraps under the arrow and the frame grows (ArrowFit)
+  arrow.name:SetPoint("TOP", arrow.dist, "BOTTOM", 0, -1); arrow.name:SetWidth(240); arrow.name:SetJustifyH("CENTER"); arrow.name:SetWordWrap(true)
+  for _, fs in ipairs({ arrow.dist, arrow.name }) do        -- readable on bright ground without a window behind
+    if fs.SetShadowOffset then fs:SetShadowOffset(1, -1); fs:SetShadowColor(0, 0, 0, 1) end
   end
-  arrow.share:Hide()
-  local skip = CreateFrame("Button", nil, arrow, "UIPanelButtonTemplate")
-  skip:SetSize(40, 16); skip:SetText("Skip"); skip:SetPoint("BOTTOMRIGHT", -6, 5)
-  skip:SetScript("OnClick", RL.ArrowSkip)
-  if RL.AddTooltip then
-    RL.AddTooltip(skip, "Skip", "Not interested in this quest giver? Skip to the next closest one. Skipped givers come back when you change zone.")
-  end
+  -- the hover card: the quest, the XP, Skip, Share and close
+  local card = CreateFrame("Frame", "RouteLiteArrowCard", arrow, "BackdropTemplate")
+  card:SetSize(240, 60); card:SetPoint("TOP", arrow, "BOTTOM", 0, 2)
+  if RL.Style then RL.Style(card, 0.9) end
+  card:EnableMouse(true)
+  arrow.card = card
+  arrow.quest = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  arrow.quest:SetPoint("TOPLEFT", 10, -8); arrow.quest:SetWidth(200); arrow.quest:SetJustifyH("LEFT"); arrow.quest:SetWordWrap(true)
+  arrow.xp = card:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  arrow.xp:SetPoint("TOPLEFT", arrow.quest, "BOTTOMLEFT", 0, -2); arrow.xp:SetWidth(200); arrow.xp:SetJustifyH("LEFT")
+  AddButtons(card)
+  card:Hide()
+  arrow.hoverAt = 0
+end
 
-  -- the x turns the arrow off (the same as Menu > Direction arrow); the Menu or /rlite arrow on brings it back
-  if RL.AddCloseX then
-    RL.AddCloseX(arrow, function() RL.ArrowClose() end, "Close the arrow",
-      "Turns the direction arrow off. Menu > Direction arrow, or /rlite arrow on, brings it back.")
+function RL.ArrowHoverCheck()
+  local card = arrow and arrow.card
+  if not card then return end
+  local over = (arrow.IsMouseOver and arrow:IsMouseOver()) or (card:IsShown() and card.IsMouseOver and card:IsMouseOver())
+  local now = (GetTime and GetTime()) or 0
+  if over then
+    arrow.hoverAt = now
+    if not card:IsShown() then card:Show(); changed = true end
+  elseif card:IsShown() and now - (arrow.hoverAt or 0) > HOVER_HOLD then
+    card:Hide()
   end
+end
+
+local ticking = false
+local function EnsureArrow()
+  if arrow then return end
+  if RL.ArrowLook() == "card" then BuildCard() else BuildFloat() end
+  local pos = RouteLiteDB and RouteLiteDB.arrowPos
+  if type(pos) == "table" and type(pos[1]) == "string" then
+    arrow:SetPoint(pos[1], UIParent, pos[2] or pos[1], pos[3] or 0, pos[4] or 0)
+  else
+    arrow:SetPoint("TOP", UIParent, "TOP", 0, -140)
+  end
+  arrow:SetMovable(true); arrow:EnableMouse(true); arrow:SetClampedToScreen(true)
+  arrow:RegisterForDrag("LeftButton")
+  arrow:SetScript("OnDragStart", arrow.StartMoving)
+  arrow:SetScript("OnDragStop", SavePosition)
+  RL.ArrowApplyTexture()
+  changed = true
 
   arrow:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
     if acc < 0.05 then return end
     acc = 0
     Update()
+    RL.ArrowHoverCheck()
     local share = (RL.SharePinAvailable and RL.SharePinAvailable()) and true or false     -- only when there is a pin to share
     if arrow.share._rlShown ~= share then arrow.share._rlShown = share; arrow.share:SetShown(share) end
   end)
   arrow:Hide()
-  C_Timer.NewTicker(1.5, RL.ArrowRetarget)
+  if not ticking then ticking = true; C_Timer.NewTicker(1.5, function() RL.ArrowRetarget() end) end
+end
+
+-- switches the look at once: the old frame goes, the new one is built where the arrow was
+function RL.ArrowLookSet(look)
+  if not RouteLiteDB then return end
+  RouteLiteDB.arrowLook = (look == "card") and "card" or nil
+  if arrow then
+    arrow:Hide(); arrow:SetScript("OnUpdate", nil)
+    arrow = nil
+    EnsureArrow()
+    RL.ArrowRetarget()
+  end
+  RL.Print(RL.ArrowLook() == "card" and "Arrow look: window (the arrow with its text and buttons in a box)."
+    or "Arrow look: floating (hover the arrow for Skip, Share and close).")
 end
 
 -- Start once Questie (and so the quest index) is ready
@@ -400,6 +486,26 @@ function RL.ArrowClose()
   RL.Print("Direction arrow off. Menu > Direction arrow, or /rlite arrow on, brings it back.")
 end
 
+-- 0.57: the small arrow next to Reroute (and a click on a quest line) turns the arrow back on, and says so
+function RL.ArrowBringBack(quiet)
+  if not RouteLiteDB then return end
+  local was = Enabled()
+  RouteLiteDB.arrow = nil
+  EnsureArrow()
+  RL.ArrowRetarget()
+  if not was then
+    RL.Print("Direction arrow back on.")
+  elseif not quiet then
+    local t = target
+    if t then
+      local what = tostring(t.l1 or "your next stop"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", ""):gsub("^%s+", "")
+      RL.Print(("The arrow is on: %s."):format(what))
+    else
+      RL.Print("The arrow is on, but there is nothing to point at here right now.")
+    end
+  end
+end
+
 function RL.ArrowToggle()
   if not RouteLiteDB then return end
   RouteLiteDB.arrow = not Enabled()
@@ -415,6 +521,8 @@ function RL.ArrowCommand(arg)
     RL.Print("Quest arrow: " .. word)
   elseif word == "skip" then
     RL.ArrowSkip()
+  elseif word == "look" then
+    RL.ArrowLookSet((rest == "card" or rest == "window" or rest == "box") and "card" or "float")
   elseif word == "size" then
     local n = tonumber(rest)
     if RouteLiteDB then RouteLiteDB.arrowSize = (n and n >= 16 and n <= 128) and math.floor(n) or nil end
@@ -450,6 +558,7 @@ function RL.ArrowManual() return manual end
 
 function RL.SetManualWaypoint(map, x, y, l1, l2, watch)
   if RL.SetWaypoint then RL.SetWaypoint({ map = map, x = x, y = y }) end
+  if not Enabled() then RL.ArrowBringBack(true) end      -- 0.57: you clicked something to go to: the arrow comes back
   RL.ArrowSetManual({ map = map, x = x, y = y, l1 = l1, l2 = l2, watch = watch })
   pinWatch = watch and { map = map, x = x, y = y, watch = watch, l1 = l1 } or nil
 end
