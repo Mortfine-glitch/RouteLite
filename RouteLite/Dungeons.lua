@@ -937,10 +937,7 @@ local function EnsureFrame()
     b.lfg:SetScript("OnClick", function() if b.dungeon then RL.OpenGroupFinder(b.dungeon) end end)
     if RL.AddTooltip then RL.AddTooltip(b.lfg, "Looking For Group", "Opens the game's Group Finder so you can list a group or look for one for this dungeon.") end
     b:SetScript("OnEnter", function(self)
-      if self.tip and GameTooltip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.tip[1], 1, 0.82, 0)
-        GameTooltip:AddLine(self.tip[2], 1, 1, 1, true); GameTooltip:Show()
-      end
+      if self.tip and GameTooltip and RL.ShowRowTip then RL.ShowRowTip(self, self.tip) end
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     b:SetScript("OnClick", function(self)

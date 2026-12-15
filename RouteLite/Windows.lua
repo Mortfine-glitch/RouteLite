@@ -6,6 +6,19 @@
 -- /rlite windows reset  brings every window back to its default place (use it if one ends up off screen)
 local _, RL = ...
 
+-- 0.56.1: a row's tooltip is { title, body } or one plain string (the farm and grind spots); both show
+function RL.ShowRowTip(owner, tip)
+  if not (GameTooltip and tip) then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  if type(tip) == "table" then
+    GameTooltip:SetText(tostring(tip[1] or ""), 1, 0.82, 0)
+    if tip[2] then GameTooltip:AddLine(tostring(tip[2]), 1, 1, 1, true) end
+  else
+    GameTooltip:SetText(tostring(tip), 1, 1, 1, 1, true)
+  end
+  GameTooltip:Show()
+end
+
 local ROWS, ROWH = 14, 16
 local WIDTH = 560          -- 0.37.5: as wide as the Dungeons panel, so its lines fit the same way
 local open = {}            -- key -> window
@@ -83,10 +96,7 @@ local function Build(key, title)
     b:SetScript("OnClick", function(self) if self.onClick then self.onClick() end end)
     -- the same tooltips as in the panel (sharing, lead-ins, items, next quest)
     b:SetScript("OnEnter", function(self)
-      if self.tip and GameTooltip then
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.tip[1], 1, 0.82, 0)
-        GameTooltip:AddLine(self.tip[2], 1, 1, 1, true); GameTooltip:Show()
-      end
+      if self.tip and GameTooltip and RL.ShowRowTip then RL.ShowRowTip(self, self.tip) end
     end)
     b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
     w.rows[i] = b

@@ -113,9 +113,11 @@ function RL.ChatSetup()
     end
     if f then SetGroups(f, t.groups, t.channels) end
   end
-  local sel = G("FCF_SelectDockFrame")
-  if type(sel) == "function" then pcall(sel, main) end
+  -- 0.56.1: no more selecting the General tab from here: the chat dock then held an addon's value, and later clicks on a
+  -- chat tab (Blizzard's own code) were blocked or erred on secret chat values. A /reload clears what the setup touched.
+  if RL.ChatFilterSync then RL.ChatFilterSync() end
   RL.Print(("Chat tabs set up: General, Whispers, Guild, Party, Loot, Trade/LFG and Auctions (%d new, %d already there). Combat Log left as it was."):format(made, kept))
+  RL.Print("Type /reload once to finish: the tabs stay, and the game's chat code runs clean again.")
   return made, kept
 end
 
@@ -135,7 +137,9 @@ function RL.ChatRemove()
     for _, g in ipairs(LOOT_GROUPS) do Call("ChatFrame_AddMessageGroup", "AddMessageGroup", main, g) end
     for _, c in ipairs(TRADE_CHANNELS) do Call("ChatFrame_AddChannel", "AddChannel", main, c) end
   end
+  if RL.ChatFilterSync then RL.ChatFilterSync() end
   RL.Print(("Chat tabs: %d RouteLite tab%s closed; loot and the public channels are back in the main tab."):format(n, n == 1 and "" or "s"))
+  if n > 0 then RL.Print("Type /reload once to finish, so the game's chat code runs clean again.") end
   return n
 end
 
@@ -186,8 +190,22 @@ function RL.ChatAuctionFilter(frame, _, msg)
   return auction
 end
 
-local add = G("ChatFrame_AddMessageEventFilter")
-if type(add) == "function" then pcall(add, "CHAT_MSG_SYSTEM", RL.ChatAuctionFilter) end
+-- 0.56.1: the filter only sits in the game's chat code while an Auctions tab exists (an addon's filter there runs inside
+-- every system line); checked when you log in and after setting up or removing the tabs
+local filterOn = false
+function RL.ChatFilterSync()
+  local want = RL.ChatFindTab("Auctions") ~= nil
+  if want == filterOn then return filterOn end
+  local fn = G(want and "ChatFrame_AddMessageEventFilter" or "ChatFrame_RemoveMessageEventFilter")
+  if type(fn) == "function" and pcall(fn, "CHAT_MSG_SYSTEM", RL.ChatAuctionFilter) then filterOn = want end
+  return filterOn
+end
+function RL.ChatFilterOn() return filterOn end
+do
+  local ev = CreateFrame("Frame")
+  ev:RegisterEvent("PLAYER_ENTERING_WORLD")
+  ev:SetScript("OnEvent", function() pcall(RL.ChatFilterSync) end)
+end
 
 -- 0.53: Settings asks first
 function RL.ChatRemoveAsk()
