@@ -43,7 +43,7 @@ DOT, BIG, OTHER = nil, nil, nil
 for _, p in ipairs(Shown()) do
   if p.data.dot and p.data.id == 9601 then DOT = p elseif p.data.one and p.data.id == 9601 then BIG = p elseif p.data.id == 9602 then OTHER = p end
 end""")
-ok("drawn: dots as coloured discs, big pins as round icons in the ring", lua("DOT.dot:IsShown() and not DOT.ring:IsShown() and BIG.ring:IsShown() and BIG.icon:IsShown()") is True)
+ok("drawn: dots as coloured discs, big pins as icons on a ringed disc", lua("DOT.dot:IsShown() and not DOT.rim:IsShown() and BIG.rim:IsShown() and BIG.icon:IsShown()") is True)
 ok("   dots under the big pins", lua("DOT:GetFrameLevel() < BIG:GetFrameLevel()") is True)
 run("DOT._s.OnEnter(DOT)")
 ok("hover: the other quest's pins fade, its own stay", abs(lua("OTHER:GetAlpha()") - 0.3) < 0.01 and abs(lua("BIG:GetAlpha()") - 1) < 0.01)

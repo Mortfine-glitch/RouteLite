@@ -868,6 +868,8 @@ local function TopicBody(topic)
       "! where to pick up a quest, ? where to turn one in, dots for objectives. Off by itself while Questie runs.")
     L[#L + 1] = Toggle("   A pin for each objective", function() return F("MapPinsEach") end, function() F("MapPinsEachToggle") end,
       "A big pin where each thing to kill, click or loot is most, a dot in the quest's colour at every other spawn. Off: one pin per area.")
+    L[#L + 1] = Toggle("   Quest pins on the minimap", function() return F("MiniPinsOn") end, function() F("MiniPinsToggle") end,
+      "The same pins and dots around you on the minimap. They turn with it and fade near the edge.")
     L[#L + 1] = Choice("   Pin size", function() return F("MapPinScaleName") end, function() F("MapPinScaleCycle") end,
       "How big the quest pins and dots are on the world map.", { { "Small", "small" }, { "Normal", "normal" }, { "Large", "large" } })
     L[#L + 1] = Toggle("Zone box on the world map", function() return F("MapBoxOn") end, function() F("MapBoxToggle") end,
@@ -1000,7 +1002,7 @@ local RESET = {
   ["Guide & route"] = { db = { "maxAhead", "showXP", "dungeonMode", "guideMode", "logRoute", "logPickups" } },
   ["Quests"] = { db = { "hideBlizz", "trackerSort", "tabsMode", "lowQuests", "foreverStrict", "seasonAll", "learnGivers" }, helpers = { "timed" } },
   ["Arrow"] = { db = { "arrow", "gps", "arrowStyle", "ghostTarget" } },
-  ["World map"] = { db = { "questMap", "mapPinsEach", "mapPinScale", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
+  ["World map"] = { db = { "questMap", "mapPinsEach", "mapPinScale", "miniPins", "mapBox", "dungeonPins", "grindMap", "grindElites", "grindRange", "grindAlpha" } },
   ["XP bar"] = { db = { "xpbar", "skinXPBar" }, helpers = { "xpbar" } },
   ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
     "rareSound", "rareMap", "gear", "disenchant", "campfire", "sleepbag" } },
@@ -1781,9 +1783,9 @@ end
 
 -- 0.53: one line the first time a character logs in with RouteLite, one after an update; /rlite new says what changed
 RL.WHATS_NEW = {
-  "Quest pins like pfQuest: a big pin where each thing is most, and a dot in the quest's colour at every other spawn.",
-  "Hover a pin: the other quests' pins fade. Settings > World map > Pin size: small, normal or large.",
-  "The pins no longer blink while the map is open. /rlite pins says how many are drawn on the open map.",
+  "Quest pins on the minimap: the big pins and the spawn dots around you, in each quest's colour. They turn with it.",
+  "New pin look: WoW's own attack sword, use cog and loot bag on a dark disc ringed in the quest's colour.",
+  "Settings > World map > Quest pins on the minimap, to turn them off.",
 }
 function RL.Version()
   local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or rawget(_G, "GetAddOnMetadata")

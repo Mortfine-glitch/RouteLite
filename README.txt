@@ -1,4 +1,4 @@
-RouteLite 0.55.5  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.55.6  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,11 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.55.6   Quest pins on the minimap: the big pins, the spawn dots and the ! and ? around you, in each
+                  quest's colour. They turn with the minimap if yours turns, fade near its edge, and show the same
+                  tooltip as on the world map. New pin look on both maps: WoW's own attack sword, use cog and loot
+                  bag on a dark disc ringed in the quest's colour. Settings > World map > Quest pins on the minimap.
+
   New in 0.55.5   The quest dots and grind squares no longer fade on the world map: they are drawn at the level of
                   the map's own points of interest, so the game's map art no longer covers them.
 
