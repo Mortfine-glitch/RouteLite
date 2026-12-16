@@ -216,6 +216,101 @@ function RL.FarmLoot(link, n)
   Refresh()
 end
 
+-- ===== Loot from the loot window (0.57.1) =====
+-- On Forever the "You receive loot" and coin chat lines can be secret, and a secret line cannot be read: the window
+-- then counted nothing. Loot is now also read from the loot window (each slot you take) and coin from your money going
+-- up while you loot. When the chat line can be read too, the same item or coin is counted once (matched within 3 s).
+local function Clock() return (GetTime and GetTime()) or Now() end
+local recent = {}
+local SAME = 3
+
+-- true when this loot is new; false when the other source already counted it
+local function Fresh(kind, key, n, src)
+  local now = Clock()
+  for i = #recent, 1, -1 do
+    local r = recent[i]
+    if now - r.t > SAME then table.remove(recent, i)
+    elseif r.kind == kind and r.key == key and r.n == n and r.src ~= src then
+      table.remove(recent, i)
+      return false
+    end
+  end
+  recent[#recent + 1] = { kind = kind, key = key, n = n, src = src, t = now }
+  return true
+end
+
+local function ItemKey(link)
+  return tonumber(link) or tonumber(tostring(link):match("item:(%d+)")) or tostring(link)
+end
+
+function RL.FarmLootFrom(link, n, src)
+  local f = DB()
+  if not (f and f.s.start and link) then return end
+  n = n or 1
+  if Fresh("item", ItemKey(link), n, src) then RL.FarmLoot(link, n) end
+end
+
+function RL.FarmCoinFrom(c, src)
+  local f = DB()
+  c = math.floor(tonumber(c) or 0)
+  if not (f and f.s.start and c > 0) then return end
+  if Fresh("coin", "coin", c, src) then f.s.cash = f.s.cash + c; Refresh() end
+end
+
+local slots = {}          -- slot -> { link, n } while a loot window is open
+local looting, closedAt, moneyBase = false, nil, nil
+
+local function Money()
+  if not GetMoney then return nil end
+  local ok, m = pcall(GetMoney)
+  if ok and Readable(m) and type(m) == "number" then return m end
+  return nil
+end
+
+-- what each slot holds, read when the window opens (autoloot takes the slots right after)
+function RL.FarmLootReady()
+  looting, closedAt = true, nil
+  moneyBase = moneyBase or Money()
+  if not (GetNumLootItems and GetLootSlotLink) then return end
+  local okN, n = pcall(GetNumLootItems)
+  if not (okN and Readable(n) and type(n) == "number") then return end
+  for slot = 1, n do
+    local okL, link = pcall(GetLootSlotLink, slot)
+    if okL and Readable(link) and type(link) == "string" and link:find("item:") then
+      local qty = 1
+      if GetLootSlotInfo then
+        local okI, _, _, q = pcall(GetLootSlotInfo, slot)
+        if okI and Readable(q) and tonumber(q) and tonumber(q) > 0 then qty = tonumber(q) end
+      end
+      slots[slot] = { link, qty }
+    end
+  end
+end
+
+-- you took a slot: its item counts
+function RL.FarmLootSlotCleared(slot)
+  if not Readable(slot) then return end
+  local e = slots[slot]
+  slots[slot] = nil
+  if e then RL.FarmLootFrom(e[1], e[2], "window") end
+end
+
+function RL.FarmLootClosed()
+  looting, closedAt = false, Clock()
+  slots = {}
+end
+
+-- money that came in while looting (or just after the window closed) is looted coin
+function RL.FarmMoneyChanged()
+  local m = Money()
+  if not m then return end
+  local base = moneyBase
+  moneyBase = m
+  if not base then return end
+  if not (looting or (closedAt and Clock() - closedAt <= SAME)) then return end
+  if m > base then RL.FarmCoinFrom(m - base, "window") end
+end
+
 -- items the game had not loaded yet when they were looted
 function RL.FarmRetryPending()
   local f = DB()
@@ -602,10 +697,17 @@ end
 ev:SetScript("OnEvent", function(_, e, a1, a2, a3)
   if e == "CHAT_MSG_LOOT" then
     local link, n = RL.FarmParseLoot(a1)
-    if link then RL.FarmLoot(link, n) end
+    if link then RL.FarmLootFrom(link, n, "chat") end
   elseif e == "CHAT_MSG_MONEY" then
-    local f = DB()
-    if f and f.s.start then f.s.cash = f.s.cash + RL.FarmParseMoney(a1); Refresh() end
+    RL.FarmCoinFrom(RL.FarmParseMoney(a1), "chat")
+  elseif e == "LOOT_READY" or e == "LOOT_OPENED" then
+    RL.FarmLootReady()
+  elseif e == "LOOT_SLOT_CLEARED" then
+    RL.FarmLootSlotCleared(a1)
+  elseif e == "LOOT_CLOSED" then
+    RL.FarmLootClosed()
+  elseif e == "PLAYER_MONEY" then
+    RL.FarmMoneyChanged()
   elseif e == "QUEST_TURNED_IN" then
     local f = DB()
     if f and f.s.start and Readable(a3) and tonumber(a3) then f.s.quest = f.s.quest + tonumber(a3); Refresh() end
@@ -615,6 +717,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3)
     local zone = Readable(a1) and type(a1) == "string" and a1:match(ResetPattern())
     if zone then RL.FarmReset(zone) end
   elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
+    moneyBase = Money() or moneyBase
     Instance()
   elseif e == "GET_ITEM_INFO_RECEIVED" then
     RL.FarmRetryPending()
@@ -628,6 +731,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3)
 end)
 for _, e in ipairs({ "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "PLAYER_XP_UPDATE", "PLAYER_LEVEL_UP",
   "CHAT_MSG_SYSTEM", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "GET_ITEM_INFO_RECEIVED",
-  "UNIT_COMBAT", "PLAYER_TARGET_CHANGED", "UNIT_DIED" }) do
+  "UNIT_COMBAT", "PLAYER_TARGET_CHANGED", "UNIT_DIED",
+  "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_MONEY" }) do
   pcall(ev.RegisterEvent, ev, e)
 end

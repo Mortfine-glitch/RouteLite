@@ -2,7 +2,7 @@
 ## Title: RouteLite
 ## Notes: Leveling guide, arrow, quest tracker and route planner for WoW Forever, plus dungeons, gold farming and auction house tools. Quest data built in (from QuestieDB, GPLv3): no other addon needed.
 ## Author: You
-## Version: 0.57.0
+## Version: 0.57.1
 ## OptionalDeps: Questie
 ## SavedVariables: RouteLiteMarketDB
 ## SavedVariablesPerCharacter: RouteLiteDB
