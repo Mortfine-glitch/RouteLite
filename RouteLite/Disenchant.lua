@@ -3,6 +3,8 @@
 -- chance, and a warning when your Enchanting skill is too low for the item.
 -- The table is the 1.12 disenchant table by item level (game data, written out here by hand; no other addon's code).
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 -- item ids
 local DUST = { strange = 10940, soul = 11083, vision = 11137, dream = 11176, illusion = 16204 }

@@ -68,7 +68,7 @@ ok("Settings > Helpers lists the disenchant results", "Disenchant results on too
 
 print("=== menu ===")
 run("for _, f in ipairs(FRAMES) do if f._text == 'Menu' and f._s.OnClick then MENUBTN = f end end; MENUBTN._s.OnClick(MENUBTN)")
-ok("the Menu's windows are rows, not panel buttons", lua("(function() local n = 0 for _, r in ipairs(RouteLiteMenu.rows or {}) do if r.Left == nil and r.dot then n = n + 1 end end return n end)()") == 10)
+ok("the Menu's windows are rows, not panel buttons", lua("(function() local n = 0 for _, r in ipairs(RouteLiteMenu.rows or {}) do if r.Left == nil and r.dot then n = n + 1 end end return n end)()") == 9)   # 0.57.1: Hero Book row removed
 run("RL.MarketRealm().lastFull = NOW - 5 * 60; RL.MenuRefresh()")
 ok("   the Market row says when it was scanned", "5 min ago" in lua("(function() for _, r in ipairs(RouteLiteMenu.rows) do if r:GetText() == 'Market (AH prices)' then return r.hint:GetText() end end end)()"))
 

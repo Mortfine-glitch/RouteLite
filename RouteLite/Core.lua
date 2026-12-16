@@ -639,10 +639,6 @@ local function BuildMenu()
   button("Calculator", "Calculator",
     "A small calculator: type or click a sum, Enter for the result. /rlite calc 12*(3+4) answers in chat.",
     openOnly(RL.CalcFrame, function() if RL.CalcToggle then RL.CalcToggle() end end), true)
-  button("Hero Book", "Hero Book",
-    "A short adventure in which you are the hero: read a page, pick what you do, roll the dice when it gets risky. It saves on every page, so close it whenever your craft is done.",
-    openOnly(RL.HeroBookFrame, function() if RL.HeroBookToggle then RL.HeroBookToggle() end end), true,
-    function() return RL.HeroBookHint and RL.HeroBookHint() or "" end)
 
   -- 0.41: everything below moved to the Settings window. The buttons are still built (and kept up to date) but the
   -- Menu no longer shows them: it is only the windows you open.
@@ -972,8 +968,6 @@ local function TopicBody(topic)
       "The full skins (Forge to Goblin) bring their own lettering. Off: every window keeps the game's font.")
     L[#L + 1] = Toggle("Flat buttons", function() return F("ButtonsFlat") end, function() F("ButtonLookToggle") end,
       "The clean look: flat buttons in the skin's colours. Off: the game's own red buttons.")
-    L[#L + 1] = Toggle("Hero Book pictures", function() return F("HeroBookPictures") end, function() F("HeroBookPicturesToggle") end,
-      "Book covers on the Hero Book's shelf and a picture at the start of each chapter. Off: text only.")
     L[#L + 1] = Section("Windows")
     L[#L + 1] = Action("Put windows back", function() F("WindowsReset") end, "Moves every RouteLite window back to its usual place.", "Reset")
     L[#L + 1] = Note("|cff9d9d9dSizes: /rlite size [window] N, or the corner grip of each window.|r")
@@ -1013,7 +1007,7 @@ local RESET = {
   ["Helpers"] = { db = { "goldSkin" }, helpers = { "tips", "giver", "plates", "sell", "repair", "restock", "warn", "rares",
     "rareSound", "rareMap", "gear", "disenchant", "campfire", "sleepbag" } },
   ["Market"] = { db = { "chartStyle", "chartVol", "chartAvg", "chartBand", "chartDays", "marketSpark" }, helpers = { "ahtips", "ahsell" } },
-  ["Look"] = { db = { "skinFont", "buttonLook", "heroPictures" } },
+  ["Look"] = { db = { "skinFont", "buttonLook" } },
   ["Advanced"] = { db = { "allQuests" } },
 }
 RL.SETTINGS_RESET = RESET
@@ -1546,8 +1540,6 @@ RL.WINDOW_HELP = {
   farm = { "Farm and gold", "What this farming session brings in, and gold per hour.",
     "Start, pause or start a new session at the top. Prices: your scans, else a vendor's." },
   calc = { "Calculator", "Type or click a sum, Enter for the result.", "In chat: /rlite calc 12*(3+4)" },
-  herobook = { "Hero Book", "Short adventures where you are the hero, book after book. Read the page, then pick what you do.",
-    "A check: a d20 plus your bonus must reach the number shown. Hover a choice for your chance. Every roll is explained." },
   settings = { "Settings", "Every setting, by topic on the left. Search finds a setting in any topic.",
     "Hover a line for what it does. Reset this page (at the bottom) puts a topic back as it was at install." },
   charts = { "Market charts", "Every item you priced. Click one for its week.",
@@ -1765,7 +1757,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
 end)
 
 -- 0.52: /rlite help shows the common commands; /rlite help all every one
-RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | book [new|shelf|pictures|reset] | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|look float|card|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|look float|card|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
 RL.HELP_SHORT = {
   "/rlite - the RouteLite menu",
   "/rlite settings - every setting, by topic",
@@ -1878,7 +1870,7 @@ SlashCmdList.ROUTELITE = function(msg)
   elseif cmd == "chain" then
     if RL.ChainCommand then RL.ChainCommand(arg) else NotReady("quest chains") end
   elseif cmd == "book" or cmd == "herobook" or cmd == "game" then
-    if RL.HeroBookCommand then RL.HeroBookCommand(arg) else NotReady("Hero Book") end
+    RL.Print("The Hero Book has left RouteLite: it is becoming a game of its own.")
   elseif cmd == "size" or cmd == "scale" then
     if RL.SizeCommand then RL.SizeCommand(arg) else NotReady("window sizes") end
   elseif cmd == "settings" or cmd == "options" or cmd == "config" then

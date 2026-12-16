@@ -34,7 +34,7 @@ for _, e in ipairs({
   { RouteLiteFrame, "guide" }, { RouteLiteTracker, "suivi" }, { RouteLiteAvailFrame, "liste des quetes" },
   { RouteLiteZones, "zones" }, { RouteLiteDungeons, "donjons" }, { RouteLitePlaces, "lieux" },
   { RouteLiteTrain, "entrainement" }, { RouteLiteMenu, "menu" }, { RouteLiteArrow, "fleche" }, { RouteLiteConfirm, "question" }, { RouteLiteCalc, "calculatrice" }, { RouteLiteFarm, "farm" },
-  { RouteLiteCallout, "encadre" }, { RouteLiteSkins, "skins" }, { RouteLiteHeroBook, "hero book" },
+  { RouteLiteCallout, "encadre" }, { RouteLiteSkins, "skins" }
 }) do if e[1] then walk(e[1], e[2]) end end
 -- les rangees des listes : leur texte est un enfant du bouton de rangee
 for _, f in ipairs(FRAMES) do
@@ -60,7 +60,7 @@ for _, f in ipairs(FRAMES) do
     local wname
     for _, e in ipairs({ { RouteLiteFrame, "guide" }, { RouteLiteTracker, "suivi" }, { RouteLiteAvailFrame, "liste des quetes" },
       { RouteLiteZones, "zones" }, { RouteLiteDungeons, "donjons" }, { RouteLitePlaces, "lieux" },
-      { RouteLiteTrain, "entrainement" }, { RouteLiteMenu, "menu" }, { RouteLiteArrow, "fleche" }, { RouteLiteConfirm, "question" }, { RouteLiteCalc, "calculatrice" }, { RouteLiteSkins, "skins" }, { RouteLiteHeroBook, "hero book" }, { RouteLiteFarm, "farm" } }) do
+      { RouteLiteTrain, "entrainement" }, { RouteLiteMenu, "menu" }, { RouteLiteArrow, "fleche" }, { RouteLiteConfirm, "question" }, { RouteLiteCalc, "calculatrice" }, { RouteLiteSkins, "skins" }, { RouteLiteFarm, "farm" } }) do
       if f._parent == e[1] then wname = e[2] end
     end
     if wname then REPORT[#REPORT + 1] = { win = wname, text = strip(f._text), width = f._w - 8, wrap = false, font = "GameFontNormal", button = true } end

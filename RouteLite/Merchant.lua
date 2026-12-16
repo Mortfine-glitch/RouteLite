@@ -2,6 +2,8 @@
 -- your restock list (/rlite restock). Each part has its own line in the Helpers window; Shift held skips all three.
 -- One line in chat says what was done. Ideas from Polestar (GPLv3); the code is RouteLite's own.
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 -- 0.56.1: a secret value reads as nil (the old "X and Y(v) or v" handed the secret straight back)
 local function Readable(v) if RL.HelperReadable then return RL.HelperReadable(v) end; return v end

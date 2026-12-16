@@ -1,4 +1,4 @@
-RouteLite 0.57.0  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.57.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,15 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.57.1   Farm and gold counts your loot again. On Forever the "You receive loot" and coin lines in chat
+                  can be hidden from addons, and the window then counted no items and no coin. It now reads what
+                  you take from the loot window and the coin you pick up, so items, coin, gold per hour and Best
+                  loot fill in again. Quest rewards still count from chat when it can be read; nothing counts twice.
+                  Fixes the Farm.lua:107 error on every loot (the Forever client names an item lookup differently),
+                  which also left item names and prices blank in Market, Restock, Disenchant and quest item tips.
+                  The Hero Book has left RouteLite: it is becoming a game of its own (Menu > Extras and
+                  /rlite book no longer open it). The addon is about 0.8 MB smaller.
+
   New in 0.57.0   Previews. In "Where do you want to quest?", click a zone to see its quests in a window of its
                   own: the quests of your log there, the ones ready to pick up (with XP, or "hard"), the ones that
                   open at a higher level, and the later steps of chains (folded). Click a quest for a waypoint to
