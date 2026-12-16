@@ -78,6 +78,12 @@ run("ERR = nil; local ok, e = pcall(function() RL.FarmLootReady(); RL.FarmLootSl
 ok("secret loot slots are skipped without an error", lua("ERR") is None and lua("RL.FarmDB().s.count") == 10)
 run("issecretvalue = nil")
 
+# the Forever client has no global GetItemInfo: C_Item.GetItemInfo is used (BugSack: Farm.lua:107 call a nil value)
+run("SAVED_GII = GetItemInfo; C_Item = C_Item or {}; C_Item.GetItemInfo = SAVED_GII; GetItemInfo = nil; RL.FarmStart(); TIME = 1000")
+run("ERR = nil; local ok, e = pcall(function() RL.FarmLoot('|Hitem:3712|h[Turtle Meat]|h', 2) end); ERR = not ok and tostring(e) or nil")
+ok("no global GetItemInfo: loot still counts, no error", lua("ERR") is None and lua("RL.FarmDB().s.count") == 12, lua("ERR"))
+run("GetItemInfo = SAVED_GII")
+
 # the Hero Book left RouteLite (it becomes a game of its own)
 import os
 ok("no Hero Book files in the addon", not any(f.startswith("Hero") for f in os.listdir(ADDON)) and not os.path.isdir(os.path.join(ADDON, "Media", "HeroBook")))

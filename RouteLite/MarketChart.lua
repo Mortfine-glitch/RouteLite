@@ -3,6 +3,8 @@
 -- "RouteLite" tab at the bottom of the auction house window (with the scan buttons), and in a window of its own
 -- (Menu > Market > Charts, or /rlite market chart). Drawn with plain textures: no web page needed.
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 local DAYS = 7
 local ROWH = 16

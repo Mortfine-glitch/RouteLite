@@ -9,6 +9,8 @@
 --     RouteLite-Market.html reads to draw a chart of every item. /rlite market export gives the same as text to copy.
 -- Menu > Market, or /rlite market [scan|category|export|chart]. 0.41: a RouteLite tab in the auction house window\n-- (MarketChart.lua) with the scans, the item list and a chart of each item's week.
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 local DAYS = 7
 local BATCH = 1000                 -- auctions read per frame during a full scan, so the game never freezes long

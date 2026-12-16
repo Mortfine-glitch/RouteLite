@@ -2,6 +2,8 @@
 -- blended with what YOU looted from that mob once you have about 50 kills of it), the best spots for gold or for one
 -- item, a goal ("20 Silk Cloth") with a countdown, and the farm planner window: "What do you want to farm today?"
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 local BLEND_KILLS = 50             -- your own loot counts fully after this many kills of a mob
 local DEFAULT_KPH = 50             -- kills per hour when RouteLite has not seen you farm yet

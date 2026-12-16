@@ -5,6 +5,8 @@
 -- Ideas from Polestar (GPLv3); the code is RouteLite's own. Every read of a unit can be a "secret" value on Forever:
 -- such a unit is passed over.
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 -- 0.56.1: a secret value reads as nil (the old "X and Y(v) or v" handed the secret straight back)
 local function Readable(v) if RL.HelperReadable then return RL.HelperReadable(v) end; return v end

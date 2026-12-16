@@ -13,6 +13,8 @@
 -- C_TooltipInfo.GetTrainerService) are the ones the Forever client offers to addons; the way they are read was checked
 -- against the MIT-licensed addon "What Can I Train" (no code copied).
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 -- Weapon skills are taught by weapon masters, not by the class trainer: listed apart, not counted in "train now".
 local WEAPON_SPELLS = {

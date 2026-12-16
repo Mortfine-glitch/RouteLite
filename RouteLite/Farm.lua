@@ -6,6 +6,8 @@
 --   Instances: how many you entered in the last hour (5 per hour) and in the last day (30 per day), and when a slot frees.
 -- Menu > Farm and gold, or /rlite farm [start|pause|new|prices ah|vendor|report].
 local _, RL = ...
+-- 0.57.1: the Forever client has no global GetItemInfo (only C_Item.GetItemInfo)
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
 local HOUR, DAY = 3600, 86400
 local PER_HOUR, PER_DAY = 5, 30
