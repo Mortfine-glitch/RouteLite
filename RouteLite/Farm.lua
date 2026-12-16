@@ -262,7 +262,7 @@ end
 local slots = {}          -- slot -> { link, n } while a loot window is open
 local looting, closedAt, moneyBase = false, nil, nil
 
-local function Money()
+local function PlayerMoney()
   if not GetMoney then return nil end
   local ok, m = pcall(GetMoney)
   if ok and Readable(m) and type(m) == "number" then return m end
@@ -272,7 +272,7 @@ end
 -- what each slot holds, read when the window opens (autoloot takes the slots right after)
 function RL.FarmLootReady()
   looting, closedAt = true, nil
-  moneyBase = moneyBase or Money()
+  moneyBase = moneyBase or PlayerMoney()
   if not (GetNumLootItems and GetLootSlotLink) then return end
   local okN, n = pcall(GetNumLootItems)
   if not (okN and Readable(n) and type(n) == "number") then return end
@@ -304,7 +304,7 @@ end
 
 -- money that came in while looting (or just after the window closed) is looted coin
 function RL.FarmMoneyChanged()
-  local m = Money()
+  local m = PlayerMoney()
   if not m then return end
   local base = moneyBase
   moneyBase = m
@@ -719,7 +719,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3)
     local zone = Readable(a1) and type(a1) == "string" and a1:match(ResetPattern())
     if zone then RL.FarmReset(zone) end
   elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
-    moneyBase = Money() or moneyBase
+    moneyBase = PlayerMoney() or moneyBase
     Instance()
   elseif e == "GET_ITEM_INFO_RECEIVED" then
     RL.FarmRetryPending()
