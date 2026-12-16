@@ -43,8 +43,6 @@ run("RL.CalcToggle()")
 ok("la calculatrice a sa poignee", lua("RouteLiteCalc._rlGrip ~= nil") == True)
 run("RL.SetWindowScale('calc', 0.8)")
 ok("   elle se regle seule, le bloc ne bouge pas", lua("RouteLiteCalc:GetScale()") == 0.8 and lua("RouteLiteFrame:GetScale()") == 1)
-run("RL.HeroBookToggle()")
-ok("le Hero Book aussi (0.55, a la place de Sky Raid)", lua("RouteLiteHeroBook._rlGrip ~= nil") == True)
 ok("la liste des quetes (dans le bloc) n'a pas de poignee a elle", lua("RouteLiteAvailFrame._rlGrip == nil") == True)
 
 print()

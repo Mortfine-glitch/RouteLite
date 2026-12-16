@@ -2,8 +2,7 @@
 
 An all-in-one helper for **World of Warcraft: Forever** (Interface 16001), Horde and Alliance. It levels you with a
 step-by-step guide, an arrow and its own quest tracker, plans the best route around you or across zones, shows
-dungeons with their quests and maps, helps you farm gold and read the auction house, and has a few extras such as a
-pick-your-path Hero Book.
+dungeons with their quests and maps, helps you farm gold and read the auction house, and has a calculator.
 
 One addon, nothing else needed: the quest, NPC, item and mob data for Forever is built in. You do not need Questie
 or QuestieDB (if you run Questie, RouteLite uses its icons).
@@ -49,7 +48,7 @@ What changed in each version: `README.txt` in the zip ("New in ..."), the releas
 
 **Look and extras**
 - Colour skins and full skins with their own frames, lettering and arrow; resizable windows; chat tab setup.
-- A calculator and the Hero Book, a solo pick-your-path adventure with dice-rule fights (books I and II).
+- A calculator.
 
 The full list, with every setting and command: `/rlite help all` in game.
 
@@ -70,7 +69,6 @@ The full list, with every setting and command: `/rlite help all` in game.
 - Mob levels, loot, quest rewards and bosses: the CMaNGOS Classic-DB, GPLv3.
 - Dungeon map positions and the pictures in `RouteLite/Media/DJ`: Dungeon Journal by Exehn, used with the author's
   permission.
-- Hero Book rules: SRD 5.2.1 (CC-BY-4.0). Hero Book pictures by Jacob.
 - Fonts: SIL Open Font License.
 
 Details and licences: `RouteLite/Data/CREDITS.txt`, `RouteLite/Media/DJ/CREDITS.txt`,

@@ -77,4 +77,11 @@ run("RL.FarmStart(); TIME = 900; GetLootSlotLink = function() return SECRET end"
 run("ERR = nil; local ok, e = pcall(function() RL.FarmLootReady(); RL.FarmLootSlotCleared(1); RL.FarmLootSlotCleared(SECRET) end); ERR = not ok and tostring(e) or nil")
 ok("secret loot slots are skipped without an error", lua("ERR") is None and lua("RL.FarmDB().s.count") == 10)
 run("issecretvalue = nil")
+
+# the Hero Book left RouteLite (it becomes a game of its own)
+import os
+ok("no Hero Book files in the addon", not any(f.startswith("Hero") for f in os.listdir(ADDON)) and not os.path.isdir(os.path.join(ADDON, "Media", "HeroBook")))
+ok("no Hero Book row in the Menu", "Hero Book" not in open(os.path.join(ADDON, "Core.lua")).read().split("The Hero Book has left")[0])
+run("OUT = {}; RL.Print = function(m) OUT[#OUT + 1] = tostring(m) end; SlashCmdList.ROUTELITE('book')")
+ok("/rlite book says the Hero Book left", "game of its own" in (lua("table.concat(OUT, ' ')") or ""))
 summary()

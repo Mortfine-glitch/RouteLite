@@ -87,11 +87,3 @@ FullGuide.lua (0.51) is the optional full leveling guide (Settings > Guide & rou
 (https://github.com/ayanverse-io/vanilla-1-60-guidelime), MIT licence (copy in Guidelime1-60-LICENSE.txt). Quest names
 come from RouteLite's own quest data. Horde follows when its authors publish it.
 
-Hero Book (0.55): HeroRules.lua includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by Wizards
-of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is licensed under the Creative Commons
-Attribution 4.0 International License, available at https://creativecommons.org/licenses/by/4.0/legalcode. Used: the
-ability scores and modifiers, ability checks with advantage and disadvantage, Armor Class, hit points and hit dice,
-weapon and spell damage, critical hits, short and long rests, and parts of the Fighter, Wizard and Rogue classes at
-levels 1 to 3. Changed: the rules are cut down for one hero in a book, hit points are doubled, and the monsters are
-adapted from SRD stat blocks and made lighter. The setting (the Ember Coast), the story (The Lantern Mine), its
-places, people and items are RouteLite's own. No Wizards of the Coast setting, name or logo is used.

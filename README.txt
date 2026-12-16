@@ -20,6 +20,8 @@ WHAT YOU GET
                   can be hidden from addons, and the window then counted no items and no coin. It now reads what
                   you take from the loot window and the coin you pick up, so items, coin, gold per hour and Best
                   loot fill in again. Quest rewards still count from chat when it can be read; nothing counts twice.
+                  The Hero Book has left RouteLite: it is becoming a game of its own (Menu > Extras and
+                  /rlite book no longer open it). The addon is about 0.8 MB smaller.
 
   New in 0.57.0   Previews. In "Where do you want to quest?", click a zone to see its quests in a window of its
                   own: the quests of your log there, the ones ready to pick up (with XP, or "hard"), the ones that

@@ -72,10 +72,6 @@ Arrow.lua
 Calc.lua
 Farm.lua
 Gold.lua
-HeroRules.lua
-HeroStory.lua
-HeroStory2.lua
-HeroBook.lua
 Helpers.lua
 Camp.lua
 QuestTips.lua
