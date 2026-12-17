@@ -12,7 +12,7 @@ Minimap button
   Drag it around the minimap; /gfc minimap hides or shows it.
 
 Farm and gold
-  /gfc farm         the farm bar: gold per hour, gold earned, kills and time, with Start/Pause, New session and x.
+  /gfc farm         the farm bar: gold per hour, gold earned and time, with Start/Pause, New session and x.
                     Click the bar and the full window drops down under it (click again to fold it up); drag the
                     bar to move both, the grip in the window's corner sizes both. Hover the folded bar for a summary.
   /gfc farm full    the bar with its window open: session time, zone, mobs killed, items looted, coin looted, quest gold, item

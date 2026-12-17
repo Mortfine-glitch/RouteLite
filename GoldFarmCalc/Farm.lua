@@ -12,7 +12,7 @@ local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.G
 local HOUR, DAY = 3600, 86400
 local PER_HOUR, PER_DAY = 5, 30
 local TOP = 8
-local W = 340          -- the bar and the window that drops down under it share this width
+local W = 250          -- the bar and the window that drops down under it share this width
 
 local function Now() return (time or os.time)() end
 
@@ -452,7 +452,7 @@ function GF.FarmLines()
   local xp = "-"
   if xph > 0 and UnitXPMax then
     local left = math.max(0, (UnitXPMax("player") or 0) - (UnitXP("player") or 0))
-    xp = ("%.1fk, level in %s"):format(xph / 1000, Clock(left / xph * HOUR))
+    xp = ("%.1fk (lvl %s)"):format(xph / 1000, Clock(left / xph * HOUR))
   end
   add("xph", xp)
   local hour, day, free = GF.FarmInstances()
@@ -489,7 +489,7 @@ function Refresh()
     local e, r = top[i], frame.top[i]
     if e then
       local color = (QUALITY[e.q or 1] or QUALITY[1])[2]
-      r.label:SetText(("|cff%s%s|r x%d"):format(color, Short(e.name or "?", 19), e.n))
+      r.label:SetText(("|cff%s%s|r x%d"):format(color, Short(e.name or "?", 16), e.n))
       r.value:SetText(Money(e.v) .. (e.src == "ah" and " |cff66bbffAH|r" or " |cff9d9d9dV|r"))
     else
       r.label:SetText(i == 1 and "|cff9d9d9dNothing looted yet.|r" or ""); r.value:SetText("")
@@ -503,9 +503,9 @@ GF.FarmRefresh = function() Refresh() end
 local function Line(y)
   local r = {}
   r.label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.label:SetPoint("TOPLEFT", 12, y); r.label:SetWidth(150); r.label:SetJustifyH("LEFT"); r.label:SetWordWrap(false)
+  r.label:SetPoint("TOPLEFT", 12, y); r.label:SetWidth(118); r.label:SetJustifyH("LEFT"); r.label:SetWordWrap(false)
   r.value = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.value:SetPoint("TOPRIGHT", -12, y); r.value:SetWidth(W - 24 - 150 + 40); r.value:SetJustifyH("RIGHT"); r.value:SetWordWrap(false)
+  r.value:SetPoint("TOPRIGHT", -12, y); r.value:SetWidth(118); r.value:SetJustifyH("RIGHT"); r.value:SetWordWrap(false)
   return r
 end
 
@@ -589,14 +589,23 @@ local ICON = {
   reset = "Interface\\TimeManager\\ResetButton",
 }
 
+-- compact money for the bar: whole gold from 1g up, else silver, else copper
+local function MoneyShort(c)
+  c = math.floor(tonumber(c) or 0)
+  if c >= 10000 then return ("|cffffd100%dg|r"):format(math.floor(c / 10000)) end
+  if c >= 100 then return ("|cffc7c7cf%ds|r"):format(math.floor(c / 100)) end
+  return ("|cffeda55f%dc|r"):format(math.max(0, c))
+end
+
+-- the bar's line, kept short: the dot (green running, orange paused), gold per hour, total, time.
+-- Kills and the rest are in the window and the bar's tooltip.
 function GF.FarmBarText()
   local f = DB()
   if not f then return "" end
   local s, t = f.s, GF.FarmElapsed()
   local dot = s.start and "|cff40ff40*|r" or (t > 0 and "|cffff9933*|r" or "|cff9d9d9d*|r")
   local total = GF.FarmTotal()
-  return ("%s %s|cffffd100/h|r  %s  %s kill%s  |cff9d9d9d%s|r"):format(dot, Money(GF.FarmPerHour(total)), Money(total),
-    tostring(s.mobs), s.mobs == 1 and "" or "s", Clock(t) .. (s.start and "" or (t > 0 and " paused" or "")))
+  return ("%s %s|cffffd100/h|r  %s  |cff9d9d9d%s|r"):format(dot, MoneyShort(GF.FarmPerHour(total)), MoneyShort(total), Clock(t))
 end
 
 function GF.FarmNewAsk()
@@ -611,7 +620,7 @@ local function BarTip(self)
   if not GameTooltip or (frame and frame:IsShown()) then return end   -- the window is open: it already says all this
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
   GameTooltip:AddLine("Farm and gold")
-  local keep = { cash = true, quest = true, items = true, xph = true, zone = true, hour = true, day = true, count = true }
+  local keep = { mobs = true, cash = true, quest = true, items = true, xph = true, zone = true, hour = true, day = true, count = true }
   for _, l in ipairs(GF.FarmLines()) do
     if keep[l[1]] then GameTooltip:AddDoubleLine(l[2]:gsub("^%s+", ""), l[3], 0.8, 0.8, 0.8, 1, 1, 1) end
   end
