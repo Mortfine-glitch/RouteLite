@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.3.0
+Gold Farm & Calculator 1.4.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -37,7 +37,21 @@ Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
   the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
   Built for Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
   and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
-  Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB, GPLv3 (Data/CREDITS.txt).
+  Settings > Bar & minimap (also the size of a route spot, 6-20 px). Data: CMaNGOS Classic-DB and QuestieDB, GPLv3 (Data/CREDITS.txt).
+
+Routes (Menu > Routes, or /gfc route): herb and ore loops
+  Pick Mining, Herbs or Both. Every zone with spots you can gather at your skill (read from your skills; set it by
+  hand with /gfc route skill mining|herbalism N) is listed with its spot count, how long a lap takes and gold an
+  hour at Auctionator prices (vendor without it), best first. Hover a zone: the lap time on foot and at 30%, 40%,
+  60% and 100% speed. The speed button (top right) sets yours for the list. A lap is the shortest loop through the
+  spots (nearest spot first, then shortened) plus 5 seconds at each node; gold an hour counts how often a spot
+  really has a node up (the game's spawn pools).
+  Click a zone to see its loop. Start route: the loop is drawn on the world map and the minimap (cut to its edge,
+  spots as hollow rings so the game's Find Minerals / Find Herbs dot shows inside when a node is really there;
+  round or square), the game's waypoint points at the next spot, it moves on when you get there, and the farm bar
+  shows Node 7/47 (tick boxes on the Routes page: route on the world map, route on the minimap). /gfc route skip
+  goes to the next one, /gfc route stop ends it. Spots: every herb and ore node of
+  the open world in the CMaNGOS Classic-DB, placed on the maps with QuestieDB (Data/CREDITS.txt).
 
 XP bar (Menu > Settings > XP bar, or /gfc xp)
   On the game's own XP bar (never hidden or changed): a green part for the quests ready to turn in, and a line of
@@ -82,6 +96,10 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.4.0
+    Routes: herb and ore loops for every zone, ranked by gold an hour at your skill, with lap times on foot and at
+    30, 40, 60 and 100% speed. Start one and the loop is drawn on the world map and the minimap, a waypoint points
+    at the next spot and the bar counts them.
   New in 1.3.0
     Where to farm finds far more: the items mobs drop in the game's database (about 1,000 instead of 474; random
     green and better gear is left out, it is pure luck), so essences, elemental drops, gems, ores and herbs that mobs drop, patterns, recipes and plans now show up. Typing drops down a list of
