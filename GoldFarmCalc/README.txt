@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.5.0
+Gold Farm & Calculator 1.5.1
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -98,6 +98,11 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.5.1
+    Each character keeps its own route, Where to farm pins, running session and skill settings, even when the game
+    hands it another character's saved settings; switching back brings yours back. The History shows the character
+    you are on by default (the button at the top goes through your other characters, then all of them).
+    New session also takes the route and the Where to farm spawn pins off.
   New in 1.5.0
     Fishing routes: a Fishing tab on the Routes page with every pool spot (schools, Floating Wreckage, Floating Debris,
     Oil Spill, eel swarms), each pool's catches and what they give, and the time spent fishing it.

@@ -2,7 +2,7 @@
 # does: reads the version from GoldFarmCalc/GoldFarmCalc.toc, and when no release has it yet (tag goldfarmcalc-vX.Y.Z)
 # builds the zip, takes the version's "New in ..." block from GoldFarmCalc/README.txt as the notes, creates the release,
 # then posts the news to Discord with a preview image (.github/media/goldfarmcalc-preview.png) through the same
-# repository secret DISCORD_WEBHOOK (skipped when it is not set). Can also be started by hand (Actions > Release Gold
+# repository secret DISCORD_WEBHOOK (skipped when it is not set, or when the pushed commit's message says [no discord]). Can also be started by hand (Actions > Release Gold
 # Farm & Calculator > Run workflow).
 name: Release Gold Farm & Calculator
 
@@ -59,10 +59,11 @@ jobs:
           gh release create "$TAG" "GoldFarmCalc-$V.zip" \
             --target "$GITHUB_SHA" --title "Gold Farm & Calculator $V" --notes-file notes.md --latest=false
 
+      # a push whose commit message says [no discord] releases quietly
       - name: Tell Discord (with the preview image)
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        if: env.NEW == 'yes' && env.DISCORD_WEBHOOK != ''
+        if: env.NEW == 'yes' && env.DISCORD_WEBHOOK != '' && !contains(github.event.head_commit.message, '[no discord]')
         run: |
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
           DL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/GoldFarmCalc-$V.zip"
