@@ -56,11 +56,24 @@ function GF.LootItemQuality(id)
   return d and d[3] or 1
 end
 -- what one is worth: Auctionator (or vendor, by the Prices setting) once the game knows the item, else the vendor price
+-- An ore or herb the game has not loaded yet (never seen this session) has no item info, so FarmPrice gives nothing:
+-- ask Auctionator by item ID straight away (it needs no item info) and have the game load it for next time.
+-- vendor prices of the ores and herbs (CMaNGOS Classic-DB item_template SellPrice), for before the game loads them
+local VENDOR = { [765] = 10, [785] = 20, [2447] = 10, [2449] = 20, [2450] = 25, [2453] = 25, [2770] = 5, [2771] = 25, [2772] = 150,
+  [2775] = 75, [2776] = 500, [3340] = 31, [3355] = 50, [3356] = 30, [3357] = 75, [3358] = 175, [3369] = 25, [3818] = 125, [3819] = 100,
+  [3820] = 100, [3821] = 150, [3858] = 250, [4278] = 25, [4625] = 250, [7911] = 500, [8831] = 300, [8836] = 95, [8838] = 60,
+  [8839] = 375, [8845] = 375, [8846] = 250, [10620] = 250, [11370] = 500, [13463] = 100, [13464] = 100, [13465] = 150, [13466] = 250,
+  [13467] = 250, [13468] = 1000 }
 function GF.WhereItemValue(id)
   local ok, v, src = pcall(GF.FarmPrice, id)
   if ok and type(v) == "number" then return v, src end
+  if GF.FarmPriceMode and GF.FarmPriceMode() == "ah" and GF.AuctionPrice then
+    local okA, ah = pcall(GF.AuctionPrice, nil, id, nil)
+    if okA and type(ah) == "number" then return ah, "ah" end
+  end
+  if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
   local d = D().DROPITEM and D().DROPITEM[id]
-  return d and d[2] or 0, "vendor"
+  return (d and d[2]) or VENDOR[id] or 0, "vendor"
 end
 
 -- item -> { { mob, p, skin } }: Data/Drops.lua keeps them per item as "mob,n,mob,ns,..." (n: how many a kill x10000,
@@ -445,8 +458,9 @@ local function WorldRefresh(t, pts, row)
       if not world or world:GetParent() ~= canvas then
         world = world or CreateFrame("Frame", "GoldFarmCalcMapPins", canvas)
         world:SetParent(canvas); world:SetAllPoints(canvas)
-        if world.SetFrameLevel and canvas.GetFrameLevel then world:SetFrameLevel((canvas:GetFrameLevel() or 1) + 20) end
+        GF.MapLayerTop(world, canvas, true)
       end
+      GF.MapLayerTop(world, canvas)
       world:Show()
       local cw, ch = canvas:GetWidth() or 0, canvas:GetHeight() or 0
       local size = 16 / ((canvas.GetScale and canvas:GetScale()) or 1)
@@ -471,6 +485,30 @@ function GF.WherePinsRefresh()
   WorldRefresh(t, pts or {}, row)
 end
 function GF.WherePinFrames() return miniPins, worldPins end
+
+-- /gfc where debug: what the spawn pins see (for Leatrix Maps and other map addons)
+function GF.WhereDebug()
+  local P = GF.Print
+  local t, pts = TargetPoints()
+  P(("Target: %s%s, %d spawn points."):format(t and (GF.WhereMobName and GF.WhereMobName(t.mob) or tostring(t.mob)) or "none (pick a row, then Show spawns)",
+    t and (" in " .. tostring(GF.WhereZoneName(t.map)) .. " (map " .. t.map .. ")") or "", pts and #pts or 0))
+  P(("Options: pins on the world map %s, on the minimap %s."):format(tostring(Opt().mapPins), tostring(Opt().miniPins)))
+  local wm = rawget(_G, "WorldMapFrame")
+  if type(wm) ~= "table" then P("WorldMapFrame: missing."); return end
+  local canvas = (wm.GetCanvas and wm:GetCanvas()) or (wm.ScrollContainer and wm.ScrollContainer.Child)
+  local top = 0
+  if canvas then
+    local ok, kids = pcall(function() return { canvas:GetChildren() } end)
+    for _, c in ipairs(ok and kids or {}) do if c ~= world and c.GetFrameLevel then top = math.max(top, c:GetFrameLevel() or 0) end end
+  end
+  P(("WorldMapFrame: shown %s, map %s, canvas %s %sx%s, top map frame level %d."):format(tostring(wm:IsShown()), tostring(wm.GetMapID and wm:GetMapID()),
+    canvas and "found" or "MISSING", canvas and math.floor(canvas:GetWidth() or 0) or "-", canvas and math.floor(canvas:GetHeight() or 0) or "-", top))
+  local nw, nm = 0, 0
+  for _, p in ipairs(worldPins) do if p:IsShown() then nw = nw + 1 end end
+  for _, p in ipairs(miniPins) do if p:IsShown() then nm = nm + 1 end end
+  P(("Pins shown: %d on the map%s, %d on the minimap."):format(nw, world and (" (layer " .. (world:IsShown() and "shown" or "hidden") ..
+    ", level " .. tostring(world:GetFrameLevel()) .. ")") or " (no layer yet)", nm))
+end
 
 -- open the world map on the target's zone
 function GF.WhereOpenMap(row)

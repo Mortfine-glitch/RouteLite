@@ -71,6 +71,7 @@ function GF.AuctionatorHook()
   local ok = pcall(api.RegisterForDBUpdate, CALLER, function()
     if GF.FarmRevalue then GF.FarmRevalue() end
     if GF.FarmRefresh then GF.FarmRefresh() end
+    if GF.RouteCacheClear then GF.RouteCacheClear() end   -- routes' gold an hour use the new prices
   end)
   registered = ok and true or false
   return registered

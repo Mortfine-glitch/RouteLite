@@ -137,7 +137,7 @@ local function Table(parent, y, cols, width)
     row.btn:SetScript("OnLeave", function() if t.onEnter and GameTooltip then GameTooltip:Hide() end end)
     t.rows[r] = row
   end
-  t.foot = Text(parent, 0, y - 22 - ROWS * 15, 300, "GameFontHighlightSmall")
+  t.foot = Text(parent, 0, y - 22 - ROWS * 15, math.min(300, TW - 52), "GameFontHighlightSmall")
   t.prev = Button(parent, "<", TW - 46, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
   t.next = Button(parent, ">", TW - 20, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
   -- data: list of { cells = {...}, lit = bool }
@@ -560,10 +560,11 @@ end
 
 BUILD.routes = function(p)
   Header(p, "Routes")
-  local KINDS = { { "m", "Mining" }, { "h", "Herbs" }, { "both", "Both" } }
+  local KINDS = { { "m", "Mining" }, { "h", "Herbs" }, { "both", "Both" }, { "f", "Fishing" } }
+  local KNAME = { m = "Mining", h = "Herbs", both = "Both", f = "Fishing" }
   p.tabs = {}
   for i, k in ipairs(KINDS) do
-    p.tabs[i] = Button(p, k[2], (i - 1) * 62, -18, 60, 18, function() GF.RouteOpt().kind = k[1]; p.sel = nil; p.Refresh() end)
+    p.tabs[i] = Button(p, k[2], (i - 1) * 58, -18, 56, 18, function() GF.RouteOpt().kind = k[1]; p.sel = nil; p.Refresh(); if p.picker:IsShown() then p.ShowPicker() end end)
     p.tabs[i].kind = k[1]
   end
   p.speed = Button(p, "", W - SIDE - 130, 2, 106, 16, function()
@@ -571,10 +572,10 @@ BUILD.routes = function(p)
     for k, v in ipairs(GF.ROUTE_SPEEDS) do if v == o.speed then i = k end end
     o.speed = GF.ROUTE_SPEEDS[i % #GF.ROUTE_SPEEDS + 1]
     p.Refresh() end, { "Your speed", "On foot, or with a 30, 40, 60 or 100% faster mount or boost. Loop times and gold an hour use it; hover a zone for all of them." })
-  p.skill = Text(p, 192, -22, 200, "GameFontHighlightSmall")
+  p.skill = Text(p, 236, -22, 160, "GameFontHighlightSmall")
   local TW = 232
   p.t = Table(p, -44, { { "Zone", 0, 100 }, { "Spots", 102, 36, "RIGHT" }, { "Loop", 140, 44, "RIGHT" }, { "/h", 186, 46, "RIGHT" } }, TW)
-  p.t.empty = "No spots you can gather at your skill."
+  p.t.empty = "No spots you can gather at your skill (or none ticked)."
   p.map = CreateFrame("Frame", nil, p)
   p.map:SetPoint("TOPLEFT", TW + 10, -46); p.map:SetSize(150, 100)
   p.map.bg = p.map:CreateTexture(nil, "BACKGROUND"); p.map.bg:SetAllPoints(); p.map.bg:SetColorTexture(0.29, 0.18, 0.1, 0.9)
@@ -585,43 +586,91 @@ BUILD.routes = function(p)
   p.onMini = Check(p, "Route on the minimap", TW + 6, -214, function() return GF.RouteOpt().onMini end,
     function() local o = GF.RouteOpt(); o.onMini = not o.onMini; GF.RouteDrawRefresh() end, "The loop around you on the minimap, cut to its edge.")
   p.onMap:SetWidth(156); p.onMini:SetWidth(156)
+  -- which ores / herbs count: a list of tick boxes over the page
+  p.pick = Button(p, "", TW + 10, -234, 150, 18, function() if p.picker:IsShown() then p.picker:Hide() else p.ShowPicker() end end,
+    { "Which ones", "Tick only the ores or herbs you want, say Mithril and Truesilver: the zones, loops and gold an hour use only those spots." })
+  p.picker = CreateFrame("Frame", nil, p, "BackdropTemplate")
+  p.picker:SetPoint("TOPLEFT", 96, -16); p.picker:SetSize(296, 100)
+  if p.picker.SetFrameLevel then p.picker:SetFrameLevel((p:GetFrameLevel() or 1) + 40) end
+  GF.Style(p.picker, 0.98)
+  p.picker:EnableMouse(true)
+  p.picker:Hide()
+  p.picker.title = Text(p.picker, 8, -6, 200, "GameFontNormalSmall")
+  p.picker.checks = {}
+  p.picker.all = Button(p.picker, "All", 0, 0, 50, 16, function() for _, g in ipairs(p.groups or {}) do GF.RouteSetGroup(g.name, true) end; p.ShowPicker(); p.Refresh() end)
+  p.picker.none = Button(p.picker, "None", 0, 0, 50, 16, function() for _, g in ipairs(p.groups or {}) do GF.RouteSetGroup(g.name, false) end; p.ShowPicker(); p.Refresh() end)
+  p.picker.done = Button(p.picker, "Done", 0, 0, 60, 16, function() p.picker:Hide() end)
+  function p.ShowPicker()
+    local o, pk = GF.RouteOpt(), p.picker
+    p.groups = GF.RouteGroups(o.kind)
+    local rows = math.ceil(#p.groups / 2)
+    pk.title:SetText(o.kind == "m" and "Ores in your routes" or o.kind == "h" and "Herbs in your routes" or o.kind == "f" and "Pools in your routes" or "Ores and herbs in your routes")
+    for i, g in ipairs(p.groups) do
+      local c = pk.checks[i]
+      if not c then
+        c = Check(pk, "", 0, 0, function() return c and GF.RouteGroupOn(c.group) end, function() GF.RouteSetGroup(c.group, not GF.RouteGroupOn(c.group)); p.Refresh() end)
+        c:SetWidth(140); pk.checks[i] = c
+      end
+      c.group = g.name
+      local have = GF.RouteSkill(g.kind)
+      local low = have and have < g.skill
+      c.label:SetText(GF.FarmShort(g.name:gsub(" Vein$", ""):gsub(" Deposit$", ""):gsub(" Mineral$", ""):gsub(" School$", ""), 17) ..
+        (g.kind == "f" and "" or ((low and " |cffff5555" or " |cff9d9d9d") .. g.skill .. "|r")))
+      c:ClearAllPoints(); c:SetPoint("TOPLEFT", 6 + ((i > rows) and 146 or 0), -22 - ((i - 1) % rows) * 15)
+      c:Sync(); c:Show()
+    end
+    for i = #p.groups + 1, #pk.checks do pk.checks[i]:Hide() end
+    local fy = -22 - rows * 15 - 6
+    pk.all:ClearAllPoints(); pk.all:SetPoint("TOPLEFT", 8, fy)
+    pk.none:ClearAllPoints(); pk.none:SetPoint("TOPLEFT", 62, fy)
+    pk.done:ClearAllPoints(); pk.done:SetPoint("TOPRIGHT", -8, fy)
+    pk:SetHeight(-fy + 24)
+    pk:Show()
+  end
   local by = -44 - 22 - ROWS * 15 - 22
   p.start = Button(p, "Start route", 0, by, 96, 20, function()
     if GF.RouteActive() then GF.RouteStop() elseif p.sel then GF.RouteStart(p.sel.map) end
     p.Refresh() end, { "Route", "Draws the loop on the world map and the minimap, sets the waypoint on the next spot, and the bar counts the spots." })
   p.show = Button(p, "Show on map", 100, by, 96, 20, function()
     local a = GF.RouteActive()
-    GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map)) end)
+    GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map), GF.RouteOpt().kind) end)
   p.legend = Text(p, 204, by - 4, 190, "GameFontHighlightSmall")
-  p.legend:SetText("|cff7fd0ff●|r ore  |cff40ff40●|r herb  |cff9d9d9dhover a zone: times|r")
+  local ring = "|TInterface\\AddOns\\GoldFarmCalc\\Media\\Ring:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t"
+  p.legend:SetText(ring:format(127, 208, 255) .. " ore " .. ring:format(64, 255, 64) .. " herb " .. ring:format(255, 178, 51) .. " pool  |cff9d9d9dhover: times|r")
   p.t.onClick = function(d) p.sel = d.z; p.Draw() end
   p.t.onEnter = function(d, btn)
     if not GameTooltip then return end
     local z = d.z
     GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
     GameTooltip:SetText(z.zone, 1, 0.82, 0)
-    GameTooltip:AddLine(("%d spots, %d yards a lap, about %.0f nodes up"):format(z.count, z.len, z.nodes), 1, 1, 1)
+    GameTooltip:AddLine(("%d spots, %d yards a lap, about %.0f %s up"):format(z.count, z.len, z.up or z.nodes, z.kind == "f" and "pools" or "nodes"), 1, 1, 1)
     for _, sp in ipairs(GF.ROUTE_SPEEDS) do
       local t = GF.RouteLapTime(z.len, z.nodes, sp)
       local mine = sp == GF.RouteOpt().speed
       GameTooltip:AddDoubleLine((mine and "> " or "") .. GF.RouteSpeedLabel(sp), ("%s a lap  %s/h"):format(GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, sp))),
         mine and 1 or 0.8, mine and 0.82 or 0.8, mine and 0 or 0.8, 1, 1, 1)
     end
-    GameTooltip:AddLine("Lap: running the loop plus 5 s at each node.", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine(z.kind == "f" and "Lap: running the loop plus about 9 s a catch at each pool." or "Lap: running the loop plus 5 s at each node.", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Gold: everything a node gives (stone, gems, trunks...) at Auctionator prices.", 0.6, 0.6, 0.6)
     GameTooltip:Show()
   end
   function p.Draw()
     local o = GF.RouteOpt()
-    for _, b in ipairs(p.tabs) do b:SetText((b.kind == o.kind and "|cffffd100" or "|cff9d9d9d") .. (b.kind == "m" and "Mining" or b.kind == "h" and "Herbs" or "Both") .. "|r") end
+    for _, b in ipairs(p.tabs) do b:SetText((b.kind == o.kind and "|cffffd100" or "|cff9d9d9d") .. KNAME[b.kind] .. "|r") end
     p.speed:SetText(GF.RouteSpeedLabel(o.speed))
     local sm, sh = GF.RouteSkill("m"), GF.RouteSkill("h")
-    p.skill:SetText(("|cff9d9d9dMining|r %s  |cff9d9d9dHerbalism|r %s"):format(sm or "?", sh or "?"))
+    if o.kind == "f" then
+      p.skill:SetText(("|cff9d9d9dFishing|r %s"):format(GF.RouteSkill("f") or "?"))
+      sm = true      -- pools need no skill of their own
+    elseif o.kind == "m" then p.skill:SetText(("|cff9d9d9dMining|r %s"):format(sm or "?")); sh = nil
+    elseif o.kind == "h" then p.skill:SetText(("|cff9d9d9dHerbalism|r %s"):format(sh or "?")); sm = nil
+    else p.skill:SetText(("|cff9d9d9dMining|r %s  |cff9d9d9dHerb|r %s"):format(sm or "?", sh or "?")) end
     local data = {}
     for _, z in ipairs(p.zones or {}) do
       local t = GF.RouteLapTime(z.len, z.nodes, o.speed)
       data[#data + 1] = { z = z, lit = (p.sel == z), cells = { GF.FarmShort(z.zone, 16), tostring(z.count), GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, o.speed)) } }
     end
-    p.t:Set(data, (sm or sh) and "" or "Skill not found: every spot counts (/gfc route skill mining 150)")
+    p.t:Set(data, (sm or sh) and "" or "No skill found: all spots count")
     local a = GF.RouteActive()
     local z = p.sel
     if z then
@@ -631,6 +680,7 @@ BUILD.routes = function(p)
       local pw, ph = 150, math.floor(150 * h / w + 0.5)
       p.map:SetSize(pw, ph)
       GF.RouteDrawPreview(p.map, z, pw, ph)
+      if not a then GF.RoutePreview(z) end
       p.mapTitle:ClearAllPoints(); p.mapTitle:SetPoint("TOPLEFT", p.map, "BOTTOMLEFT", 0, -3)
       p.mapTitle:SetText(("|cffffd100%s|r |cff9d9d9d· %d spots|r"):format(z.zone, z.count))
       p.map:Show()
@@ -639,6 +689,9 @@ BUILD.routes = function(p)
     end
     p.start:SetText(a and "Stop route" or "Start route")
     p.onMap:Sync(); p.onMini:Sync()
+    local lbl = GF.RouteGroupsLabel(o.kind)
+    p.pick:SetText(("%s: %s"):format(o.kind == "m" and "Ores" or o.kind == "h" and "Herbs" or o.kind == "f" and "Pools" or "Ores & herbs", lbl))
+    if p.picker:IsShown() then for _, c in ipairs(p.picker.checks) do if c:IsShown() then c:Sync() end end end
   end
   p.Refresh = function()
     p.zones = GF.RouteZones(GF.RouteOpt().kind)

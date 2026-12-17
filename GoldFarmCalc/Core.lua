@@ -21,7 +21,7 @@ local function Help()
   print("  /gfc farm start | pause | new | report | prices ah | prices vendor")
   print("  /gfc calc  the calculator   /calc 12*(3+4)  a sum in chat")
   print("  /gfc menu  history and settings   /gfc xp move | lock | reset | bg 0-100 | on | off")
-  print("  /gfc where Mageweave Cloth  where to farm it, with spawn pins   /gfc where clear  pins off")
+  print("  /gfc where Mageweave Cloth  where to farm it, with spawn pins   /gfc where clear  pins off   /gfc where debug")
   print("  /gfc route  herb and ore loops   /gfc route stop | skip | skill mining|herbalism N")
   print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
 end
@@ -59,6 +59,7 @@ function GF.Command(msg)
   elseif cmd == "route" or cmd == "routes" then GF.RouteCommand(rest)
   elseif cmd == "where" or cmd == "find" then
     if rest:lower() == "clear" then GF.WhereClear(); GF.Print("Where to farm: pins off."); return end
+    if rest:lower() == "debug" then GF.WhereDebug(); return end
     GF.MenuToggle("where")
     local p = GF.MenuPageFrame("where")
     if p and rest ~= "" then p.edit:SetText(rest); p.Search() end
