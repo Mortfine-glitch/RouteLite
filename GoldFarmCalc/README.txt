@@ -25,8 +25,8 @@ Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click th
 
 Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
   Type part of an item's name: the matching items drop down (names starting with what you typed first), click one.
-  Or shift-click an item while the box has the cursor. It knows every item a mob drops in the game's database (about
-  3,600: cloth, leather, essences, elemental drops, patterns, recipes, plans, world-drop greens...), not herbs or ore
+  Or shift-click an item while the box has the cursor. It knows the items mobs drop in the game's database (about
+  1,000: cloth, leather, essences, elemental drops, gems, patterns, recipes, plans...; no random green+ gear), not herbs or ore
   from nodes. The best 40 mobs for the item are listed, one row per zone:
   level, drop chance a kill, spawn points, and about how many an hour with what that is worth (Auctionator, or the
   vendor). The hour counts up to 50 kills, fewer where a mob has few spawns, a third for elites. Sort: per hour,
@@ -83,8 +83,8 @@ Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in Rout
 
 What's new
   New in 1.3.0
-    Where to farm finds far more: every item mobs drop in the game's database (about 3,600 instead of 474), so
-    essences, elemental drops, patterns, recipes, plans and world-drop greens now show up. Typing drops down a list of
+    Where to farm finds far more: the items mobs drop in the game's database (about 1,000 instead of 474; random
+    green and better gear is left out, it is pure luck), so essences, elemental drops, gems, ores and herbs that mobs drop, patterns, recipes and plans now show up. Typing drops down a list of
     the matching items to pick from, so "cloth" shows Linen, Wool, Silk, Mageweave, Runecloth and the rest.
   New in 1.2.0
     Where to farm (Menu > Where to farm, or /gfc where <item>): type an item and get every mob that drops it, one row

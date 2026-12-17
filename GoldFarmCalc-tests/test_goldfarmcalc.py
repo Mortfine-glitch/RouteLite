@@ -371,6 +371,7 @@ ok("Essence of Water is known now", lua("GF.WhereFind('essence of water')") == 7
 run("R7080 = GF.WhereRows(7080)")
 ok("   with mobs that drop it", lua("#R7080") > 0, lua("R7080[1] and R7080[1].name"))
 ok("patterns and recipes are known", lua("#GF.WhereMatches('pattern:', 50)") >= 50 and lua("(select(2, GF.WhereMatches('recipe:', 5)))") >= 20)
+ok("no random green gear (Glimmering Mail Breastplate is a world drop)", lua("GF.WhereFind('Glimmering Mail Breastplate')") is None)
 ok("skinning drops are marked", lua("(function() for _, e in ipairs(GF.WhereDrops(4304)) do if e.skin then return true end end end)()") == True)
 run("GF.MenuToggle('where')")
 pg = "GF.MenuPageFrame('where')"

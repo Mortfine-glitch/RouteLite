@@ -45,6 +45,9 @@ def table(name, key=None):
 
 items = {}
 for r in table("item_template"):
+    # random gear (weapons and armour, green and better) is left out: pure luck, not something to farm for
+    if int(r["class"]) in (2, 4) and int(r["Quality"]) >= 2:
+        continue
     items[int(r["entry"])] = (r["name"], int(r["SellPrice"]), int(r["Quality"]))
 
 def loot(name):
