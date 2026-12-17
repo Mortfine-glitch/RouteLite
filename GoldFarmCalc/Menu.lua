@@ -121,6 +121,13 @@ local function Table(parent, y, cols)
     row.hl:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.hl:SetSize(W - SIDE - 20, 15)
     row.hl:SetColorTexture(1, 0.82, 0, 0.08); row.hl:Hide()
     for i, c in ipairs(cols) do row.cells[i] = Text(parent, c[2], y - 18 - (r - 1) * 15, c[3], "GameFontHighlightSmall", c[4]) end
+    -- a click on a row: t.onClick(data) when the page sets it
+    row.btn = CreateFrame("Button", nil, parent)
+    row.btn:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.btn:SetSize(W - SIDE - 20, 15)
+    row.btn:SetScript("OnClick", function()
+      local d = t.data and t.data[(t.page - 1) * ROWS + r]
+      if d and t.onClick then t.onClick(d) end
+    end)
     t.rows[r] = row
   end
   t.foot = Text(parent, 0, y - 22 - ROWS * 15, 300, "GameFontHighlightSmall")
@@ -367,8 +374,12 @@ BUILD.bar = function(p)
   p.sizeCalc = Slider(p, "Calculator size", 0, -98, 60, 160, function() return math.floor(GF.WindowScale("calc") * 100 + 0.5) end,
     function(v) GF.SetWindowScale("calc", v / 100, true) end)
   p.hint = Text(p, 0, -126, W - SIDE - 30); p.hint:SetWordWrap(true)
+  p.mapPins = Check(p, "Where to farm: spawn pins on the world map", 0, -156, function() return GF.WhereOpt().mapPins end,
+    function() local o = GF.WhereOpt(); o.mapPins = not o.mapPins; GF.WherePinsRefresh() end)
+  p.miniPins = Check(p, "Where to farm: spawn pins on the minimap", 0, -174, function() return GF.WhereOpt().miniPins end,
+    function() local o = GF.WhereOpt(); o.miniPins = not o.miniPins; GF.WherePinsRefresh() end)
   p.hint:SetText("|cff9d9d9dA window's size applies once it has been opened. You can also drag the grip in its corner.|r")
-  p.Refresh = function() p.bar:Sync(); p.mm:Sync(); p.sizeFarm:Sync(); p.sizeCalc:Sync() end
+  p.Refresh = function() p.bar:Sync(); p.mm:Sync(); p.sizeFarm:Sync(); p.sizeCalc:Sync(); p.mapPins:Sync(); p.miniPins:Sync() end
 end
 
 BUILD.xp = function(p)
@@ -398,6 +409,101 @@ BUILD.xp = function(p)
   end
 end
 
+BUILD.where = function(p)
+  Header(p, "Where to farm")
+  p.sort = Button(p, "", W - SIDE - 130, 2, 106, 16, function()
+    GF.WhereSortCycle(); p.Search() end, { "Sort", "Per hour, drop chance, level, or your zone first." })
+  p.edit = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
+  p.edit:SetSize(190, 18); p.edit:SetPoint("TOPLEFT", 6, -20)
+  p.edit:SetAutoFocus(false)
+  p.edit:SetScript("OnEnterPressed", function(self) self:ClearFocus(); p.Search() end)
+  p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  p.edit:SetScript("OnTextChanged", function(self, user) if user and #(self:GetText() or "") >= 3 then p.Search() end end)
+  GF.AddTooltip(p.edit, "Item", "Type an item's name (or shift-click it from your bags), then Enter.")
+  p.info = Text(p, 204, -22, W - SIDE - 228, "GameFontHighlightSmall", "RIGHT")
+  p.t = Table(p, -44, { { "Mob", 0, 128 }, { "Lvl", 130, 34 }, { "Zone", 166, 88 }, { "Drop", 254, 34, "RIGHT" },
+    { "Spawns", 290, 34, "RIGHT" }, { "Est. /h", 326, 70, "RIGHT" } })
+  p.t.empty = "Type an item above: cloth, leather, herbs from mobs..."
+  local by = -44 - 22 - ROWS * 15 - 22
+  local function Sel() return p.sel end
+  p.show = Button(p, "Show spawns", 0, by, 92, 20, function()
+    local r = Sel(); if not r then return end
+    local t = GF.WhereTarget()
+    if t and t.mob == r.mob and t.map == r.map then GF.WhereClear() else GF.WhereShow(r); GF.WhereOpenMap(r) end
+    p.Refresh() end,
+    { "Spawn points", "Skull pins on the world map and the minimap for the picked mob. Click again to take them off." })
+  p.way = Button(p, "Set waypoint", 96, by, 86, 20, function() local r = Sel(); if r then GF.WhereShow(r); GF.WhereWaypoint(r) end; p.Refresh() end,
+    { "Waypoint", "On the nearest spawn when you are in that zone, else on the busiest spot." })
+  p.start = Button(p, "Start targeted farm", 186, by, 118, 20, function()
+    local t = GF.WhereTarget()
+    if t and t.need then GF.WhereStop() else local r = Sel(); if r then GF.WhereStart(r) end end
+    p.Refresh() end,
+    { "Targeted farm", "Pins, a waypoint, the farm session running, and the bar counts the item in your bags up to the goal." })
+  p.minus = Button(p, "-", 308, by + 1, 18, 18, function() GF.WhereNeedStep(-1); p.Refresh() end)
+  p.need = Text(p, 328, by - 4, 40, "GameFontHighlightSmall", "CENTER")
+  p.plus = Button(p, "+", 370, by + 1, 18, 18, function() GF.WhereNeedStep(1); p.Refresh() end)
+  p.t.onClick = function(d) p.sel = d.row; p.Draw() end
+  -- shift-click an item (bags, loot, chat) while the box has the cursor: its name goes in the box
+  if hooksecurefunc and rawget(_G, "ChatEdit_InsertLink") then
+    hooksecurefunc("ChatEdit_InsertLink", function(link)
+      if not (p:IsVisible() and p.edit.HasFocus and p.edit:HasFocus() and type(link) == "string") then return end
+      local id = tonumber(link:match("item:(%d+)"))
+      if id then p.edit:SetText(GF.LootItemName(id)); p.Search() end
+    end)
+  end
+
+  function p.Search()
+    local q = p.edit:GetText()
+    local item = GF.WhereFind(q)
+    p.item, p.sel = item, nil
+    if item then
+      p.rows, p.hidden = GF.WhereRows(item)
+      for _, r in ipairs(p.rows) do r.item = item end
+      p.sel = p.rows[1]
+      -- keep the target's row picked when it is in the list
+      local t = GF.WhereTarget()
+      if t and t.item == item then for _, r in ipairs(p.rows) do if r.mob == t.mob and r.map == t.map then p.sel = r end end end
+    else
+      p.rows, p.hidden = {}, 0
+    end
+    p.Draw()
+  end
+  function p.Draw()
+    local data, item = {}, p.item
+    local t = GF.WhereTarget()
+    for _, r in ipairs(p.rows or {}) do
+      local lvl = r.lo and ((r.lo == r.hi) and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or "?"
+      local name = GF.FarmShort(r.name, 22) .. (r.elite and " |cffff9933elite|r" or "") .. (r.skin and " |cff9d9d9d(skin)|r" or "")
+      if t and t.mob == r.mob and t.map == r.map then name = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:10|t " .. name end
+      local est = r.per >= 0.5 and ("|cffffd100~%d|r |cff9d9d9d·|r %s"):format(math.floor(r.per + 0.5), GF.FarmMoneyShort(r.value)) or "|cff9d9d9dfew|r"
+      data[#data + 1] = { row = r, lit = (r == p.sel), cells = { name, lvl, GF.FarmShort(r.zone, 16), "|cff40ff40" .. GF.WhereChance(r.p) .. "|r", tostring(r.n), est } }
+    end
+    if item then
+      local price, src = GF.WhereItemValue(item)
+      p.info:SetText(("|cff1eff00%s|r  %s %s"):format(GF.FarmShort(GF.LootItemName(item), 18), src == "ah" and "AH" or "vendor", GF.FarmMoney(price)))
+      p.t.empty = "No mob in the open world drops it."
+    else
+      p.info:SetText("")
+      p.t.empty = (p.edit:GetText() or "") ~= "" and "No item by that name drops from mobs." or "Type an item above: cloth, leather, herbs from mobs..."
+    end
+    local foot = item and (("%d places · est. at up to 50 kills/h, fewer where spawns are few"):format(#data)
+      .. ((p.hidden or 0) > 0 and (", %d more in dungeons"):format(p.hidden) or "")) or ""
+    p.t:Set(data, foot)
+    p.sort:SetText("Sort: " .. GF.WHERE_SORT_LABEL[GF.WhereOpt().sort])
+    p.need:SetText(("Goal %d"):format(GF.WhereOpt().need))
+    local on = t and p.sel and t.mob == p.sel.mob and t.map == p.sel.map
+    p.show:SetText(on and "Hide spawns" or "Show spawns")
+    p.start:SetText((t and t.need) and "Stop targeted farm" or "Start targeted farm")
+  end
+  p.Refresh = function()
+    if not p.rows then
+      local t = GF.WhereTarget()
+      if t and t.item then p.edit:SetText(GF.LootItemName(t.item)); p.Search(); return end
+    end
+    p.Draw()
+  end
+end
+
 -- ===== The window =====
 local SIDEBAR = {
   { head = "FARM" },
@@ -407,6 +513,7 @@ local SIDEBAR = {
   { key = "sessions", label = "Sessions", sub = true },
   { key = "chart", label = "Chart", sub = true },
   { key = "loot", label = "Loot", sub = true },
+  { key = "where", label = "Where to farm" },
   { head = "SETTINGS" },
   { key = "prices", label = "Prices" },
   { key = "look", label = "Look" },

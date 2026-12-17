@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.1.1
+Gold Farm & Calculator 1.2.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -22,6 +22,19 @@ Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click th
                  A session goes into the history when you start a new one (if it ran a minute or more).
     Settings     Prices, Look (skins), Bar & minimap (sizes), XP bar.
     Calculator
+
+Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
+  Type an item (or shift-click it while the box has the cursor). Every mob that drops it is listed, one row per zone:
+  level, drop chance a kill, spawn points, and about how many an hour with what that is worth (Auctionator, or the
+  vendor). The hour counts up to 50 kills, fewer where a mob has few spawns, a third for elites. Sort: per hour,
+  drop chance, level, or your zone first. Mobs found only in dungeons are counted at the bottom, not listed.
+  Show spawns: skull pins on the world map and the minimap for the picked mob (click again to take them off).
+  Set waypoint: the game's map pin on the nearest spawn when you are in that zone, else on the busiest spot.
+  Start targeted farm: pins, waypoint, the farm session running, and the bar shows the item in your bags against
+  the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
+  Works with Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
+  and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
+  Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB through RouteLite, GPLv3 (Data/CREDITS.txt).
 
 XP bar (Menu > Settings > XP bar, or /gfc xp)
   On the game's own XP bar (never hidden or changed): a green part for the quests ready to turn in, and a line of

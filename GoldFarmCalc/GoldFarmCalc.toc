@@ -1,18 +1,22 @@
 ## Interface: 16001
 ## Title: Gold Farm & Calculator
-## Notes: RouteLite's Farm and gold window (gold per hour, loot, instance lockouts) with Auctionator prices, and its calculator, as an addon of its own.
+## Notes: RouteLite's Farm and gold window (gold per hour, loot, instance lockouts) with Auctionator prices, where to farm any item (spawn pins on the map and minimap), and its calculator.
 ## Author: Mortfine
-## Version: 1.1.1
+## Version: 1.2.0
 ## OptionalDeps: Auctionator
 ## SavedVariables: GoldFarmCalcHistory
 ## SavedVariablesPerCharacter: GoldFarmCalcDB
 
+Data\Loot.lua
+Data\Mobs.lua
+Data\Spawns.lua
 UI.lua
 Prices.lua
 History.lua
 Calc.lua
 Farm.lua
 XPBar.lua
+Where.lua
 Menu.lua
 Minimap.lua
 Core.lua

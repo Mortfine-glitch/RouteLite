@@ -608,6 +608,9 @@ function GF.FarmBarText()
   local s, t = f.s, GF.FarmElapsed()
   -- the time is green while the session runs, orange paused, grey before it starts (the icon shows it too)
   local tc = s.start and "|cff40ff40" or (t > 0 and "|cffff9933" or "|cff9d9d9d")
+  -- a targeted farm (Where to farm) shows its goal in place of the time: 23/40, gold once reached
+  local goal = GF.WhereBarCount and GF.WhereBarCount()
+  if goal then return ("%s|cffffd100/h|r %s"):format(MoneyShort(GF.FarmPerHour(GF.FarmTotal())), goal) end
   return ("%s|cffffd100/h|r %s%s|r"):format(MoneyShort(GF.FarmPerHour(GF.FarmTotal())), tc, Clock(t))
 end
 
@@ -650,6 +653,7 @@ function BarRefresh()
   bar.pauseBtn.tipTitle = running and "Pause" or (GF.FarmElapsed() > 0 and "Resume" or "Start")
 end
 GF.FarmBarRefresh = BarRefresh
+GF.FarmMoneyShort = function(c) return MoneyShort(c) end
 
 -- The bar's icon buttons (Jacob picked 3: the icons inside the bar, no text): a small square with a gold edge, and
 -- in it a picture: the game's play / pause / reset art, or one drawn here (the calculator's keys, the menu's lines, an x).
