@@ -12,7 +12,7 @@ local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.G
 local HOUR, DAY = 3600, 86400
 local PER_HOUR, PER_DAY = 5, 30
 local TOP = 8
-local W = 190          -- the bar and the window that drops down under it share this width
+local W = 200          -- the bar and the window that drops down under it share this width
 
 local function Now() return (time or os.time)() end
 
@@ -606,8 +606,9 @@ function GF.FarmBarText()
   local f = DB()
   if not f then return "" end
   local s, t = f.s, GF.FarmElapsed()
-  local dot = s.start and "|cff40ff40*|r" or (t > 0 and "|cffff9933*|r" or "|cff9d9d9d*|r")
-  return ("%s %s|cffffd100/h|r  |cff9d9d9d%s|r"):format(dot, MoneyShort(GF.FarmPerHour(GF.FarmTotal())), Clock(t))
+  -- the time is green while the session runs, orange paused, grey before it starts (the icon shows it too)
+  local tc = s.start and "|cff40ff40" or (t > 0 and "|cffff9933" or "|cff9d9d9d")
+  return ("%s|cffffd100/h|r %s%s|r"):format(MoneyShort(GF.FarmPerHour(GF.FarmTotal())), tc, Clock(t))
 end
 
 function GF.FarmNewAsk()
@@ -650,19 +651,57 @@ function BarRefresh()
 end
 GF.FarmBarRefresh = BarRefresh
 
-local function SmallButton(icon, title, body, onClick)
+-- The bar's icon buttons (Jacob picked 3: the icons inside the bar, no text): a small square with a gold edge, and
+-- in it a picture: the game's play / pause / reset art, or one drawn here (the calculator's keys, the menu's lines, an x).
+local ICON_SIZE, ICON_GAP = 16, 2
+local function Paint(t, r, g, b, a) if t.SetColorTexture then t:SetColorTexture(r, g, b, a) else t:SetTexture(r, g, b, a) end end
+local function SmallButton(kind, title, body, onClick)
   local b = CreateFrame("Button", nil, bar)
-  b:SetSize(18, 18)
-  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(icon)
+  b:SetSize(ICON_SIZE, ICON_SIZE)
+  b.bg = b:CreateTexture(nil, "BACKGROUND"); b.bg:SetAllPoints(); Paint(b.bg, 0.11, 0.095, 0.06, 1)
+  b.edges = {}
+  for _, sd in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 },
+                        { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
+    local e = b:CreateTexture(nil, "BORDER")
+    e:SetPoint(sd[1], b, sd[1], 0, 0); e:SetPoint(sd[2], b, sd[2], 0, 0)
+    if sd[3] then e:SetWidth(sd[3]) else e:SetHeight(sd[4]) end
+    b.edges[#b.edges + 1] = e
+  end
+  local function edge(a) for _, e in ipairs(b.edges) do Paint(e, 0.76, 0.65, 0.43, a) end end
+  edge(0.6)
+  local gold = { 1, 0.82, 0, 1 }
+  if kind == "calc" then                         -- four keys
+    b.pieces = {}
+    for i = 0, 3 do
+      local t = b:CreateTexture(nil, "ARTWORK"); t:SetSize(4, 4)
+      t:SetPoint("TOPLEFT", 3 + (i % 2) * 6, -3 - math.floor(i / 2) * 6); Paint(t, unpack(gold))
+      b.pieces[#b.pieces + 1] = t
+    end
+  elseif kind == "menu" then                     -- three lines
+    b.pieces = {}
+    for i = 0, 2 do
+      local t = b:CreateTexture(nil, "ARTWORK"); t:SetSize(10, 2)
+      t:SetPoint("TOPLEFT", 3, -4 - i * 3); Paint(t, unpack(gold))
+      b.pieces[#b.pieces + 1] = t
+    end
+  elseif kind == "x" then
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    b.label:SetPoint("CENTER", 0, 1); b.label:SetText("x")
+  else                                           -- a texture of the game's
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetPoint("TOPLEFT", 1, -1); b.icon:SetPoint("BOTTOMRIGHT", -1, 1); b.icon:SetTexture(kind)
+  end
+  b.kind = kind
   b.tipTitle, b.tipBody = title, body
   b:SetScript("OnClick", onClick)
   b:SetScript("OnEnter", function(self)
+    edge(1)
     if not GameTooltip then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(self.tipTitle)
     if self.tipBody then GameTooltip:AddLine(self.tipBody, 0.8, 0.8, 0.8, true) end
     GameTooltip:Show()
   end)
-  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  b:SetScript("OnLeave", function() edge(0.6); if GameTooltip then GameTooltip:Hide() end end)
   return b
 end
 
@@ -698,16 +737,22 @@ function BuildBar()
   bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   bar.chev = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   bar.chev:SetPoint("LEFT", 7, 0); bar.chev:SetWidth(10); bar.chev:SetText(">")
-  bar.text:SetPoint("LEFT", 18, 0); bar.text:SetWidth(BAR_W - 92); bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
+  bar.text:SetPoint("LEFT", 18, 0); bar.text:SetWidth(BAR_W - 18 - 4 - 5 * (ICON_SIZE + ICON_GAP) - 2); bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
 
-  bar.closeBtn = SmallButton("Interface\\Buttons\\UI-StopButton", "Close", "The session keeps counting. /gfc farm brings the bar back.",
+  -- right to left: x, menu, new session, start/pause, calculator
+  bar.closeBtn = SmallButton("x", "Close", "The session keeps counting. /gfc farm or the minimap coin brings the bar back.",
     function() bar:Hide(); GF.DB().barShown = nil end)
   bar.closeBtn:SetPoint("RIGHT", -4, 0)
-  bar.resetBtn = SmallButton(ICON.reset, "New session", "Empties the counts and starts over (asks first).", function() GF.FarmNewAsk() end)
-  bar.resetBtn:SetPoint("RIGHT", bar.closeBtn, "LEFT", -4, 0)
-  bar.pauseBtn = SmallButton(ICON.play, "Start", "Counts mobs, loot, coin and quest gold only while the session runs.",
+  bar.menuBtn = SmallButton("menu", "Menu", "History (zones, sessions, chart, notable loot) and settings.",
+    function() if GF.MenuToggle then GF.MenuToggle() end end)
+  bar.menuBtn:SetPoint("RIGHT", bar.closeBtn, "LEFT", -ICON_GAP, 0)
+  bar.resetBtn = SmallButton(ICON.reset, "New session", "Saves this session in the history and starts over (asks first).", function() GF.FarmNewAsk() end)
+  bar.resetBtn:SetPoint("RIGHT", bar.menuBtn, "LEFT", -ICON_GAP, 0)
+  bar.pauseBtn = SmallButton(ICON.play, "Start", "Counts loot, coin and quest gold only while the session runs.",
     function() if GF.FarmRunning() then GF.FarmPause() else GF.FarmStart() end end)
-  bar.pauseBtn:SetPoint("RIGHT", bar.resetBtn, "LEFT", -4, 0)
+  bar.pauseBtn:SetPoint("RIGHT", bar.resetBtn, "LEFT", -ICON_GAP, 0)
+  bar.calcBtn = SmallButton("calc", "Calculator", "Opens or closes the calculator.", function() if GF.CalcToggle then GF.CalcToggle() end end)
+  bar.calcBtn:SetPoint("RIGHT", bar.pauseBtn, "LEFT", -ICON_GAP, 0)
 
   local acc = 0
   bar:SetScript("OnUpdate", function(_, dt)

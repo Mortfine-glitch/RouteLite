@@ -2,7 +2,7 @@
 ## Title: Gold Farm & Calculator
 ## Notes: RouteLite's Farm and gold window (gold per hour, loot, instance lockouts) with Auctionator prices, and its calculator, as an addon of its own.
 ## Author: Mortfine
-## Version: 1.1.0
+## Version: 1.1.1
 ## OptionalDeps: Auctionator
 ## SavedVariables: GoldFarmCalcHistory
 ## SavedVariablesPerCharacter: GoldFarmCalcDB

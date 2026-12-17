@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.1.0
+Gold Farm & Calculator 1.1.1
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -32,7 +32,8 @@ XP bar (Menu > Settings > XP bar, or /gfc xp)
   /gfc xp bg 0-100. Text size: the slider or /gfc xp size 8-20.
 
 Farm and gold
-  /gfc farm         the farm bar: gold per hour and time, with Start/Pause, New session and x.
+  /gfc farm         the farm bar: gold per hour and time, and five small icons: calculator, start/pause,
+                    new session, menu, close.
                     Click the bar and the full window drops down under it (click again to fold it up); drag the
                     bar to move both, the grip in the window's corner sizes both. Hover the folded bar for a summary.
   /gfc farm full    the bar with its window open: time, zone, items looted, coin, items worth, total, gold per
