@@ -105,8 +105,9 @@ local function Slider(parent, label, x, y, lo, hi, get, set)
 end
 
 -- a table: columns { {title, x, w, justify} }, ROWS lines, a pager when there are more
-local function Table(parent, y, cols)
+local function Table(parent, y, cols, width)
   local t = { cols = cols, rows = {}, page = 1 }
+  local TW = width or (W - SIDE - 24)
   t.head = {}
   for i, c in ipairs(cols) do
     local fs = Text(parent, c[2], y, c[3], "GameFontHighlightSmall", c[4])
@@ -114,25 +115,31 @@ local function Table(parent, y, cols)
     t.head[i] = fs
   end
   t.rule = parent:CreateTexture(nil, "ARTWORK")
-  t.rule:SetPoint("TOPLEFT", 0, y - 14); t.rule:SetSize(W - SIDE - 24, 1); t.rule:SetColorTexture(0.76, 0.65, 0.43, 0.4)
+  t.rule:SetPoint("TOPLEFT", 0, y - 14); t.rule:SetSize(TW, 1); t.rule:SetColorTexture(0.76, 0.65, 0.43, 0.4)
   for r = 1, ROWS do
     local row = { cells = {} }
     row.hl = parent:CreateTexture(nil, "BACKGROUND")
-    row.hl:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.hl:SetSize(W - SIDE - 20, 15)
+    row.hl:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.hl:SetSize(TW + 4, 15)
     row.hl:SetColorTexture(1, 0.82, 0, 0.08); row.hl:Hide()
     for i, c in ipairs(cols) do row.cells[i] = Text(parent, c[2], y - 18 - (r - 1) * 15, c[3], "GameFontHighlightSmall", c[4]) end
     -- a click on a row: t.onClick(data) when the page sets it
     row.btn = CreateFrame("Button", nil, parent)
-    row.btn:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.btn:SetSize(W - SIDE - 20, 15)
+    row.btn:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.btn:SetSize(TW + 4, 15)
     row.btn:SetScript("OnClick", function()
       local d = t.data and t.data[(t.page - 1) * ROWS + r]
       if d and t.onClick then t.onClick(d) end
     end)
+    -- hover: t.onEnter(data, button) when the page sets it (a tooltip)
+    row.btn:SetScript("OnEnter", function(self)
+      local d = t.data and t.data[(t.page - 1) * ROWS + r]
+      if d and t.onEnter then t.onEnter(d, self) end
+    end)
+    row.btn:SetScript("OnLeave", function() if t.onEnter and GameTooltip then GameTooltip:Hide() end end)
     t.rows[r] = row
   end
   t.foot = Text(parent, 0, y - 22 - ROWS * 15, 300, "GameFontHighlightSmall")
-  t.prev = Button(parent, "<", W - SIDE - 70, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
-  t.next = Button(parent, ">", W - SIDE - 44, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
+  t.prev = Button(parent, "<", TW - 46, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
+  t.next = Button(parent, ">", TW - 20, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
   -- data: list of { cells = {...}, lit = bool }
   function t:Set(data, foot)
     self.data, self.footText = data, foot
@@ -379,7 +386,11 @@ BUILD.bar = function(p)
   p.miniPins = Check(p, "Where to farm: spawn pins on the minimap", 0, -174, function() return GF.WhereOpt().miniPins end,
     function() local o = GF.WhereOpt(); o.miniPins = not o.miniPins; GF.WherePinsRefresh() end)
   p.hint:SetText("|cff9d9d9dA window's size applies once it has been opened. You can also drag the grip in its corner.|r")
-  p.Refresh = function() p.bar:Sync(); p.mm:Sync(); p.sizeFarm:Sync(); p.sizeCalc:Sync(); p.mapPins:Sync(); p.miniPins:Sync() end
+  p.ring = Slider(p, "Route spot size", 0, -200, 6, 20, function() return GF.RouteOpt().ring end,
+    function(v) GF.RouteOpt().ring = v; GF.RouteDrawRefresh() end)
+  local syncRing = p.ring.Sync
+  function p.ring:Sync() syncRing(self); self.value:SetText(GF.RouteOpt().ring .. " px") end
+  p.Refresh = function() p.bar:Sync(); p.mm:Sync(); p.sizeFarm:Sync(); p.sizeCalc:Sync(); p.mapPins:Sync(); p.miniPins:Sync(); p.ring:Sync() end
 end
 
 BUILD.xp = function(p)
@@ -416,14 +427,56 @@ BUILD.where = function(p)
   p.edit = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
   p.edit:SetSize(190, 18); p.edit:SetPoint("TOPLEFT", 6, -20)
   p.edit:SetAutoFocus(false)
-  p.edit:SetScript("OnEnterPressed", function(self) self:ClearFocus(); p.Search() end)
-  p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  p.edit:SetScript("OnTextChanged", function(self, user) if user and #(self:GetText() or "") >= 3 then p.Search() end end)
-  GF.AddTooltip(p.edit, "Item", "Type an item's name (or shift-click it from your bags), then Enter.")
+  p.edit:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+    local m = p.pick.list and p.pick.list[1]
+    if p.pick:IsShown() and m then p.Choose(m) else p.Search() end
+  end)
+  p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); p.pick:Hide() end)
+  p.edit:SetScript("OnTextChanged", function(self, user) if user then p.ShowPicks() end end)
+  -- the pick list: the items whose name has what you typed, best first; click one to search it
+  local PICKS = 10
+  p.pick = CreateFrame("Frame", nil, p, "BackdropTemplate")
+  p.pick:SetPoint("TOPLEFT", 0, -40); p.pick:SetSize(260, PICKS * 15 + 18)
+  if p.pick.SetFrameLevel then p.pick:SetFrameLevel((p:GetFrameLevel() or 1) + 20) end
+  p.pick.bg = p.pick:CreateTexture(nil, "BACKGROUND"); p.pick.bg:SetAllPoints(); p.pick.bg:SetColorTexture(0.05, 0.045, 0.035, 0.97)
+  p.pick.edge = p.pick:CreateTexture(nil, "BORDER"); p.pick.edge:SetPoint("TOPLEFT", -1, 1); p.pick.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  p.pick.edge:SetColorTexture(0.76, 0.65, 0.43, 0.8)
+  p.pick.rows = {}
+  for i = 1, PICKS do
+    local b = CreateFrame("Button", nil, p.pick)
+    b:SetSize(256, 15); b:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 15)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.15)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetPoint("LEFT", 4, 0); b.text:SetWidth(248); b.text:SetJustifyH("LEFT")
+    b:SetScript("OnClick", function(self) if self.m then p.Choose(self.m) end end)
+    p.pick.rows[i] = b
+  end
+  p.pick.more = Text(p.pick, 6, -4 - PICKS * 15, 248)
+  p.pick:Hide()
+  function p.ShowPicks()
+    local list, total = GF.WhereMatches(p.edit:GetText(), PICKS)
+    p.pick.list = list
+    if #list == 0 then p.pick:Hide(); return end
+    for i, b in ipairs(p.pick.rows) do
+      local m = list[i]
+      b.m = m
+      if m then b.text:SetText(("|cff%s%s|r"):format(QCOL[m.q or 1] or "ffffff", m.name)); b:Show() else b:Hide() end
+    end
+    p.pick.more:SetText(total > #list and ("|cff9d9d9d%d more: type more of the name|r"):format(total - #list) or "")
+    p.pick:SetHeight(#list * 15 + (total > #list and 18 or 4))
+    p.pick:Show()
+  end
+  function p.Choose(m)
+    p.pick:Hide()
+    p.edit:SetText(m.name)
+    if p.edit.ClearFocus then p.edit:ClearFocus() end
+    p.Search(m.id)
+  end
+  GF.AddTooltip(p.edit, "Item", "Type part of a name: the matching items drop down, click one. Or shift-click an item from your bags.")
   p.info = Text(p, 204, -22, W - SIDE - 228, "GameFontHighlightSmall", "RIGHT")
   p.t = Table(p, -44, { { "Mob", 0, 128 }, { "Lvl", 130, 34 }, { "Zone", 166, 88 }, { "Drop", 254, 34, "RIGHT" },
     { "Spawns", 290, 34, "RIGHT" }, { "Est. /h", 326, 70, "RIGHT" } })
-  p.t.empty = "Type an item above: cloth, leather, herbs from mobs..."
+  p.t.empty = "Type an item above: cloth, essences, patterns, leather..."
   local by = -44 - 22 - ROWS * 15 - 22
   local function Sel() return p.sel end
   p.show = Button(p, "Show spawns", 0, by, 92, 20, function()
@@ -452,9 +505,10 @@ BUILD.where = function(p)
     end)
   end
 
-  function p.Search()
+  function p.Search(id)
     local q = p.edit:GetText()
-    local item = GF.WhereFind(q)
+    local item = id or GF.WhereFind(q)
+    if p.pick then p.pick:Hide() end
     p.item, p.sel = item, nil
     if item then
       p.rows, p.hidden = GF.WhereRows(item)
@@ -484,7 +538,7 @@ BUILD.where = function(p)
       p.t.empty = "No mob in the open world drops it."
     else
       p.info:SetText("")
-      p.t.empty = (p.edit:GetText() or "") ~= "" and "No item by that name drops from mobs." or "Type an item above: cloth, leather, herbs from mobs..."
+      p.t.empty = (p.edit:GetText() or "") ~= "" and "No mob drops an item by that name." or "Type an item above: cloth, essences, patterns, leather..."
     end
     local foot = item and (("%d places · est. at up to 50 kills/h, fewer where spawns are few"):format(#data)
       .. ((p.hidden or 0) > 0 and (", %d more in dungeons"):format(p.hidden) or "")) or ""
@@ -504,6 +558,96 @@ BUILD.where = function(p)
   end
 end
 
+BUILD.routes = function(p)
+  Header(p, "Routes")
+  local KINDS = { { "m", "Mining" }, { "h", "Herbs" }, { "both", "Both" } }
+  p.tabs = {}
+  for i, k in ipairs(KINDS) do
+    p.tabs[i] = Button(p, k[2], (i - 1) * 62, -18, 60, 18, function() GF.RouteOpt().kind = k[1]; p.sel = nil; p.Refresh() end)
+    p.tabs[i].kind = k[1]
+  end
+  p.speed = Button(p, "", W - SIDE - 130, 2, 106, 16, function()
+    local o, i = GF.RouteOpt(), 1
+    for k, v in ipairs(GF.ROUTE_SPEEDS) do if v == o.speed then i = k end end
+    o.speed = GF.ROUTE_SPEEDS[i % #GF.ROUTE_SPEEDS + 1]
+    p.Refresh() end, { "Your speed", "On foot, or with a 30, 40, 60 or 100% faster mount or boost. Loop times and gold an hour use it; hover a zone for all of them." })
+  p.skill = Text(p, 192, -22, 200, "GameFontHighlightSmall")
+  local TW = 232
+  p.t = Table(p, -44, { { "Zone", 0, 100 }, { "Spots", 102, 36, "RIGHT" }, { "Loop", 140, 44, "RIGHT" }, { "/h", 186, 46, "RIGHT" } }, TW)
+  p.t.empty = "No spots you can gather at your skill."
+  p.map = CreateFrame("Frame", nil, p)
+  p.map:SetPoint("TOPLEFT", TW + 10, -46); p.map:SetSize(150, 100)
+  p.map.bg = p.map:CreateTexture(nil, "BACKGROUND"); p.map.bg:SetAllPoints(); p.map.bg:SetColorTexture(0.29, 0.18, 0.1, 0.9)
+  p.mapTitle = Text(p, TW + 10, -150, 150, "GameFontHighlightSmall")
+  -- where the route is drawn once started
+  p.onMap = Check(p, "Route on the world map", TW + 6, -196, function() return GF.RouteOpt().onMap end,
+    function() local o = GF.RouteOpt(); o.onMap = not o.onMap; GF.RouteDrawRefresh() end, "The loop, its spots and the next one, on the zone's world map.")
+  p.onMini = Check(p, "Route on the minimap", TW + 6, -214, function() return GF.RouteOpt().onMini end,
+    function() local o = GF.RouteOpt(); o.onMini = not o.onMini; GF.RouteDrawRefresh() end, "The loop around you on the minimap, cut to its edge.")
+  p.onMap:SetWidth(156); p.onMini:SetWidth(156)
+  local by = -44 - 22 - ROWS * 15 - 22
+  p.start = Button(p, "Start route", 0, by, 96, 20, function()
+    if GF.RouteActive() then GF.RouteStop() elseif p.sel then GF.RouteStart(p.sel.map) end
+    p.Refresh() end, { "Route", "Draws the loop on the world map and the minimap, sets the waypoint on the next spot, and the bar counts the spots." })
+  p.show = Button(p, "Show on map", 100, by, 96, 20, function()
+    local a = GF.RouteActive()
+    GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map)) end)
+  p.legend = Text(p, 204, by - 4, 190, "GameFontHighlightSmall")
+  p.legend:SetText("|cff7fd0ff●|r ore  |cff40ff40●|r herb  |cff9d9d9dhover a zone: times|r")
+  p.t.onClick = function(d) p.sel = d.z; p.Draw() end
+  p.t.onEnter = function(d, btn)
+    if not GameTooltip then return end
+    local z = d.z
+    GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    GameTooltip:SetText(z.zone, 1, 0.82, 0)
+    GameTooltip:AddLine(("%d spots, %d yards a lap, about %.0f nodes up"):format(z.count, z.len, z.nodes), 1, 1, 1)
+    for _, sp in ipairs(GF.ROUTE_SPEEDS) do
+      local t = GF.RouteLapTime(z.len, z.nodes, sp)
+      local mine = sp == GF.RouteOpt().speed
+      GameTooltip:AddDoubleLine((mine and "> " or "") .. GF.RouteSpeedLabel(sp), ("%s a lap  %s/h"):format(GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, sp))),
+        mine and 1 or 0.8, mine and 0.82 or 0.8, mine and 0 or 0.8, 1, 1, 1)
+    end
+    GameTooltip:AddLine("Lap: running the loop plus 5 s at each node.", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end
+  function p.Draw()
+    local o = GF.RouteOpt()
+    for _, b in ipairs(p.tabs) do b:SetText((b.kind == o.kind and "|cffffd100" or "|cff9d9d9d") .. (b.kind == "m" and "Mining" or b.kind == "h" and "Herbs" or "Both") .. "|r") end
+    p.speed:SetText(GF.RouteSpeedLabel(o.speed))
+    local sm, sh = GF.RouteSkill("m"), GF.RouteSkill("h")
+    p.skill:SetText(("|cff9d9d9dMining|r %s  |cff9d9d9dHerbalism|r %s"):format(sm or "?", sh or "?"))
+    local data = {}
+    for _, z in ipairs(p.zones or {}) do
+      local t = GF.RouteLapTime(z.len, z.nodes, o.speed)
+      data[#data + 1] = { z = z, lit = (p.sel == z), cells = { GF.FarmShort(z.zone, 16), tostring(z.count), GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, o.speed)) } }
+    end
+    p.t:Set(data, (sm or sh) and "" or "Skill not found: every spot counts (/gfc route skill mining 150)")
+    local a = GF.RouteActive()
+    local z = p.sel
+    if z then
+      z = GF.RouteZone(z.map, o.kind, true)
+      p.sel = z
+      local w, h = GF.RouteZoneYards(z.map)
+      local pw, ph = 150, math.floor(150 * h / w + 0.5)
+      p.map:SetSize(pw, ph)
+      GF.RouteDrawPreview(p.map, z, pw, ph)
+      p.mapTitle:ClearAllPoints(); p.mapTitle:SetPoint("TOPLEFT", p.map, "BOTTOMLEFT", 0, -3)
+      p.mapTitle:SetText(("|cffffd100%s|r |cff9d9d9d· %d spots|r"):format(z.zone, z.count))
+      p.map:Show()
+    else
+      p.map:Hide(); p.mapTitle:SetText("")
+    end
+    p.start:SetText(a and "Stop route" or "Start route")
+    p.onMap:Sync(); p.onMini:Sync()
+  end
+  p.Refresh = function()
+    p.zones = GF.RouteZones(GF.RouteOpt().kind)
+    if p.sel then for _, z in ipairs(p.zones) do if z.map == p.sel.map then p.sel = z end end end
+    p.sel = p.sel or p.zones[1]
+    p.Draw()
+  end
+end
+
 -- ===== The window =====
 local SIDEBAR = {
   { head = "FARM" },
@@ -514,6 +658,7 @@ local SIDEBAR = {
   { key = "chart", label = "Chart", sub = true },
   { key = "loot", label = "Loot", sub = true },
   { key = "where", label = "Where to farm" },
+  { key = "routes", label = "Routes" },
   { head = "SETTINGS" },
   { key = "prices", label = "Prices" },
   { key = "look", label = "Look" },
