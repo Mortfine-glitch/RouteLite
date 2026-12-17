@@ -292,21 +292,33 @@ local function SetLine(l, parent, x1, y1, x2, y2, anchor)
   l:Show()
 end
 local KIND_COLOR = { m = { 0.5, 0.82, 1 }, h = { 0.25, 1, 0.25 } }
+-- a spot is a hollow ring (Media\Ring.tga), so the game's own Find Minerals / Find Herbs dot shows inside it when a
+-- node is really up; the next spot gets a second, green ring around it
+local RING = "Interface\\AddOns\\GoldFarmCalc\\Media\\Ring"
 local function NewDot(parent, size)
   local d = CreateFrame("Frame", nil, parent)
   d:SetSize(size, size)
-  d.tex = d:CreateTexture(nil, "OVERLAY"); d.tex:SetAllPoints(d)
-  d.tex:SetTexture("Interface\\Minimap\\UI-Minimap-Background")   -- round
-  d.ring = d:CreateTexture(nil, "OVERLAY", nil, 1); d.ring:SetPoint("CENTER"); d.ring:SetSize(size * 2.2, size * 2.2)
-  d.ring:SetTexture("Interface\\Minimap\\UI-Minimap-Background"); d.ring:SetVertexColor(0.25, 1, 0.25, 0.6); d.ring:Hide()
+  d.tex = d:CreateTexture(nil, "OVERLAY"); d.tex:SetAllPoints(d); d.tex:SetTexture(RING)
+  d.ring = d:CreateTexture(nil, "OVERLAY", nil, 1); d.ring:SetPoint("CENTER"); d.ring:SetSize(size * 1.7, size * 1.7)
+  d.ring:SetTexture(RING); d.ring:SetVertexColor(0.25, 1, 0.25, 1); d.ring:Hide()
   return d
 end
+function GF.RouteDotSize(size, d) d:SetSize(size, size); d.ring:SetSize(size * 1.7, size * 1.7) end
 local function ColorDot(d, typeIndex, next)
   local t = GF.RouteType(typeIndex)
   local c = KIND_COLOR[(t and t[2]) or "m"]
   d.tex:SetVertexColor(c[1], c[2], c[3], 1)
   if next then d.ring:Show() else d.ring:Hide() end
 end
+-- a segment shortened by gap at both ends, so it stops at the rings instead of crossing the dot inside; nil if too short
+local function Trim(x1, y1, x2, y2, gap)
+  local dx, dy = x2 - x1, y2 - y1
+  local len = math.sqrt(dx * dx + dy * dy)
+  if len <= gap * 2 then return nil end
+  local k = gap / len
+  return x1 + dx * k, y1 + dy * k, x2 - dx * k, y2 - dy * k
+end
+GF.RouteTrim = Trim
 
 local world = { lines = {}, dots = {} }
 local mini = { lines = {}, dots = {} }
@@ -329,13 +341,16 @@ local function WorldRefresh(a)
       local n = math.min(#a.pts, MAX_MAP)
       for i = 1, n do
         local p, q = a.pts[i], a.pts[(i % #a.pts) + 1]
-        nl = nl + 1
-        local l = world.lines[nl] or NewLine(world.f); world.lines[nl] = l
-        if l.SetThickness then l:SetThickness(2.5 / sc) end
-        SetLine(l, world.f, p[1] / 100 * cw, -p[2] / 100 * ch, q[1] / 100 * cw, -q[2] / 100 * ch, "TOPLEFT")
+        local tx1, ty1, tx2, ty2 = Trim(p[1] / 100 * cw, -p[2] / 100 * ch, q[1] / 100 * cw, -q[2] / 100 * ch, 7 / sc)
+        if tx1 then
+          nl = nl + 1
+          local l = world.lines[nl] or NewLine(world.f); world.lines[nl] = l
+          if l.SetThickness then l:SetThickness(2.5 / sc) end
+          SetLine(l, world.f, tx1, ty1, tx2, ty2, "TOPLEFT")
+        end
         nd = nd + 1
-        local d = world.dots[nd] or NewDot(world.f, 8); world.dots[nd] = d
-        d:SetSize(8 / sc, 8 / sc)
+        local d = world.dots[nd] or NewDot(world.f, 14); world.dots[nd] = d
+        GF.RouteDotSize(14 / sc, d)
         ColorDot(d, p[3], i == a.at)
         d:ClearAllPoints(); d:SetPoint("CENTER", world.f, "TOPLEFT", p[1] / 100 * cw, -p[2] / 100 * ch); d:Show()
       end
@@ -411,8 +426,9 @@ local function MiniRefresh(a)
       local q = a.pts[(i % #a.pts) + 1]
       local x1, y1 = XY(p)
       local x2, y2 = XY(q)
-      if nl < MAX_MINI then
-        local cx1, cy1, cx2, cy2 = Clip(x1, y1, x2, y2, radius - 2, square)
+      local tx1, ty1, tx2, ty2 = Trim(x1, y1, x2, y2, 7)
+      if tx1 and nl < MAX_MINI then
+        local cx1, cy1, cx2, cy2 = Clip(tx1, ty1, tx2, ty2, radius - 2, square)
         if cx1 then
           nl = nl + 1
           local l = mini.lines[nl] or NewLine(mini.f); mini.lines[nl] = l
@@ -422,7 +438,7 @@ local function MiniRefresh(a)
       local inside = square and math.max(math.abs(x1), math.abs(y1)) <= radius - 3 or (x1 * x1 + y1 * y1) <= (radius - 3) ^ 2
       if inside and nd < MAX_MINI then
         nd = nd + 1
-        local d = mini.dots[nd] or NewDot(mini.f, 7); mini.dots[nd] = d
+        local d = mini.dots[nd] or NewDot(mini.f, 14); mini.dots[nd] = d
         ColorDot(d, p[3], i == a.at)
         d:ClearAllPoints(); d:SetPoint("CENTER", mini.f, "CENTER", x1, y1); d:Show()
       end
@@ -447,7 +463,7 @@ function GF.RouteDrawPreview(f, z, w, h)
     if l.SetThickness then l:SetThickness(1.5) end
     SetLine(l, f, s.x / 100 * w, -s.y / 100 * h, q.x / 100 * w, -q.y / 100 * h, "TOPLEFT")
     nd = nd + 1
-    local d = f.dots[nd] or NewDot(f, 4); f.dots[nd] = d
+    local d = f.dots[nd] or NewDot(f, 5); f.dots[nd] = d
     ColorDot(d, s.types[1], false)
     d:ClearAllPoints(); d:SetPoint("CENTER", f, "TOPLEFT", s.x / 100 * w, -s.y / 100 * h); d:Show()
   end
