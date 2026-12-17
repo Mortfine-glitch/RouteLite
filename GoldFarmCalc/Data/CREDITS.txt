@@ -20,6 +20,13 @@ and that this does NOT extend to the Questie name and logo.
 Nodes.lua (1.4.0) was built by GoldFarmCalc-tests/tools/nodes.py: every herb and ore node spawn of the open world and
 the spawn pools that decide how many are up (gameobject, gameobject_template, pool_gameobject, pool_template of the
 same CMaNGOS Classic-DB, GPLv3). Their places on the zone maps come from a fit per zone between the Classic-DB's
-creature positions and the same NPCs in QuestieDB's map coordinates (RouteLite's Npcs.lua, GPLv3).
+creature positions and the same NPCs in QuestieDB's map coordinates (RouteLite's Npcs.lua, GPLv3). Since 1.5.0 each
+node type also carries all it gives (ore, stone, gems; herb and extras) from the same Classic-DB's gameobject_loot_template.
+
+Fish.lua (1.5.0) was built by GoldFarmCalc-tests/tools/fish.py: the fishing pools (schools, Floating Wreckage, Floating
+Debris, Oil Spill, eel swarms...) and their spawn pools come from the VMaNGOS world database migrations
+(https://github.com/vmangos/core, sql/migrations), GNU GPL version 2 or (at your option) any later version, used here
+under the GPLv3. What a catch gives comes from the CMaNGOS Classic-DB (gameobject_loot_template, item_loot_template for
+the trunks), and the places on the maps from the same fit as Nodes.lua.
 
 A copy of the GPLv3 is in gpl-3.0.md next to this file. These data files are under the GPLv3.

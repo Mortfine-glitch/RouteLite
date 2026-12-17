@@ -7,6 +7,7 @@ local _, GF = ...
 local SPEEDS = { 0, 30, 40, 60, 100 }        -- on foot, then mounts and speed boosts (percent faster)
 local RUN = 7                                -- yards a second on foot
 local GATHER = 5                             -- seconds at a node (cast, loot, back on the mount)
+local CATCH = 9                              -- seconds a catch at a fishing pool (cast, wait for the bite, loot)
 local REACH = 25                             -- yards: closer than this and the node counts as visited
 local MAX_MINI, MAX_MAP = 80, 400
 
@@ -33,7 +34,7 @@ GF.ROUTE_SPEEDS = SPEEDS
 function GF.RouteSkill(kind)
   local o = Opt()
   if o.skill and o.skill[kind] then return o.skill[kind] end
-  local want = kind == "m" and "mining" or "herbalism"
+  local want = kind == "m" and "mining" or kind == "f" and "fishing" or "herbalism"
   if GetNumSkillLines and GetSkillLineInfo then
     local ok, n = pcall(GetNumSkillLines)
     for i = 1, (ok and tonumber(n) or 0) do
@@ -52,22 +53,39 @@ function GF.RouteSetSkill(kind, n)
 end
 
 -- ===== Data =====
+-- every type: the herbs and ores of Data/Nodes.lua, then the fishing pools of Data/Fish.lua (kind "f"), as
+-- { name, kind, skill, main item, how many a node (catches a pool), "item:count x1000,..." (all it gives), money = copper }
+local TYPES, FISH_BASE
+local function Types()
+  if TYPES then return TYPES end
+  TYPES = {}
+  for i, t in ipairs(D().NODETYPE or {}) do TYPES[i] = t end
+  FISH_BASE = #TYPES
+  for _, f in ipairs(D().FISHTYPE or {}) do TYPES[#TYPES + 1] = { f[1], "f", 0, f[2], f[3], f[4], money = f[5] } end
+  return TYPES
+end
+GF.RouteTypes = Types
+
 local spotCache = {}
--- a zone's spots: { x, y (map percent), up (0-1, how often something is there), types = { index, ... } }
-function GF.RouteSpots(map)
-  local raw = D().NODES and D().NODES[map]
-  if type(raw) ~= "string" then return {} end
-  if spotCache[map] then return spotCache[map] end
-  local out = {}
+local function Parse(raw, out, base)
+  if type(raw) ~= "string" then return end
   for x, y, up, t in raw:gmatch("(%d+),(%d+),(%d+),([%d%.]+)") do
     local types = {}
-    for v in t:gmatch("%d+") do types[#types + 1] = tonumber(v) end
+    for v in t:gmatch("%d+") do types[#types + 1] = tonumber(v) + base end
     out[#out + 1] = { x = tonumber(x) / 100, y = tonumber(y) / 100, up = tonumber(up) / 9, types = types }
   end
+end
+-- a zone's spots: { x, y (map percent), up (0-1, how often something is there), types = { index, ... } }
+function GF.RouteSpots(map)
+  if spotCache[map] then return spotCache[map] end
+  Types()
+  local out = {}
+  Parse(D().NODES and D().NODES[map], out, 0)
+  Parse(D().FISH and D().FISH[map], out, FISH_BASE)
   spotCache[map] = out
   return out
 end
-function GF.RouteType(i) return D().NODETYPE and D().NODETYPE[i] end
+function GF.RouteType(i) return Types()[i] end
 function GF.RouteZoneYards(map)
   local z = D().ZONEYARDS and D().ZONEYARDS[map]
   if z then return z[1], z[2] end
@@ -90,9 +108,9 @@ end
 -- the groups of a kind, lowest skill first: { { name, kind, skill }, ... }
 function GF.RouteGroups(kind)
   local out, seen = {}, {}
-  for i, t in ipairs(D().NODETYPE or {}) do
+  for i, t in ipairs(Types()) do
     local name = GF.RouteGroupName(i)
-    if (kind == "both" or kind == t[2]) and not seen[name] then
+    if (kind == t[2] or (kind == "both" and t[2] ~= "f")) and not seen[name] then
       seen[name] = true
       out[#out + 1] = { name = name, kind = t[2], skill = t[3] }
     end
@@ -112,18 +130,49 @@ local function Allowed(kind)
   local ok = {}
   local sm, sh = GF.RouteSkill("m"), GF.RouteSkill("h")
   local off = Opt().off
-  for i, t in ipairs(D().NODETYPE or {}) do
+  for i, t in ipairs(Types()) do
     local k, need = t[2], t[3]
-    local skill = (k == "m") and sm or sh
-    if (kind == "both" or kind == k) and (skill == nil or skill >= need) and not off[GF.RouteGroupName(i)] then ok[i] = true end
+    local skill = (k == "m") and sm or (k == "h") and sh or nil
+    if (kind == k or (kind == "both" and k ~= "f")) and (skill == nil or skill >= need) and not off[GF.RouteGroupName(i)] then ok[i] = true end
   end
   return ok
 end
+-- copper a node (or a whole fishing pool) gives: everything in its loot (ore plus stone and gems, herb plus its
+-- extras, a pool's fish, junk, trunks and their money), at Auctionator prices. The loot lists say what one mine (one
+-- catch) gives; a node's count (t[5]) says how many ores a whole node gives, so the extras scale with it.
+local valueCache = {}
+local function Loot(t)
+  if t.loot then return t.loot end
+  t.loot = {}
+  for it, n in (t[6] or ""):gmatch("(%d+):(%d+)") do t.loot[#t.loot + 1] = { tonumber(it), tonumber(n) / 1000 } end
+  return t.loot
+end
 local function TypeValue(i)
+  if valueCache[i] then return valueCache[i] end
   local t = GF.RouteType(i)
   if not t then return 0 end
-  local price = GF.WhereItemValue and GF.WhereItemValue(t[4]) or 0
-  return (price or 0) * (t[5] or 1)
+  local price = function(id) return (GF.WhereItemValue and GF.WhereItemValue(id)) or 0 end
+  local loot, v = Loot(t), 0
+  if #loot == 0 then
+    v = price(t[4]) * (t[5] or 1)
+  else
+    local scale = t[5] or 1
+    if t[2] ~= "f" then
+      local main = 0
+      for _, e in ipairs(loot) do if e[1] == t[4] then main = e[2] end end
+      scale = main > 0 and (t[5] or 1) / main or 1
+    end
+    for _, e in ipairs(loot) do v = v + price(e[1]) * e[2] * scale end
+    v = v + (t.money or 0) * scale
+  end
+  valueCache[i] = v
+  return v
+end
+GF.RouteTypeValue = TypeValue
+-- seconds spent at one node of a type: a quick gather, or every catch of a pool
+local function Gather(i)
+  local t = GF.RouteType(i)
+  return (t and t[2] == "f") and (t[5] or 4) * CATCH or GATHER
 end
 
 -- ===== The loop =====
@@ -168,7 +217,7 @@ end
 
 -- one zone with the current choice: { map, zone, spots (picked ones), len, nodes (expected a lap), value (copper a lap) }
 local cache, cacheSig = {}, nil
-function GF.RouteCacheClear() cache, cacheSig = {}, nil end
+function GF.RouteCacheClear() cache, cacheSig, valueCache = {}, nil, {} end
 local function OffSig()
   local t = {}
   for k in pairs(Opt().off) do t[#t + 1] = k end
@@ -180,26 +229,27 @@ local function Sig(kind) return OffSig() .. ":" .. kind .. ":" .. tostring(GF.Ro
 function GF.RouteZone(map, kind, polish)
   kind = kind or Opt().kind
   local sig = Sig(kind)
-  if sig ~= cacheSig then cache, cacheSig = {}, sig end
+  if sig ~= cacheSig then cache, cacheSig, valueCache = {}, sig, {} end
   local c = cache[map]
   if c and (c.polished or not polish) then return c end
   local ok = Allowed(kind)
-  local picked, nodes, value = {}, 0, 0
+  local picked, nodes, value, up = {}, 0, 0, 0
   for _, s in ipairs(GF.RouteSpots(map)) do
-    local v, any = 0, 0
-    for _, t in ipairs(s.types) do if ok[t] then v = v + TypeValue(t); any = any + 1 end end
+    local v, any, secs = 0, 0, 0
+    for _, t in ipairs(s.types) do if ok[t] then v = v + TypeValue(t); any = any + 1; secs = secs + Gather(t) end end
     if any > 0 then
       -- a spot spawns one of its types at a time: only the share you want (and can gather) counts, in gold and in
       -- time spent gathering; a spot that is rarely what you want still costs the run to it
       picked[#picked + 1] = s
-      nodes = nodes + s.up * any / #s.types
+      nodes = nodes + s.up * secs / GATHER / #s.types    -- in quick-gather units: a pool counts as its catches
+      up = up + s.up * any / #s.types
       value = value + s.up * v / #s.types
     end
   end
   local w, h = GF.RouteZoneYards(map)
   local route, len = GF.RouteLoop(picked, w, h, polish)
   c = { map = map, zone = GF.WhereZoneName and GF.WhereZoneName(map) or tostring(map), spots = route, len = len, nodes = nodes,
-        value = value, count = #route, polished = polish and true or false }
+        value = value, up = up, kind = kind, count = #route, polished = polish and true or false }
   cache[map] = c
   return c
 end
@@ -215,7 +265,10 @@ end
 function GF.RouteZones(kind)
   kind = kind or Opt().kind
   local out = {}
-  for map in pairs(D().NODES or {}) do
+  local maps = {}
+  for map in pairs(D().NODES or {}) do maps[map] = true end
+  for map in pairs(D().FISH or {}) do maps[map] = true end
+  for map in pairs(maps) do
     local z = GF.RouteZone(map, kind, false)
     if z.count >= 3 then out[#out + 1] = z end
   end
@@ -336,7 +389,7 @@ local function SetLine(l, parent, x1, y1, x2, y2, anchor)
   end
   l:Show()
 end
-local KIND_COLOR = { m = { 0.5, 0.82, 1 }, h = { 0.25, 1, 0.25 } }
+local KIND_COLOR = { m = { 0.5, 0.82, 1 }, h = { 0.25, 1, 0.25 }, f = { 1, 0.7, 0.2 } }
 -- a spot is a hollow ring (Media\Ring.tga), so the game's own Find Minerals / Find Herbs dot shows inside it when a
 -- node is really up; the next spot gets a second, green ring around it
 local RING = "Interface\\AddOns\\GoldFarmCalc\\Media\\Ring"
@@ -582,9 +635,9 @@ function GF.RouteCommand(arg)
   arg = (arg or ""):lower()
   local kind, n = arg:match("^skill%s+(%a+)%s+(%d+)$")
   if kind then
-    kind = (kind:sub(1, 1) == "h") and "h" or "m"
+    kind = (kind:sub(1, 1) == "h") and "h" or (kind:sub(1, 1) == "f") and "f" or "m"
     GF.RouteSetSkill(kind, n)
-    GF.Print(("%s skill set to %s for the routes."):format(kind == "h" and "Herbalism" or "Mining", n))
+    GF.Print(("%s skill set to %s for the routes."):format(kind == "h" and "Herbalism" or kind == "f" and "Fishing" or "Mining", n))
   elseif arg == "stop" then GF.RouteStop(); GF.Print("Route stopped.")
   elseif arg == "skip" or arg == "next" then GF.RouteNext()
   elseif arg == "debug" then GF.RouteDebug()

@@ -11,6 +11,7 @@ Data\Mobs.lua
 Data\Spawns.lua
 Data\Drops.lua
 Data\Nodes.lua
+Data\Fish.lua
 UI.lua
 Prices.lua
 History.lua

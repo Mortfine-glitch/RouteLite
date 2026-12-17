@@ -531,6 +531,21 @@ ok("   the list opens with 14 tick boxes", lua(rp + ".picker:IsShown()") == True
 run(rp + ".picker.all._s.OnClick(" + rp + ".picker.all)")
 ok("   All ticks them all back", lua("(GF.RouteGroupsLabel('m'))") == "all" and lua("GF.RouteZone(1418, 'm', false).count") == ALLN)
 run(rp + ".picker.done._s.OnClick(" + rp + ".picker.done); GF.MenuToggle()")
+# what a node is worth: all its loot, not just the ore
+run("for _, g in ipairs(GF.RouteGroups('m')) do GF.RouteSetGroup(g.name, true) end; GF.RouteCacheClear()")
+ok("a Rich Thorium Vein counts its Dense Stone and gems too", lua("(function() for i, t in ipairs(GF.RouteTypes()) do if t[1] == 'Rich Thorium Vein' then return GF.RouteTypeValue(i) > (GF.WhereItemValue(10620)) * 3 end end end)()") == True)
+# fishing
+ok("fishing pools: types from Data/Fish.lua", lua("(function() local n = 0; for _, t in ipairs(GF.RouteTypes()) do if t[2] == 'f' then n = n + 1 end end; return n end)()") >= 15)
+run("GF.RouteOpt().kind = 'f'; GF.RouteCacheClear(); FZ = GF.RouteZones('f')")
+ok("   zones with pools, Stranglethorn among them", lua("#FZ") >= 8 and lua("(function() for _, z in ipairs(FZ) do if z.map == 1434 then return z.count end end end)()") > 50, lua("#FZ"))
+ok("   a pool loop has no herb or ore spot in it", lua("(function() for _, z in ipairs(FZ) do for _, s in ipairs(z.spots) do for _, t in ipairs(s.types) do if GF.RouteType(t)[2] ~= 'f' then return false end end end end; return true end)()") == True)
+ok("   pools take longer than a node: about 9 s a catch", lua("(function() for _, z in ipairs(FZ) do if z.map == 1434 then return z.nodes > z.up * 4 end end end)()") == True)
+ok("   Floating Wreckage is worth something", lua("(function() for i, t in ipairs(GF.RouteTypes()) do if t[1] == 'Floating Wreckage' then return GF.RouteTypeValue(i) > 0 end end end)()") == True)
+ok("   Mining and Both leave pools out", lua("(function() for _, g in ipairs(GF.RouteGroups('both')) do if g.kind == 'f' then return false end end; return true end)()") == True)
+ok("   the pool list on the Fishing tab", lua("(function() local n = 0; for _, g in ipairs(GF.RouteGroups('f')) do n = n + 1 end; return n end)()") >= 8)
+run("GF.MenuToggle('routes'); " + rp + ".Refresh()")
+ok("   the Routes page's Fishing tab lists them", lua("#" + rp + ".zones") >= 8 and "Pools" in lua(rp + ".pick:GetText()"), lua(rp + ".pick:GetText()"))
+run("GF.MenuToggle(); GF.RouteOpt().kind = 'm'; GF.RouteCacheClear()")
 run("SlashCmdList.GOLDFARMCALC('route skill herbalism 150')")
 ok("/gfc route skill herbalism 150", lua("GF.RouteSkill('h')") == 150)
 

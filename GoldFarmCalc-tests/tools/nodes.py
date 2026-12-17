@@ -131,6 +131,38 @@ tmpl = {}
 for r in rows("gameobject_template"):
     if r["type"] == "3" and r["name"] in NODES:
         tmpl[int(r["entry"])] = r["name"]
+# what a node gives (ore or herb, stone, gems...): the loot of its first template, as expected counts a node
+lootid = {}
+for r in rows("gameobject_template"):
+    if r["type"] == "3" and r["name"] in NODES and r["name"] not in lootid and int(r["data1"]) > 0:
+        lootid[r["name"]] = int(r["data1"])
+glt, rlt = defaultdict(list), defaultdict(list)
+for r in rows("gameobject_loot_template"): glt[int(r["entry"])].append(r)
+for r in rows("reference_loot_template"): rlt[int(r["entry"])].append(r)
+def expand(lst, depth=0):
+    out = defaultdict(float)
+    groups = defaultdict(list)
+    def add(r, ch):
+        mn, mx = int(r["mincountOrRef"]), int(r["maxcount"])
+        if mn < 0:
+            if depth < 3:
+                for it, c in expand(rlt[-mn], depth + 1).items(): out[it] += ch * mx * c
+        else:
+            out[int(r["item"])] += ch * (mn + mx) / 2
+    for r in lst:
+        g = int(r["groupid"])
+        if g: groups[g].append(r)
+        else: add(r, abs(float(r["ChanceOrQuestChance"])) / 100)
+    for g, lst2 in groups.items():
+        fixed = sum(abs(float(r["ChanceOrQuestChance"])) for r in lst2)
+        zero = [r for r in lst2 if float(r["ChanceOrQuestChance"]) == 0]
+        share = max(0.0, 100 - fixed) / len(zero) if zero else 0
+        for r in lst2: add(r, (abs(float(r["ChanceOrQuestChance"])) or share) / 100)
+    return out
+NODELOOT = {}
+for n, lid in lootid.items():
+    got = expand(glt[lid])
+    NODELOOT[n] = ",".join("%d:%d" % (it, round(c * 1000)) for it, c in sorted(got.items(), key=lambda kv: -kv[1]) if round(c * 1000) > 0)
 pool_of = {int(r["guid"]): int(r["pool_entry"]) for r in rows("pool_gameobject")}
 limit = {int(r["entry"]): int(r["max_limit"]) for r in rows("pool_template")}
 members = defaultdict(int)
@@ -158,10 +190,10 @@ out = ["-- Gold Farm & Calculator data, herb and ore spots per zone (uiMapID): \
        "-- joined by '.'). Built by GoldFarmCalc-tests/tools/nodes.py from the CMaNGOS Classic-DB (gameobject, pool tables)",
        "-- and QuestieDB through RouteLite (zone placement), both GPLv3, see Data/CREDITS.txt. Generated file: do not edit by hand.",
        "local _, GF = ...", "GF.DATA = GF.DATA or {}",
-       "-- { name, kind (h herb, m ore), skill, item, how many a node }", "GF.DATA.NODETYPE = {"]
+       "-- { name, kind (h herb, m ore), skill, item, how many a node, \"item:count a node x1000,...\" (all it gives) }", "GF.DATA.NODETYPE = {"]
 for n in TYPES:
     k, sk, it, c = NODES[n]
-    out.append('  {"%s","%s",%d,%d,%.1f},' % (n.replace('"', '\\"'), k, sk, it, c))
+    out.append('  {"%s","%s",%d,%d,%.1f,"%s"},' % (n.replace('"', '\\"'), k, sk, it, c, NODELOOT.get(n, "")))
 out.append("}")
 out.append("-- each zone's size in yards (width, height), from the same fit")
 out.append("GF.DATA.ZONEYARDS = {")
