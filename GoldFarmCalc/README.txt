@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.2.0
+Gold Farm & Calculator 1.3.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -24,17 +24,20 @@ Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click th
     Calculator
 
 Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
-  Type an item (or shift-click it while the box has the cursor). Every mob that drops it is listed, one row per zone:
+  Type part of an item's name: the matching items drop down (names starting with what you typed first), click one.
+  Or shift-click an item while the box has the cursor. It knows every item a mob drops in the game's database (about
+  3,600: cloth, leather, essences, elemental drops, patterns, recipes, plans, world-drop greens...), not herbs or ore
+  from nodes. The best 40 mobs for the item are listed, one row per zone:
   level, drop chance a kill, spawn points, and about how many an hour with what that is worth (Auctionator, or the
   vendor). The hour counts up to 50 kills, fewer where a mob has few spawns, a third for elites. Sort: per hour,
-  drop chance, level, or your zone first. Mobs found only in dungeons are counted at the bottom, not listed.
+  drop chance, level, or your zone first. Mobs found only in dungeons are not listed.
   Show spawns: skull pins on the world map and the minimap for the picked mob (click again to take them off).
   Set waypoint: the game's map pin on the nearest spawn when you are in that zone, else on the busiest spot.
   Start targeted farm: pins, waypoint, the farm session running, and the bar shows the item in your bags against
   the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
   Built for Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
   and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
-  Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB through RouteLite, GPLv3 (Data/CREDITS.txt).
+  Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB, GPLv3 (Data/CREDITS.txt).
 
 XP bar (Menu > Settings > XP bar, or /gfc xp)
   On the game's own XP bar (never hidden or changed): a green part for the quests ready to turn in, and a line of
@@ -79,6 +82,10 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.3.0
+    Where to farm finds far more: every item mobs drop in the game's database (about 3,600 instead of 474), so
+    essences, elemental drops, patterns, recipes, plans and world-drop greens now show up. Typing drops down a list of
+    the matching items to pick from, so "cloth" shows Linen, Wool, Silk, Mageweave, Runecloth and the rest.
   New in 1.2.0
     Where to farm (Menu > Where to farm, or /gfc where <item>): type an item and get every mob that drops it, one row
     per zone, with level, drop chance, spawn points and about how many an hour with their Auctionator value. Show

@@ -416,14 +416,56 @@ BUILD.where = function(p)
   p.edit = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
   p.edit:SetSize(190, 18); p.edit:SetPoint("TOPLEFT", 6, -20)
   p.edit:SetAutoFocus(false)
-  p.edit:SetScript("OnEnterPressed", function(self) self:ClearFocus(); p.Search() end)
-  p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-  p.edit:SetScript("OnTextChanged", function(self, user) if user and #(self:GetText() or "") >= 3 then p.Search() end end)
-  GF.AddTooltip(p.edit, "Item", "Type an item's name (or shift-click it from your bags), then Enter.")
+  p.edit:SetScript("OnEnterPressed", function(self)
+    self:ClearFocus()
+    local m = p.pick.list and p.pick.list[1]
+    if p.pick:IsShown() and m then p.Choose(m) else p.Search() end
+  end)
+  p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus(); p.pick:Hide() end)
+  p.edit:SetScript("OnTextChanged", function(self, user) if user then p.ShowPicks() end end)
+  -- the pick list: the items whose name has what you typed, best first; click one to search it
+  local PICKS = 10
+  p.pick = CreateFrame("Frame", nil, p, "BackdropTemplate")
+  p.pick:SetPoint("TOPLEFT", 0, -40); p.pick:SetSize(260, PICKS * 15 + 18)
+  if p.pick.SetFrameLevel then p.pick:SetFrameLevel((p:GetFrameLevel() or 1) + 20) end
+  p.pick.bg = p.pick:CreateTexture(nil, "BACKGROUND"); p.pick.bg:SetAllPoints(); p.pick.bg:SetColorTexture(0.05, 0.045, 0.035, 0.97)
+  p.pick.edge = p.pick:CreateTexture(nil, "BORDER"); p.pick.edge:SetPoint("TOPLEFT", -1, 1); p.pick.edge:SetPoint("BOTTOMRIGHT", 1, -1)
+  p.pick.edge:SetColorTexture(0.76, 0.65, 0.43, 0.8)
+  p.pick.rows = {}
+  for i = 1, PICKS do
+    local b = CreateFrame("Button", nil, p.pick)
+    b:SetSize(256, 15); b:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 15)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.15)
+    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetPoint("LEFT", 4, 0); b.text:SetWidth(248); b.text:SetJustifyH("LEFT")
+    b:SetScript("OnClick", function(self) if self.m then p.Choose(self.m) end end)
+    p.pick.rows[i] = b
+  end
+  p.pick.more = Text(p.pick, 6, -4 - PICKS * 15, 248)
+  p.pick:Hide()
+  function p.ShowPicks()
+    local list, total = GF.WhereMatches(p.edit:GetText(), PICKS)
+    p.pick.list = list
+    if #list == 0 then p.pick:Hide(); return end
+    for i, b in ipairs(p.pick.rows) do
+      local m = list[i]
+      b.m = m
+      if m then b.text:SetText(("|cff%s%s|r"):format(QCOL[m.q or 1] or "ffffff", m.name)); b:Show() else b:Hide() end
+    end
+    p.pick.more:SetText(total > #list and ("|cff9d9d9d%d more: type more of the name|r"):format(total - #list) or "")
+    p.pick:SetHeight(#list * 15 + (total > #list and 18 or 4))
+    p.pick:Show()
+  end
+  function p.Choose(m)
+    p.pick:Hide()
+    p.edit:SetText(m.name)
+    if p.edit.ClearFocus then p.edit:ClearFocus() end
+    p.Search(m.id)
+  end
+  GF.AddTooltip(p.edit, "Item", "Type part of a name: the matching items drop down, click one. Or shift-click an item from your bags.")
   p.info = Text(p, 204, -22, W - SIDE - 228, "GameFontHighlightSmall", "RIGHT")
   p.t = Table(p, -44, { { "Mob", 0, 128 }, { "Lvl", 130, 34 }, { "Zone", 166, 88 }, { "Drop", 254, 34, "RIGHT" },
     { "Spawns", 290, 34, "RIGHT" }, { "Est. /h", 326, 70, "RIGHT" } })
-  p.t.empty = "Type an item above: cloth, leather, herbs from mobs..."
+  p.t.empty = "Type an item above: cloth, essences, patterns, leather..."
   local by = -44 - 22 - ROWS * 15 - 22
   local function Sel() return p.sel end
   p.show = Button(p, "Show spawns", 0, by, 92, 20, function()
@@ -452,9 +494,10 @@ BUILD.where = function(p)
     end)
   end
 
-  function p.Search()
+  function p.Search(id)
     local q = p.edit:GetText()
-    local item = GF.WhereFind(q)
+    local item = id or GF.WhereFind(q)
+    if p.pick then p.pick:Hide() end
     p.item, p.sel = item, nil
     if item then
       p.rows, p.hidden = GF.WhereRows(item)
@@ -484,7 +527,7 @@ BUILD.where = function(p)
       p.t.empty = "No mob in the open world drops it."
     else
       p.info:SetText("")
-      p.t.empty = (p.edit:GetText() or "") ~= "" and "No item by that name drops from mobs." or "Type an item above: cloth, leather, herbs from mobs..."
+      p.t.empty = (p.edit:GetText() or "") ~= "" and "No mob drops an item by that name." or "Type an item above: cloth, essences, patterns, leather..."
     end
     local foot = item and (("%d places · est. at up to 50 kills/h, fewer where spawns are few"):format(#data)
       .. ((p.hidden or 0) > 0 and (", %d more in dungeons"):format(p.hidden) or "")) or ""

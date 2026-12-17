@@ -1,7 +1,8 @@
 -- Where to farm: type an item, get every mob that drops it, ranked by how many you'd get an hour, with their spawn
 -- points as pins on the world map and the minimap, a waypoint on the nearest one, and a targeted farm with a goal
 -- ("40 Mageweave Cloth") counted on the farm bar.
--- Data: Data/Loot.lua and Data/Mobs.lua (CMaNGOS Classic-DB) and Data/Spawns.lua (QuestieDB), all GPLv3, from RouteLite.
+-- Data: Data/Drops.lua (every mob drop, from the CMaNGOS Classic-DB), Data/Mobs.lua (levels, from RouteLite) and
+-- Data/Spawns.lua (QuestieDB, through RouteLite), all GPLv3.
 -- The page itself is in Menu.lua; the pins and the goal live here.
 local _, GF = ...
 
@@ -41,89 +42,75 @@ GF.WhereOpt = Opt
 
 -- ===== Data =====
 local D = function() return GF.DATA or {} end
-local lootCache = {}
-local function List(s)
-  local a, o = {}, {}
-  for v in (s or ""):gmatch("[^,]+") do a[#a + 1] = tonumber(v) end
-  for k = 1, #a - 1, 2 do o[#o + 1] = { id = a[k], p = a[k + 1] / 1000 } end
-  return o
-end
--- one mob's loot table: { coin, junk, items = { { id, p } }, skin = { { id, p } } } (p: how many per kill)
-function GF.LootOf(id)
-  id = tonumber(id)
-  local raw = id and D().LOOT and D().LOOT[id]
-  if type(raw) ~= "string" then return nil end
-  if lootCache[id] then return lootCache[id] end
-  local head, it, sk = raw:match("^([^|]*)|([^|]*)|(.*)$")
-  local h = {}
-  for v in (head or ""):gmatch("[^,]+") do h[#h + 1] = tonumber(v) or 0 end
-  local c = { coin = h[1] or 0, junk = h[2] or 0, items = List(it), skin = List(sk) }
-  lootCache[id] = c
-  return c
-end
-
 function GF.LootItemName(id)
   local n = Readable((GetItemInfo(id)))
   if type(n) == "string" then return n end
-  local d = D().LOOTITEM and D().LOOTITEM[id]
+  local d = D().DROPITEM and D().DROPITEM[id]
   return d and d[1] or ("item " .. tostring(id))
 end
 function GF.LootItemQuality(id)
   local _, _, q = GetItemInfo(id)
   q = tonumber(Readable(q))
   if q then return q end
-  local d = D().LOOTITEM and D().LOOTITEM[id]
+  local d = D().DROPITEM and D().DROPITEM[id]
   return d and d[3] or 1
 end
 -- what one is worth: Auctionator (or vendor, by the Prices setting) once the game knows the item, else the vendor price
 function GF.WhereItemValue(id)
   local ok, v, src = pcall(GF.FarmPrice, id)
   if ok and type(v) == "number" then return v, src end
-  local d = D().LOOTITEM and D().LOOTITEM[id]
+  local d = D().DROPITEM and D().DROPITEM[id]
   return d and d[2] or 0, "vendor"
 end
 
--- item -> { { mob, p, skin } }, built once on the first search
-local byItem
-local function Index()
-  if byItem then return byItem end
-  byItem = {}
-  for mob in pairs(D().LOOT or {}) do
-    local l = GF.LootOf(mob)
-    if l then
-      for _, e in ipairs(l.items) do
-        local t = byItem[e.id] or {}; byItem[e.id] = t
-        t[#t + 1] = { mob = mob, p = e.p }
-      end
-      for _, e in ipairs(l.skin) do
-        local t = byItem[e.id] or {}; byItem[e.id] = t
-        t[#t + 1] = { mob = mob, p = e.p, skin = true }
-      end
-    end
+-- item -> { { mob, p, skin } }: Data/Drops.lua keeps them per item as "mob,n,mob,ns,..." (n: how many a kill x10000,
+-- s: from skinning); read once per item
+local byItem = setmetatable({}, { __mode = "v" })
+function GF.WhereDrops(item)
+  item = tonumber(item)
+  local raw = item and D().DROP and D().DROP[item]
+  if type(raw) ~= "string" then return nil end
+  local t = byItem[item]
+  if t then return t end
+  t = {}
+  local a = {}
+  for v in raw:gmatch("[^,]+") do a[#a + 1] = v end
+  for k = 1, #a - 1, 2 do
+    local n, sk = a[k + 1]:match("^(%d+)(s?)$")
+    t[#t + 1] = { mob = tonumber(a[k]), p = (tonumber(n) or 0) / 10000, skin = sk == "s" }
   end
-  return byItem
+  byItem[item] = t
+  return t
 end
-
 -- the item a search means: an id, an item link, or a name (exact, then the start of a name, then any part; shortest wins)
 local function Lower(s) return type(s) == "string" and s:lower() or "" end
+-- every item whose name has the text in it: the exact name first, then names that start with it, then the rest;
+-- shorter names first in each. n: how many at most (default 8)
+function GF.WhereMatches(q, n)
+  n = n or 8
+  q = Lower(q):gsub("^%s+", ""):gsub("%s+$", "")
+  local out = {}
+  if q == "" then return out end
+  local found = {}
+  for item, d in pairs(D().DROPITEM or {}) do
+    local name = Lower(d[1])
+    local rank = (name == q and 0) or (name:sub(1, #q) == q and 1) or (name:find(" " .. q, 1, true) and 2) or (name:find(q, 1, true) and 3)
+    if rank then found[#found + 1] = { id = item, rank = rank, len = #name, name = d[1], q = d[3] } end
+  end
+  table.sort(found, function(a, b)
+    if a.rank ~= b.rank then return a.rank < b.rank end
+    if a.len ~= b.len then return a.len < b.len end
+    return a.id < b.id
+  end)
+  for i = 1, math.min(n, #found) do out[i] = found[i] end
+  return out, #found
+end
 function GF.WhereFind(q)
   if q == nil then return nil end
   local id = tonumber(q) or (type(q) == "string" and tonumber(q:match("item:(%d+)")))
   if id then return id end
-  q = Lower(q):gsub("^%s+", ""):gsub("%s+$", "")
-  if q == "" then return nil end
-  local names, idx = D().LOOTITEM or {}, Index()
-  local exact, prefix, part
-  local function better(cur, item, d) return not cur or #names[cur][1] > #d[1] or (#names[cur][1] == #d[1] and item < cur) end
-  for item, d in pairs(names) do
-    if idx[item] then
-      local n = Lower(d[1])
-      if n == q then if not exact or item < exact then exact = item end
-      elseif n:sub(1, #q) == q then if better(prefix, item, d) then prefix = item end
-      elseif n:find(q, 1, true) then if better(part, item, d) then part = item end end
-    end
-  end
-  return exact or prefix or part
+  local m = GF.WhereMatches(q, 1)
+  return m[1] and m[1].id or nil
 end
 
 function GF.WhereSpawns(mob, map)
@@ -155,7 +142,7 @@ function GF.WhereRows(item, sort)
   if not item then return rows, 0 end
   local price = GF.WhereItemValue(item)
   local seen = {}
-  for _, e in ipairs(Index()[item] or {}) do
+  for _, e in ipairs(GF.WhereDrops(item) or {}) do
     local key = e.mob
     local p = e.p
     if seen[key] then seen[key].p = seen[key].p + p else
@@ -401,11 +388,7 @@ local function TargetPoints()
   local key = t.mob .. ":" .. t.map .. ":" .. tostring(t.item)
   if cached.key ~= key then
     local p = 0
-    local l = GF.LootOf(t.mob)
-    if l and t.item then
-      for _, e in ipairs(l.items) do if e.id == t.item then p = p + e.p end end
-      for _, e in ipairs(l.skin) do if e.id == t.item then p = p + e.p end end
-    end
+    for _, e in ipairs((t.item and GF.WhereDrops(t.item)) or {}) do if e.mob == t.mob then p = p + e.p end end
     cached = { key = key, pts = GF.WhereSpawns(t.mob, t.map), row = { mob = t.mob, map = t.map, p = p } }
   end
   return t, cached.pts, cached.row
