@@ -560,6 +560,8 @@ ok("   and its history filter is its own", lua("GF.HistFilter()") == lua("GF.Cha
 run("UnitName = ME; GF.DBOwnerRecheck(); GF.DB()")
 ok("   back on the first character, its route and session come back", lua("GF.RouteActive() ~= nil and GF.RouteActive().map == 1418 and GF.WhereTarget() ~= nil") == True and lua("GF.FarmDB().s.cash") == 777, (lua("tostring(GF.RouteActive())"), lua("tostring(GF.WhereTarget())"), lua("tostring(GF.FarmDB().s.cash)")))
 run("GF.RouteStop(); GF.WhereClear(); GF.FarmDB().s.cash = 0")
+run("GF.RouteStart(1418, 'm'); GF.WhereOpt().target = { item = 4306, mob = 6185, map = 1447 }; GF.FarmNew()")
+ok("New session takes the route and the spawn pins off", lua("GF.RouteActive() == nil and GF.WhereTarget() == nil") == True)
 run("SlashCmdList.GOLDFARMCALC('route skill herbalism 150')")
 ok("/gfc route skill herbalism 150", lua("GF.RouteSkill('h')") == 150)
 

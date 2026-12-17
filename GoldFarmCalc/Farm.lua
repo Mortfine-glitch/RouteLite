@@ -163,6 +163,10 @@ function GF.FarmNew()
   if GF.HistSave then GF.HistSave(f.s, GF.FarmElapsed(), GF.FarmTotal()) end    -- the session goes into the history
   f.s = {}
   DB()
+  -- a new session starts clean: the route and the Where to farm pins of the last one come off too
+  if GF.RouteActive and GF.RouteActive() and GF.RouteStop then pcall(GF.RouteStop) end
+  if GF.RoutePreview then pcall(GF.RoutePreview, nil) end
+  if GF.WhereTarget and GF.WhereTarget() and GF.WhereClear then pcall(GF.WhereClear) end
   Refresh()
 end
 
@@ -616,7 +620,7 @@ end
 
 function GF.FarmNewAsk()
   if not GF.Confirm then GF.FarmNew(); return end
-  GF.Confirm("Start a new farm session?\nThe counts go back to zero.", "New session", function()
+  GF.Confirm("Start a new farm session?\nThe counts go back to zero, and the route and spawn pins come off.", "New session", function()
     GF.FarmNew()
     if GF.Print then GF.Print("New farm session: the counts are empty.") end
   end)

@@ -102,6 +102,7 @@ What's new
     Each character keeps its own route, Where to farm pins, running session and skill settings, even when the game
     hands it another character's saved settings; switching back brings yours back. The History shows the character
     you are on by default (the button at the top goes through your other characters, then all of them).
+    New session also takes the route and the Where to farm spawn pins off.
   New in 1.5.0
     Fishing routes: a Fishing tab on the Routes page with every pool spot (schools, Floating Wreckage, Floating Debris,
     Oil Spill, eel swarms), each pool's catches and what they give, and the time spent fishing it.
