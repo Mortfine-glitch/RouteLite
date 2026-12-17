@@ -83,15 +83,26 @@ function GF.HistSave(s, dur, total)
 end
 
 -- the filter at the top of the History pages: nil = every character, else one "Name-Realm"
-function GF.HistFilter() return GF.DB().histChar end
+-- whose history the lists show: this character by default ("*" in db.histChar: every character)
+function GF.HistFilter()
+  local v = GF.DB().histChar
+  if v == "*" then return nil end
+  return v or GF.CharName()
+end
+-- this character, then the others, then all of them, and round again
 function GF.HistFilterCycle()
-  local chars, seen = {}, {}
-  for _, r in ipairs(GF.HistDB().sessions) do if not seen[r.char] then seen[r.char] = true; chars[#chars + 1] = r.char end end
-  table.sort(chars)
-  local cur, nxt = GF.DB().histChar, nil
-  if cur == nil then nxt = chars[1]
-  else for i, c in ipairs(chars) do if c == cur then nxt = chars[i + 1] end end end
-  GF.DB().histChar = nxt
+  local me = GF.CharName()
+  local chars, seen = { me }, { [me] = true }
+  local others = {}
+  for _, r in ipairs(GF.HistDB().sessions) do if r.char and not seen[r.char] then seen[r.char] = true; others[#others + 1] = r.char end end
+  for _, r in ipairs(GF.HistDB().loot) do if r.char and not seen[r.char] then seen[r.char] = true; others[#others + 1] = r.char end end
+  table.sort(others)
+  for _, c in ipairs(others) do chars[#chars + 1] = c end
+  chars[#chars + 1] = "*"
+  local cur = GF.DB().histChar or me
+  local nxt = chars[1]
+  for i, c in ipairs(chars) do if c == cur then nxt = chars[i % #chars + 1] end end
+  GF.DB().histChar = (nxt ~= me) and nxt or nil
 end
 local function Pass(r) local f = GF.HistFilter(); return f == nil or r.char == f end
 

@@ -6,11 +6,39 @@
 local ADDON, GF = ...
 
 -- ===== Saved data =====
--- GoldFarmCalcDB is per character (the farm session, window places and sizes, the skin)
+-- GoldFarmCalcDB is per character in the .toc, but a client can still hand one character another's (a shared or
+-- copied WTF folder, a client that saves it account-wide). So the table remembers whose it is. When another character
+-- logs in with it, what belongs to the last one (running session, route, Where to farm target, skill overrides, speed,
+-- history filter) is put away under its name in db.chars, and this character's own is taken back out (or starts
+-- clean). Looks and positions stay shared.
+local owned = false
+local function Swap(db, from, to)
+  db.chars = type(db.chars) == "table" and db.chars or {}
+  local w, r = type(db.where) == "table" and db.where or {}, type(db.routes) == "table" and db.routes or {}
+  db.chars[from] = { farm = db.farm, farmOpen = db.farmOpen, histChar = db.histChar, target = w.target,
+    active = r.active, skill = r.skill, speed = r.speed }
+  local mine = db.chars[to] or {}
+  db.chars[to] = nil
+  db.farm, db.farmOpen, db.histChar = mine.farm, mine.farmOpen, mine.histChar
+  if type(db.where) == "table" then db.where.target = mine.target end
+  if type(db.routes) == "table" then db.routes.active, db.routes.skill, db.routes.speed = mine.active, mine.skill, mine.speed end
+end
+local function Owner(db)
+  if owned then return end
+  local n = UnitName and UnitName("player")
+  if type(n) ~= "string" or n == "" or n == UNKNOWNOBJECT or (GF.FarmReadable and not GF.FarmReadable(n)) then return end
+  local r = GetRealmName and GetRealmName()
+  local me = (type(r) == "string" and r ~= "") and (n .. "-" .. r) or n     -- the same as GF.CharName()
+  owned = true
+  if db.owner and db.owner ~= me then Swap(db, db.owner, me); GF.OwnerReset = db.owner end
+  db.owner = me
+end
 function GF.DB()
   if type(GoldFarmCalcDB) ~= "table" then GoldFarmCalcDB = {} end
+  Owner(GoldFarmCalcDB)
   return GoldFarmCalcDB
 end
+function GF.DBOwnerRecheck() owned = false end
 
 function GF.Print(msg) print("|cffffd100Gold Farm & Calc|r: " .. tostring(msg)) end
 
