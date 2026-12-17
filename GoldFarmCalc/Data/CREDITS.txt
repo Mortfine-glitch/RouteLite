@@ -17,4 +17,9 @@ contributors (code: Logonz; data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, C
 everyone else). QuestieDB's LICENSE.md says the Questie team is fine with others copying from it under the GPLv3 terms,
 and that this does NOT extend to the Questie name and logo.
 
+Nodes.lua (1.4.0) was built by GoldFarmCalc-tests/tools/nodes.py: every herb and ore node spawn of the open world and
+the spawn pools that decide how many are up (gameobject, gameobject_template, pool_gameobject, pool_template of the
+same CMaNGOS Classic-DB, GPLv3). Their places on the zone maps come from a fit per zone between the Classic-DB's
+creature positions and the same NPCs in QuestieDB's map coordinates (RouteLite's Npcs.lua, GPLv3).
+
 A copy of the GPLv3 is in gpl-3.0.md next to this file. These data files are under the GPLv3.

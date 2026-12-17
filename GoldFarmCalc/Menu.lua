@@ -105,8 +105,9 @@ local function Slider(parent, label, x, y, lo, hi, get, set)
 end
 
 -- a table: columns { {title, x, w, justify} }, ROWS lines, a pager when there are more
-local function Table(parent, y, cols)
+local function Table(parent, y, cols, width)
   local t = { cols = cols, rows = {}, page = 1 }
+  local TW = width or (W - SIDE - 24)
   t.head = {}
   for i, c in ipairs(cols) do
     local fs = Text(parent, c[2], y, c[3], "GameFontHighlightSmall", c[4])
@@ -114,25 +115,31 @@ local function Table(parent, y, cols)
     t.head[i] = fs
   end
   t.rule = parent:CreateTexture(nil, "ARTWORK")
-  t.rule:SetPoint("TOPLEFT", 0, y - 14); t.rule:SetSize(W - SIDE - 24, 1); t.rule:SetColorTexture(0.76, 0.65, 0.43, 0.4)
+  t.rule:SetPoint("TOPLEFT", 0, y - 14); t.rule:SetSize(TW, 1); t.rule:SetColorTexture(0.76, 0.65, 0.43, 0.4)
   for r = 1, ROWS do
     local row = { cells = {} }
     row.hl = parent:CreateTexture(nil, "BACKGROUND")
-    row.hl:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.hl:SetSize(W - SIDE - 20, 15)
+    row.hl:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.hl:SetSize(TW + 4, 15)
     row.hl:SetColorTexture(1, 0.82, 0, 0.08); row.hl:Hide()
     for i, c in ipairs(cols) do row.cells[i] = Text(parent, c[2], y - 18 - (r - 1) * 15, c[3], "GameFontHighlightSmall", c[4]) end
     -- a click on a row: t.onClick(data) when the page sets it
     row.btn = CreateFrame("Button", nil, parent)
-    row.btn:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.btn:SetSize(W - SIDE - 20, 15)
+    row.btn:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.btn:SetSize(TW + 4, 15)
     row.btn:SetScript("OnClick", function()
       local d = t.data and t.data[(t.page - 1) * ROWS + r]
       if d and t.onClick then t.onClick(d) end
     end)
+    -- hover: t.onEnter(data, button) when the page sets it (a tooltip)
+    row.btn:SetScript("OnEnter", function(self)
+      local d = t.data and t.data[(t.page - 1) * ROWS + r]
+      if d and t.onEnter then t.onEnter(d, self) end
+    end)
+    row.btn:SetScript("OnLeave", function() if t.onEnter and GameTooltip then GameTooltip:Hide() end end)
     t.rows[r] = row
   end
   t.foot = Text(parent, 0, y - 22 - ROWS * 15, 300, "GameFontHighlightSmall")
-  t.prev = Button(parent, "<", W - SIDE - 70, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
-  t.next = Button(parent, ">", W - SIDE - 44, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
+  t.prev = Button(parent, "<", TW - 46, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
+  t.next = Button(parent, ">", TW - 20, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
   -- data: list of { cells = {...}, lit = bool }
   function t:Set(data, foot)
     self.data, self.footText = data, foot
@@ -547,6 +554,89 @@ BUILD.where = function(p)
   end
 end
 
+BUILD.routes = function(p)
+  Header(p, "Routes")
+  local KINDS = { { "m", "Mining" }, { "h", "Herbs" }, { "both", "Both" } }
+  p.tabs = {}
+  for i, k in ipairs(KINDS) do
+    p.tabs[i] = Button(p, k[2], (i - 1) * 62, -18, 60, 18, function() GF.RouteOpt().kind = k[1]; p.sel = nil; p.Refresh() end)
+    p.tabs[i].kind = k[1]
+  end
+  p.speed = Button(p, "", W - SIDE - 130, 2, 106, 16, function()
+    local o, i = GF.RouteOpt(), 1
+    for k, v in ipairs(GF.ROUTE_SPEEDS) do if v == o.speed then i = k end end
+    o.speed = GF.ROUTE_SPEEDS[i % #GF.ROUTE_SPEEDS + 1]
+    p.Refresh() end, { "Your speed", "On foot, or with a 30, 40, 60 or 100% faster mount or boost. Loop times and gold an hour use it; hover a zone for all of them." })
+  p.skill = Text(p, 192, -22, 200, "GameFontHighlightSmall")
+  local TW = 232
+  p.t = Table(p, -44, { { "Zone", 0, 100 }, { "Spots", 102, 36, "RIGHT" }, { "Loop", 140, 44, "RIGHT" }, { "/h", 186, 46, "RIGHT" } }, TW)
+  p.t.empty = "No spots you can gather at your skill."
+  p.map = CreateFrame("Frame", nil, p)
+  p.map:SetPoint("TOPLEFT", TW + 10, -46); p.map:SetSize(150, 100)
+  p.map.bg = p.map:CreateTexture(nil, "BACKGROUND"); p.map.bg:SetAllPoints(); p.map.bg:SetColorTexture(0.29, 0.18, 0.1, 0.9)
+  p.mapTitle = Text(p, TW + 10, -150, 150, "GameFontHighlightSmall")
+  local by = -44 - 22 - ROWS * 15 - 22
+  p.start = Button(p, "Start route", 0, by, 96, 20, function()
+    if GF.RouteActive() then GF.RouteStop() elseif p.sel then GF.RouteStart(p.sel.map) end
+    p.Refresh() end, { "Route", "Draws the loop on the world map and the minimap, sets the waypoint on the next spot, and the bar counts the spots." })
+  p.show = Button(p, "Show on map", 100, by, 96, 20, function()
+    local a = GF.RouteActive()
+    GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map)) end)
+  p.legend = Text(p, 204, by - 4, 190, "GameFontHighlightSmall")
+  p.legend:SetText("|cff7fd0ff●|r ore  |cff40ff40●|r herb  |cff9d9d9dhover a zone: times|r")
+  p.t.onClick = function(d) p.sel = d.z; p.Draw() end
+  p.t.onEnter = function(d, btn)
+    if not GameTooltip then return end
+    local z = d.z
+    GameTooltip:SetOwner(btn, "ANCHOR_RIGHT")
+    GameTooltip:SetText(z.zone, 1, 0.82, 0)
+    GameTooltip:AddLine(("%d spots, %d yards a lap, about %.0f nodes up"):format(z.count, z.len, z.nodes), 1, 1, 1)
+    for _, sp in ipairs(GF.ROUTE_SPEEDS) do
+      local t = GF.RouteLapTime(z.len, z.nodes, sp)
+      local mine = sp == GF.RouteOpt().speed
+      GameTooltip:AddDoubleLine((mine and "> " or "") .. GF.RouteSpeedLabel(sp), ("%s a lap  %s/h"):format(GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, sp))),
+        mine and 1 or 0.8, mine and 0.82 or 0.8, mine and 0 or 0.8, 1, 1, 1)
+    end
+    GameTooltip:AddLine("Lap: running the loop plus 5 s at each node.", 0.6, 0.6, 0.6)
+    GameTooltip:Show()
+  end
+  function p.Draw()
+    local o = GF.RouteOpt()
+    for _, b in ipairs(p.tabs) do b:SetText((b.kind == o.kind and "|cffffd100" or "|cff9d9d9d") .. (b.kind == "m" and "Mining" or b.kind == "h" and "Herbs" or "Both") .. "|r") end
+    p.speed:SetText(GF.RouteSpeedLabel(o.speed))
+    local sm, sh = GF.RouteSkill("m"), GF.RouteSkill("h")
+    p.skill:SetText(("|cff9d9d9dMining|r %s  |cff9d9d9dHerbalism|r %s"):format(sm or "?", sh or "?"))
+    local data = {}
+    for _, z in ipairs(p.zones or {}) do
+      local t = GF.RouteLapTime(z.len, z.nodes, o.speed)
+      data[#data + 1] = { z = z, lit = (p.sel == z), cells = { GF.FarmShort(z.zone, 16), tostring(z.count), GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, o.speed)) } }
+    end
+    p.t:Set(data, (sm or sh) and "" or "Skill not found: every spot counts (/gfc route skill mining 150)")
+    local a = GF.RouteActive()
+    local z = p.sel
+    if z then
+      z = GF.RouteZone(z.map, o.kind, true)
+      p.sel = z
+      local w, h = GF.RouteZoneYards(z.map)
+      local pw, ph = 150, math.floor(150 * h / w + 0.5)
+      p.map:SetSize(pw, ph)
+      GF.RouteDrawPreview(p.map, z, pw, ph)
+      p.mapTitle:ClearAllPoints(); p.mapTitle:SetPoint("TOPLEFT", p.map, "BOTTOMLEFT", 0, -3)
+      p.mapTitle:SetText(("|cffffd100%s|r |cff9d9d9d· %d spots|r"):format(z.zone, z.count))
+      p.map:Show()
+    else
+      p.map:Hide(); p.mapTitle:SetText("")
+    end
+    p.start:SetText(a and "Stop route" or "Start route")
+  end
+  p.Refresh = function()
+    p.zones = GF.RouteZones(GF.RouteOpt().kind)
+    if p.sel then for _, z in ipairs(p.zones) do if z.map == p.sel.map then p.sel = z end end end
+    p.sel = p.sel or p.zones[1]
+    p.Draw()
+  end
+end
+
 -- ===== The window =====
 local SIDEBAR = {
   { head = "FARM" },
@@ -557,6 +647,7 @@ local SIDEBAR = {
   { key = "chart", label = "Chart", sub = true },
   { key = "loot", label = "Loot", sub = true },
   { key = "where", label = "Where to farm" },
+  { key = "routes", label = "Routes" },
   { head = "SETTINGS" },
   { key = "prices", label = "Prices" },
   { key = "look", label = "Look" },

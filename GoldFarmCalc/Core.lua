@@ -9,6 +9,7 @@
 --   /gfc menu                  the menu: session, history (zones, sessions, chart, loot), settings, calculator
 --   /gfc xp [move|lock|reset|bg 0-100|size N|on|off]   the XP text on the game's XP bar
 --   /gfc where [item]          where to farm an item (menu page); /gfc where clear takes the pins off
+--   /gfc route [stop|skip|skill mining|herbalism N]   herb and ore loops (menu page)
 local _, GF = ...
 
 local function Help()
@@ -21,6 +22,7 @@ local function Help()
   print("  /gfc calc  the calculator   /calc 12*(3+4)  a sum in chat")
   print("  /gfc menu  history and settings   /gfc xp move | lock | reset | bg 0-100 | on | off")
   print("  /gfc where Mageweave Cloth  where to farm it, with spawn pins   /gfc where clear  pins off")
+  print("  /gfc route  herb and ore loops   /gfc route stop | skip | skill mining|herbalism N")
   print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
 end
 
@@ -54,6 +56,7 @@ function GF.Command(msg)
   elseif cmd == "menu" or cmd == "history" or cmd == "settings" or cmd == "options" then
     GF.MenuToggle(cmd == "history" and "zones" or (cmd == "settings" or cmd == "options") and "prices" or nil)
   elseif cmd == "xp" then GF.XPCommand(rest)
+  elseif cmd == "route" or cmd == "routes" then GF.RouteCommand(rest)
   elseif cmd == "where" or cmd == "find" then
     if rest:lower() == "clear" then GF.WhereClear(); GF.Print("Where to farm: pins off."); return end
     GF.MenuToggle("where")
