@@ -1,0 +1,513 @@
+-- Routes: herb and ore loops. Pick Mining, Herbs or both; the zones you can gather at your skill are ranked by gold an
+-- hour (Auctionator, else vendor), each with the shortest loop through its spots. Start a route and it is drawn on the
+-- world map and the minimap, the game's waypoint points at the next spot, and the farm bar shows "Node 7/47".
+-- Data: Data/Nodes.lua (every herb and ore spot of the open world, from the CMaNGOS Classic-DB, placed with QuestieDB).
+local _, GF = ...
+
+local SPEEDS = { 0, 30, 40, 60, 100 }        -- on foot, then mounts and speed boosts (percent faster)
+local RUN = 7                                -- yards a second on foot
+local GATHER = 5                             -- seconds at a node (cast, loot, back on the mount)
+local REACH = 25                             -- yards: closer than this and the node counts as visited
+local MAX_MINI, MAX_MAP = 80, 400
+
+local function Readable(v) if GF.FarmReadable and not GF.FarmReadable(v) then return nil end; return v end
+local D = function() return GF.DATA or {} end
+
+local function Opt()
+  local db = GF.DB()
+  if type(db.routes) ~= "table" then db.routes = {} end
+  local o = db.routes
+  o.kind = o.kind or "m"
+  o.speed = tonumber(o.speed) or ((Readable(UnitLevel and UnitLevel("player")) or 1) >= 40 and 60 or 0)
+  o.ring = tonumber(o.ring) or 10              -- a spot's ring on the minimap, in pixels (Settings > Bar & minimap)
+  if o.onMap == nil then o.onMap = true end     -- where the active route is drawn (Routes page tick boxes)
+  if o.onMini == nil then o.onMini = true end
+  return o
+end
+GF.RouteOpt = Opt
+GF.ROUTE_SPEEDS = SPEEDS
+
+-- ===== Skills =====
+-- your Mining and Herbalism skill (nil when you do not have it); /gfc route skill can set them by hand
+function GF.RouteSkill(kind)
+  local o = Opt()
+  if o.skill and o.skill[kind] then return o.skill[kind] end
+  local want = kind == "m" and "mining" or "herbalism"
+  if GetNumSkillLines and GetSkillLineInfo then
+    local ok, n = pcall(GetNumSkillLines)
+    for i = 1, (ok and tonumber(n) or 0) do
+      local okI, name, header, _, rank = pcall(GetSkillLineInfo, i)
+      name = okI and Readable(name)
+      if type(name) == "string" and not header and name:lower() == want then return tonumber(Readable(rank)) end
+    end
+  end
+  return nil
+end
+function GF.RouteSetSkill(kind, n)
+  local o = Opt()
+  o.skill = o.skill or {}
+  o.skill[kind] = tonumber(n)
+  GF.RouteCacheClear()
+end
+
+-- ===== Data =====
+local spotCache = {}
+-- a zone's spots: { x, y (map percent), up (0-1, how often something is there), types = { index, ... } }
+function GF.RouteSpots(map)
+  local raw = D().NODES and D().NODES[map]
+  if type(raw) ~= "string" then return {} end
+  if spotCache[map] then return spotCache[map] end
+  local out = {}
+  for x, y, up, t in raw:gmatch("(%d+),(%d+),(%d+),([%d%.]+)") do
+    local types = {}
+    for v in t:gmatch("%d+") do types[#types + 1] = tonumber(v) end
+    out[#out + 1] = { x = tonumber(x) / 100, y = tonumber(y) / 100, up = tonumber(up) / 9, types = types }
+  end
+  spotCache[map] = out
+  return out
+end
+function GF.RouteType(i) return D().NODETYPE and D().NODETYPE[i] end
+function GF.RouteZoneYards(map)
+  local z = D().ZONEYARDS and D().ZONEYARDS[map]
+  if z then return z[1], z[2] end
+  if GF.WhereMapYards then return GF.WhereMapYards(map) end
+  return 3000, 2000
+end
+
+-- which node types count: the kind picked (m, h or both) and your skill in it
+local function Allowed(kind)
+  local ok = {}
+  local sm, sh = GF.RouteSkill("m"), GF.RouteSkill("h")
+  for i, t in ipairs(D().NODETYPE or {}) do
+    local k, need = t[2], t[3]
+    local skill = (k == "m") and sm or sh
+    if (kind == "both" or kind == k) and (skill == nil or skill >= need) then ok[i] = true end
+  end
+  return ok
+end
+local function TypeValue(i)
+  local t = GF.RouteType(i)
+  if not t then return 0 end
+  local price = GF.WhereItemValue and GF.WhereItemValue(t[4]) or 0
+  return (price or 0) * (t[5] or 1)
+end
+
+-- ===== The loop =====
+local function Dist(a, b, w, h) local dx, dy = (a.x - b.x) / 100 * w, (a.y - b.y) / 100 * h; return math.sqrt(dx * dx + dy * dy) end
+-- nearest neighbour from the first spot, then (when polish) 2-opt until nothing gets shorter
+function GF.RouteLoop(pts, w, h, polish)
+  local n = #pts
+  if n < 2 then return pts, 0 end
+  local left, route = {}, { pts[1] }
+  for i = 2, n do left[#left + 1] = pts[i] end
+  while #left > 0 do
+    local last, bi, bd = route[#route], 1, math.huge
+    for i, p in ipairs(left) do local d = Dist(last, p, w, h); if d < bd then bi, bd = i, d end end
+    route[#route + 1] = table.remove(left, bi)
+  end
+  if polish then
+    local improved, passes = true, 0
+    local maxPasses = (n > 400 and 3) or (n > 200 and 8) or 25   -- big zones: a few passes keep a click quick
+    while improved and passes < maxPasses do
+      improved, passes = false, passes + 1
+      for i = 2, n - 1 do
+        for j = i + 1, n do
+          local a, b, c, d = route[i - 1], route[i], route[j], route[(j % n) + 1]
+          if Dist(a, c, w, h) + Dist(b, d, w, h) < Dist(a, b, w, h) + Dist(c, d, w, h) - 0.01 then
+            local lo, hi = i, j
+            while lo < hi do route[lo], route[hi] = route[hi], route[lo]; lo, hi = lo + 1, hi - 1 end
+            improved = true
+          end
+        end
+      end
+    end
+  end
+  local len = 0
+  for i = 1, n do len = len + Dist(route[i], route[(i % n) + 1], w, h) end
+  return route, len
+end
+
+-- seconds a lap takes at a speed (percent faster than running)
+function GF.RouteLapTime(len, nodes, speed)
+  return len / (RUN * (1 + (speed or 0) / 100)) + (nodes or 0) * GATHER
+end
+
+-- one zone with the current choice: { map, zone, spots (picked ones), len, nodes (expected a lap), value (copper a lap) }
+local cache, cacheSig = {}, nil
+function GF.RouteCacheClear() cache, cacheSig = {}, nil end
+local function Sig(kind) return kind .. ":" .. tostring(GF.RouteSkill("m")) .. ":" .. tostring(GF.RouteSkill("h")) .. ":" .. tostring(GF.FarmPriceMode and GF.FarmPriceMode()) end
+
+function GF.RouteZone(map, kind, polish)
+  kind = kind or Opt().kind
+  local sig = Sig(kind)
+  if sig ~= cacheSig then cache, cacheSig = {}, sig end
+  local c = cache[map]
+  if c and (c.polished or not polish) then return c end
+  local ok = Allowed(kind)
+  local picked, nodes, value = {}, 0, 0
+  for _, s in ipairs(GF.RouteSpots(map)) do
+    local v, any = 0, 0
+    for _, t in ipairs(s.types) do if ok[t] then v = v + TypeValue(t); any = any + 1 end end
+    if any > 0 then
+      picked[#picked + 1] = s
+      nodes = nodes + s.up
+      value = value + s.up * v / any
+    end
+  end
+  local w, h = GF.RouteZoneYards(map)
+  local route, len = GF.RouteLoop(picked, w, h, polish)
+  c = { map = map, zone = GF.WhereZoneName and GF.WhereZoneName(map) or tostring(map), spots = route, len = len, nodes = nodes,
+        value = value, count = #route, polished = polish and true or false }
+  cache[map] = c
+  return c
+end
+
+-- gold an hour of a zone at a speed
+function GF.RoutePerHour(z, speed)
+  local t = GF.RouteLapTime(z.len, z.nodes, speed or Opt().speed)
+  if t <= 0 then return 0 end
+  return z.value / t * 3600
+end
+
+-- every zone with spots for the choice, best gold an hour first
+function GF.RouteZones(kind)
+  kind = kind or Opt().kind
+  local out = {}
+  for map in pairs(D().NODES or {}) do
+    local z = GF.RouteZone(map, kind, false)
+    if z.count >= 3 then out[#out + 1] = z end
+  end
+  local sp = Opt().speed
+  table.sort(out, function(a, b)
+    local va, vb = GF.RoutePerHour(a, sp), GF.RoutePerHour(b, sp)
+    if va ~= vb then return va > vb end
+    return a.map < b.map
+  end)
+  return out
+end
+
+function GF.RouteClock(sec)
+  sec = math.floor((sec or 0) + 0.5)
+  if sec >= 3600 then return ("%dh %02dm"):format(math.floor(sec / 3600), math.floor(sec / 60) % 60) end
+  return ("%d min"):format(math.max(1, math.floor(sec / 60 + 0.5)))
+end
+function GF.RouteSpeedLabel(s) return s == 0 and "On foot" or ("%d%% speed"):format(s) end
+
+-- ===== The active route =====
+-- db.routes.active = { map, kind, pts = { {x, y}, ... }, at (index of the next spot), lap }
+function GF.RouteActive() local a = Opt().active; return type(a) == "table" and a.pts and #a.pts > 0 and a or nil end
+
+local function PlayerXY(map)
+  if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
+  if Readable(C_Map.GetBestMapForUnit("player")) ~= map then return nil end
+  local pos = C_Map.GetPlayerMapPosition(map, "player")
+  if not pos then return nil end
+  local x, y = pos:GetXY()
+  return x * 100, y * 100
+end
+
+local function Waypoint(a)
+  local p = a and a.pts[a.at]
+  if not (p and C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
+  local can = not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(a.map)
+  if can then
+    pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(a.map, p[1] / 100, p[2] / 100))
+    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+  end
+end
+
+function GF.RouteStart(map, kind)
+  local z = GF.RouteZone(map, kind, true)
+  if not z or z.count == 0 then return nil end
+  local pts = {}
+  for i, s in ipairs(z.spots) do pts[i] = { math.floor(s.x * 100 + 0.5) / 100, math.floor(s.y * 100 + 0.5) / 100, s.types[1] } end
+  local a = { map = map, kind = kind or Opt().kind, pts = pts, at = 1, lap = 1 }
+  -- start at the spot nearest to you when you are in that zone
+  local px, py = PlayerXY(map)
+  if px then
+    local w, h = GF.RouteZoneYards(map)
+    local bd = math.huge
+    for i, p in ipairs(pts) do
+      local d = Dist({ x = px, y = py }, { x = p[1], y = p[2] }, w, h)
+      if d < bd then a.at, bd = i, d end
+    end
+  end
+  a.first = a.at
+  Opt().active = a
+  Waypoint(a)
+  if GF.FarmRunning and not GF.FarmRunning() and GF.FarmStart then GF.FarmStart() end
+  local b = GF.FarmBar and GF.FarmBar()
+  if b and not b:IsShown() and GF.FarmToggle then GF.FarmToggle() end
+  GF.RouteDrawRefresh()
+  if GF.FarmBarRefresh then GF.FarmBarRefresh() end
+  if GF.Print then GF.Print(("Route: %s, %d spots, about %s a lap at %s."):format(z.zone, z.count,
+    GF.RouteClock(GF.RouteLapTime(z.len, z.nodes, Opt().speed)), GF.RouteSpeedLabel(Opt().speed):lower())) end
+  return a
+end
+function GF.RouteStop()
+  Opt().active = nil
+  GF.RouteDrawRefresh()
+  if GF.FarmBarRefresh then GF.FarmBarRefresh() end
+end
+function GF.RouteNext()
+  local a = GF.RouteActive()
+  if not a then return end
+  a.at = a.at % #a.pts + 1
+  if a.at == a.first then a.lap = (a.lap or 1) + 1 end
+  Waypoint(a)
+  if GF.FarmBarRefresh then GF.FarmBarRefresh() end
+end
+-- close to the next spot: on to the one after
+function GF.RouteTick()
+  local a = GF.RouteActive()
+  if not a then return end
+  local px, py = PlayerXY(a.map)
+  if not px then return end
+  local p = a.pts[a.at]
+  local w, h = GF.RouteZoneYards(a.map)
+  if Dist({ x = px, y = py }, { x = p[1], y = p[2] }, w, h) < REACH then GF.RouteNext() end
+end
+function GF.RouteBarText()
+  local a = GF.RouteActive()
+  if not a then return nil end
+  return ("|cff7fd0ffNode %d/%d|r"):format(a.at, #a.pts)
+end
+
+-- ===== Drawing: the world map and the minimap =====
+local function Paint(t, r, g, b, al) if t.SetColorTexture then t:SetColorTexture(r, g, b, al) else t:SetTexture(r, g, b, al) end end
+local function NewLine(parent)
+  local l
+  if parent.CreateLine then
+    l = parent:CreateLine(nil, "ARTWORK")
+    if l.SetThickness then l:SetThickness(2) end
+  else
+    l = parent:CreateTexture(nil, "ARTWORK")
+  end
+  Paint(l, 1, 0.82, 0, 0.85)
+  return l
+end
+local function SetLine(l, parent, x1, y1, x2, y2, anchor)
+  if l.SetStartPoint then
+    l:SetStartPoint(anchor, parent, x1, y1); l:SetEndPoint(anchor, parent, x2, y2)
+  else   -- no lines in this client: a dot halfway
+    l:SetSize(3, 3); l:ClearAllPoints(); l:SetPoint("CENTER", parent, anchor, (x1 + x2) / 2, (y1 + y2) / 2)
+  end
+  l:Show()
+end
+local KIND_COLOR = { m = { 0.5, 0.82, 1 }, h = { 0.25, 1, 0.25 } }
+-- a spot is a hollow ring (Media\Ring.tga), so the game's own Find Minerals / Find Herbs dot shows inside it when a
+-- node is really up; the next spot gets a second, green ring around it
+local RING = "Interface\\AddOns\\GoldFarmCalc\\Media\\Ring"
+local function NewDot(parent, size)
+  local d = CreateFrame("Frame", nil, parent)
+  d:SetSize(size, size)
+  d.tex = d:CreateTexture(nil, "OVERLAY"); d.tex:SetAllPoints(d); d.tex:SetTexture(RING)
+  d.ring = d:CreateTexture(nil, "OVERLAY", nil, 1); d.ring:SetPoint("CENTER"); d.ring:SetSize(size * 1.5, size * 1.5)
+  d.ring:SetTexture(RING); d.ring:SetVertexColor(0.25, 1, 0.25, 1); d.ring:Hide()
+  return d
+end
+function GF.RouteDotSize(size, d) d:SetSize(size, size); d.ring:SetSize(size * 1.5, size * 1.5) end
+local function ColorDot(d, typeIndex, next)
+  local t = GF.RouteType(typeIndex)
+  local c = KIND_COLOR[(t and t[2]) or "m"]
+  d.tex:SetVertexColor(c[1], c[2], c[3], 1)
+  if next then d.ring:Show() else d.ring:Hide() end
+end
+-- a segment shortened by gap at both ends, so it stops at the rings instead of crossing the dot inside; nil if too short
+local function Trim(x1, y1, x2, y2, gap)
+  local dx, dy = x2 - x1, y2 - y1
+  local len = math.sqrt(dx * dx + dy * dy)
+  if len <= gap * 2 then return nil end
+  local k = gap / len
+  return x1 + dx * k, y1 + dy * k, x2 - dx * k, y2 - dy * k
+end
+GF.RouteTrim = Trim
+
+local world = { lines = {}, dots = {} }
+local mini = { lines = {}, dots = {} }
+
+local function WorldRefresh(a)
+  local wm = rawget(_G, "WorldMapFrame")
+  local nl, nd = 0, 0
+  if a and Opt().onMap and type(wm) == "table" and wm.IsShown and wm:IsShown() then
+    local canvas = (wm.GetCanvas and wm:GetCanvas()) or (wm.ScrollContainer and wm.ScrollContainer.Child)
+    if canvas and wm.GetMapID and wm:GetMapID() == a.map then
+      if not world.f or world.f:GetParent() ~= canvas then
+        world.f = world.f or CreateFrame("Frame", "GoldFarmCalcRouteMap", canvas)
+        world.f:SetParent(canvas); world.f:SetAllPoints(canvas)
+        if world.f.SetFrameLevel and canvas.GetFrameLevel then world.f:SetFrameLevel((canvas:GetFrameLevel() or 1) + 19) end
+      end
+      world.f:Show()
+      local cw, ch = canvas:GetWidth() or 0, canvas:GetHeight() or 0
+      local sc = (canvas.GetScale and canvas:GetScale()) or 1
+      local n = math.min(#a.pts, MAX_MAP)
+      for i = 1, n do
+        local p, q = a.pts[i], a.pts[(i % #a.pts) + 1]
+        local tx1, ty1, tx2, ty2 = Trim(p[1] / 100 * cw, -p[2] / 100 * ch, q[1] / 100 * cw, -q[2] / 100 * ch, 6 / sc)
+        if tx1 then
+          nl = nl + 1
+          local l = world.lines[nl] or NewLine(world.f); world.lines[nl] = l
+          if l.SetThickness then l:SetThickness(2.5 / sc) end
+          SetLine(l, world.f, tx1, ty1, tx2, ty2, "TOPLEFT")
+        end
+        nd = nd + 1
+        local d = world.dots[nd] or NewDot(world.f, 12); world.dots[nd] = d
+        GF.RouteDotSize(12 / sc, d)
+        ColorDot(d, p[3], i == a.at)
+        d:ClearAllPoints(); d:SetPoint("CENTER", world.f, "TOPLEFT", p[1] / 100 * cw, -p[2] / 100 * ch); d:Show()
+      end
+    end
+  end
+  if world.f and nl == 0 then world.f:Hide() end
+  for i = nl + 1, #world.lines do world.lines[i]:Hide() end
+  for i = nd + 1, #world.dots do world.dots[i]:Hide() end
+end
+
+-- a segment cut to the minimap: the part inside the circle (or the square), or nil
+local function Clip(x1, y1, x2, y2, r, square)
+  if square then
+    local t0, t1 = 0, 1
+    local dx, dy = x2 - x1, y2 - y1
+    for _, e in ipairs({ { -dx, x1 + r }, { dx, r - x1 }, { -dy, y1 + r }, { dy, r - y1 } }) do
+      local p, q = e[1], e[2]
+      if p == 0 then if q < 0 then return nil end
+      else
+        local t = q / p
+        if p < 0 then if t > t1 then return nil elseif t > t0 then t0 = t end
+        else if t < t0 then return nil elseif t < t1 then t1 = t end end
+      end
+    end
+    return x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy
+  end
+  local dx, dy = x2 - x1, y2 - y1
+  local A = dx * dx + dy * dy
+  if A == 0 then return nil end
+  local B = 2 * (x1 * dx + y1 * dy)
+  local C = x1 * x1 + y1 * y1 - r * r
+  local disc = B * B - 4 * A * C
+  if disc < 0 then return nil end
+  local s = math.sqrt(disc)
+  local t0, t1 = math.max(0, (-B - s) / (2 * A)), math.min(1, (-B + s) / (2 * A))
+  if t0 >= t1 then return nil end
+  return x1 + t0 * dx, y1 + t0 * dy, x1 + t1 * dx, y1 + t1 * dy
+end
+GF.RouteClip = Clip
+
+local OUT_YARDS = { [0] = 466.67, 400, 333.33, 266.67, 200, 133.33 }
+local IN_YARDS = { [0] = 300, 240, 180, 120, 80, 50 }
+local function MiniRefresh(a)
+  local mm = rawget(_G, "Minimap")
+  if not (type(mm) == "table" and mm.GetWidth) then return end
+  if not mini.f then
+    mini.f = CreateFrame("Frame", "GoldFarmCalcRouteMini", mm)
+    mini.f:SetAllPoints(mm)
+    if mini.f.SetFrameLevel and mm.GetFrameLevel then mini.f:SetFrameLevel((mm:GetFrameLevel() or 1) + 4) end
+  end
+  local nl, nd = 0, 0
+  local px, py
+  if a and Opt().onMini then px, py = PlayerXY(a.map) end
+  if px then
+    mini.f:Show()
+    local w, h = GF.RouteZoneYards(a.map)
+    local zoom = (mm.GetZoom and mm:GetZoom()) or 0
+    local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
+    local radius = (mm:GetWidth() or 140) / 2
+    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and GetPlayerFacing()) or nil
+    local shape = rawget(_G, "GetMinimapShape")
+    local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
+    local k = (radius * 2) / yards
+    local c, s = 1, 0
+    if facing then c, s = math.cos(facing), math.sin(facing) end
+    local function XY(p)
+      local sx, sy = (p[1] - px) / 100 * w * k, (py - p[2]) / 100 * h * k
+      if facing then sx, sy = sx * c + sy * s, -sx * s + sy * c end
+      return sx, sy
+    end
+    for i, p in ipairs(a.pts) do
+      local q = a.pts[(i % #a.pts) + 1]
+      local x1, y1 = XY(p)
+      local x2, y2 = XY(q)
+      local tx1, ty1, tx2, ty2 = Trim(x1, y1, x2, y2, Opt().ring / 2)
+      if tx1 and nl < MAX_MINI then
+        local cx1, cy1, cx2, cy2 = Clip(tx1, ty1, tx2, ty2, radius - 2, square)
+        if cx1 then
+          nl = nl + 1
+          local l = mini.lines[nl] or NewLine(mini.f); mini.lines[nl] = l
+          SetLine(l, mini.f, cx1, cy1, cx2, cy2, "CENTER")
+        end
+      end
+      local inside = square and math.max(math.abs(x1), math.abs(y1)) <= radius - 3 or (x1 * x1 + y1 * y1) <= (radius - 3) ^ 2
+      if inside and nd < MAX_MINI then
+        nd = nd + 1
+        local d = mini.dots[nd] or NewDot(mini.f, Opt().ring); mini.dots[nd] = d
+        GF.RouteDotSize(Opt().ring, d)
+        ColorDot(d, p[3], i == a.at)
+        d:ClearAllPoints(); d:SetPoint("CENTER", mini.f, "CENTER", x1, y1); d:Show()
+      end
+    end
+  else
+    mini.f:Hide()
+  end
+  for i = nl + 1, #mini.lines do mini.lines[i]:Hide() end
+  for i = nd + 1, #mini.dots do mini.dots[i]:Hide() end
+end
+
+-- a small drawing of a zone's loop in a frame (the Routes page): lines and dots, fitted to w x h pixels
+function GF.RouteDrawPreview(f, z, w, h)
+  f.lines, f.dots = f.lines or {}, f.dots or {}
+  local nl, nd = 0, 0
+  local pts = z and z.spots or {}
+  for i, s in ipairs(pts) do
+    if i > MAX_MAP then break end
+    local q = pts[(i % #pts) + 1]
+    nl = nl + 1
+    local l = f.lines[nl] or NewLine(f); f.lines[nl] = l
+    if l.SetThickness then l:SetThickness(1.5) end
+    SetLine(l, f, s.x / 100 * w, -s.y / 100 * h, q.x / 100 * w, -q.y / 100 * h, "TOPLEFT")
+    nd = nd + 1
+    local d = f.dots[nd] or NewDot(f, 5); f.dots[nd] = d
+    ColorDot(d, s.types[1], false)
+    d:ClearAllPoints(); d:SetPoint("CENTER", f, "TOPLEFT", s.x / 100 * w, -s.y / 100 * h); d:Show()
+  end
+  for i = nl + 1, #f.lines do f.lines[i]:Hide() end
+  for i = nd + 1, #f.dots do f.dots[i]:Hide() end
+  return nl
+end
+
+function GF.RouteDrawRefresh()
+  local a = GF.RouteActive()
+  pcall(MiniRefresh, a)
+  pcall(WorldRefresh, a)
+end
+function GF.RouteDrawn() return mini, world end
+
+function GF.RouteShowMap(map)
+  local wm = rawget(_G, "WorldMapFrame")
+  if type(wm) ~= "table" then return end
+  if not wm:IsShown() then if ToggleWorldMap then pcall(ToggleWorldMap) else wm:Show() end end
+  if wm.SetMapID and map then pcall(wm.SetMapID, wm, map) end
+  GF.RouteDrawRefresh()
+end
+
+function GF.RouteCommand(arg)
+  arg = (arg or ""):lower()
+  local kind, n = arg:match("^skill%s+(%a+)%s+(%d+)$")
+  if kind then
+    kind = (kind:sub(1, 1) == "h") and "h" or "m"
+    GF.RouteSetSkill(kind, n)
+    GF.Print(("%s skill set to %s for the routes."):format(kind == "h" and "Herbalism" or "Mining", n))
+  elseif arg == "stop" then GF.RouteStop(); GF.Print("Route stopped.")
+  elseif arg == "skip" or arg == "next" then GF.RouteNext()
+  else GF.MenuToggle("routes") end
+end
+
+do
+  local f, acc = CreateFrame("Frame"), 0
+  f:SetScript("OnUpdate", function(_, dt)
+    acc = acc + (dt or 0)
+    if acc < 0.05 then return end
+    acc = 0
+    if GF.RouteActive() then pcall(GF.RouteTick); GF.RouteDrawRefresh()
+    elseif (mini.f and mini.f:IsShown()) or (world.f and world.f:IsShown()) then GF.RouteDrawRefresh() end
+  end)
+end

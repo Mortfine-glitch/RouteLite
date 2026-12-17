@@ -609,7 +609,7 @@ function GF.FarmBarText()
   -- the time is green while the session runs, orange paused, grey before it starts (the icon shows it too)
   local tc = s.start and "|cff40ff40" or (t > 0 and "|cffff9933" or "|cff9d9d9d")
   -- a targeted farm (Where to farm) shows its goal in place of the time: 23/40, gold once reached
-  local goal = GF.WhereBarCount and GF.WhereBarCount()
+  local goal = (GF.WhereBarCount and GF.WhereBarCount()) or (GF.RouteBarText and GF.RouteBarText())
   if goal then return ("%s|cffffd100/h|r %s"):format(MoneyShort(GF.FarmPerHour(GF.FarmTotal())), goal) end
   return ("%s|cffffd100/h|r %s%s|r"):format(MoneyShort(GF.FarmPerHour(GF.FarmTotal())), tc, Clock(t))
 end
