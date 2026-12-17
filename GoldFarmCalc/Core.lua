@@ -6,6 +6,8 @@
 --   /gfc skin [auto|gold|alliance|blue|minimal|undead|moonwood|magma]
 --   /gfc size [farm|calc] N    a window's size in percent (60-160); /gfc size reset
 --   /gfc minimap               hides or shows the gold coin on the minimap
+--   /gfc menu                  the menu: session, history (zones, sessions, chart, loot), settings, calculator
+--   /gfc xp [move|lock|reset|bg 0-100|size N|on|off]   the XP text on the game's XP bar
 local _, GF = ...
 
 local function Help()
@@ -16,12 +18,13 @@ local function Help()
   print("  /gfc farm  the farm bar (click it to drop the window down)   /gfc farm full  bar and window")
   print("  /gfc farm start | pause | new | report | prices ah | prices vendor")
   print("  /gfc calc  the calculator   /calc 12*(3+4)  a sum in chat")
+  print("  /gfc menu  history and settings   /gfc xp move | lock | reset | bg 0-100 | on | off")
   print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
 end
 
 local function SizeCommand(arg)
   if arg == "reset" then
-    GF.SetWindowScale("farm", 1); GF.SetWindowScale("calc", 1)
+    GF.SetWindowScale("farm", 1); GF.SetWindowScale("calc", 1); GF.SetWindowScale("menu", 1)
     GF.DB().scale = nil
     GF.Print("Both windows are back to their normal size.")
     return
@@ -46,6 +49,9 @@ function GF.Command(msg)
     else GF.Print("/gfc skin " .. table.concat(GF.SKINS, "|")) end
   elseif cmd == "size" then SizeCommand(rest:lower())
   elseif cmd == "minimap" or cmd == "icon" then GF.MinimapToggle()
+  elseif cmd == "menu" or cmd == "history" or cmd == "settings" or cmd == "options" then
+    GF.MenuToggle(cmd == "history" and "zones" or (cmd == "settings" or cmd == "options") and "prices" or nil)
+  elseif cmd == "xp" then GF.XPCommand(rest)
   else Help() end
 end
 

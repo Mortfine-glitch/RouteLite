@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.0.0
+Gold Farm & Calculator 1.1.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -11,13 +11,33 @@ Minimap button
   A gold coin on the edge of the minimap. Left-click: farm and gold. Right-click: the calculator.
   Drag it around the minimap; /gfc minimap hides or shows it.
 
+Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click the minimap coin)
+  One window with a sidebar:
+    Session      the running session in full (kills, quest gold, value by quality, XP...), Start/Pause, New, Report.
+    History      for all your characters (or one: the button at the top right):
+                   Zones     every zone you farmed, all sessions added up: time, gold per hour, total, best item.
+                   Sessions  each session, with + or - against your last one in the same zone.
+                   Chart     gold earned minute by minute this session, or gold per hour of your last sessions.
+                   Loot      notable loot: blue and better, or worth at least 5g (change it in Settings > Prices).
+                 A session goes into the history when you start a new one (if it ran a minute or more).
+    Settings     Prices, Look (skins), Bar & minimap (sizes), XP bar.
+    Calculator
+
+XP bar (Menu > Settings > XP bar, or /gfc xp)
+  On the game's own XP bar (never hidden or changed): a green part for the quests ready to turn in, and a line of
+  text: level %, XP to go, quests ready, XP per hour of your farm session, time to level (also: kills to level,
+  rested XP). Hover the XP bar for more.
+  Move the text anywhere: Menu > Settings > XP bar > Move the text (or /gfc xp move), drag it, then Lock
+  (/gfc xp lock). Back on the bar: /gfc xp reset. Its background goes from 0 (none) to 100 (solid): the slider, or
+  /gfc xp bg 0-100. Text size: the slider or /gfc xp size 8-20.
+
 Farm and gold
-  /gfc farm         the farm bar: gold per hour, gold earned and time, with Start/Pause, New session and x.
+  /gfc farm         the farm bar: gold per hour and time, with Start/Pause, New session and x.
                     Click the bar and the full window drops down under it (click again to fold it up); drag the
                     bar to move both, the grip in the window's corner sizes both. Hover the folded bar for a summary.
-  /gfc farm full    the bar with its window open: session time, zone, mobs killed, items looted, coin looted, quest gold, item
-                    value by quality, total, gold per hour, XP per hour and time to level, instances this hour (5)
-                    and today (30), and your best loot.
+  /gfc farm full    the bar with its window open: time, zone, items looted, coin, items worth, total, gold per
+                    hour, dungeons this hour (5, with the time until a slot frees) and today (30), your best item,
+                    and the Menu button.
   /gfc farm start | pause | new | report
   Loot is counted from the loot window and from the loot chat lines (the same item is never counted twice), coin
   from your money going up while you loot.
@@ -40,5 +60,6 @@ Look
   Drag the grip in a window's corner to resize it (double-click: normal size), or /gfc size farm|calc 60-160,
   /gfc size reset. Windows remember where you put them. Escape closes them.
 
-Saved per character in GoldFarmCalcDB.
+Settings and the running session are saved per character (GoldFarmCalcDB); the history for the whole account
+(GoldFarmCalcHistory).
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.

@@ -1,5 +1,6 @@
 -- The minimap button: a gold coin on the edge of the minimap.
 --   Left-click: the farm bar with its window dropped down (again: closes it). Right-click: the calculator.
+--   Shift-click: the menu (history and settings).
 --   Drag it around the minimap; it keeps its place. /gfc minimap hides or shows it.
 local _, GF = ...
 
@@ -33,6 +34,7 @@ local function Tip(self)
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine("Left-click: farm and gold", 0.6, 0.6, 0.6)
   GameTooltip:AddLine("Right-click: calculator", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Shift-click: menu (history, settings)", 0.6, 0.6, 0.6)
   GameTooltip:AddLine("Drag: move this button", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
@@ -59,7 +61,8 @@ local function Build()
   btn.border:SetSize(53, 53); btn.border:SetPoint("TOPLEFT", 0, 0)
 
   btn:SetScript("OnClick", function(_, which)
-    if which == "RightButton" then GF.CalcToggle()
+    if IsShiftKeyDown and IsShiftKeyDown() then GF.MenuToggle()
+    elseif which == "RightButton" then GF.CalcToggle()
     else
       local bar = GF.FarmBar and GF.FarmBar()
       local win = GF.FarmFrame and GF.FarmFrame()

@@ -16,6 +16,26 @@ if _VERSION == 'Lua 5.1' then table.unpack = table.unpack or unpack end
 UISpecialFrames = {}
 Minimap = CreateFrame("Frame", "Minimap"); Minimap:SetWidth(140)
 CURSOR_X, CURSOR_Y = 500, 400
+date = date or os.date
+NOW = 1800000000
+time = function() return NOW end
+function UnitName() return "Jacobtest" end
+function GetRealmName() return "Forever" end
+SHIFT = false
+function IsShiftKeyDown() return SHIFT end
+LEVEL = 40; XPNOW = 30000; XPMAX = 90700; RESTED = 0
+function UnitLevel() return LEVEL end
+function UnitXP() return XPNOW end
+function UnitXPMax() return XPMAX end
+function GetXPExhaustion() return RESTED end
+-- the game's XP bar, and a quest log with one quest ready to turn in
+MainMenuExpBar = CreateFrame("Frame", "MainMenuExpBar", UIParent); MainMenuExpBar:SetWidth(1000); MainMenuExpBar:Show()
+QUESTS = { { questID = 101, title = "Wanted: Gnoll", ready = true, xp = 4500 }, { questID = 102, title = "Not yet", ready = false, xp = 3000 } }
+C_QuestLog.GetNumQuestLogEntries = function() return #QUESTS end
+C_QuestLog.GetInfo = function(i) local q = QUESTS[i]; return q and { questID = q.questID, title = q.title, isHeader = false } end
+C_QuestLog.ReadyForTurnIn = function(id) for _, q in ipairs(QUESTS) do if q.questID == id then return q.ready end end end
+C_QuestLog.IsComplete = C_QuestLog.ReadyForTurnIn
+function GetQuestLogRewardXP(id) for _, q in ipairs(QUESTS) do if q.questID == id then return q.xp end end end
 -- items the game knows: name, link, quality, ..., sell price (11th)
 ITEMS = {
   [2589] = { "Linen Cloth", "|cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|r", 1, 10 },
@@ -108,7 +128,7 @@ ok("/gfc farm full opens the bar with the window under it", lua("GoldFarmCalcFar
 ok("   the window hangs from the bar: one piece", lua("GoldFarmCalcFarm:GetParent() == GoldFarmCalcBar and GoldFarmCalcFarm._pt[1] == 'TOPLEFT' and GoldFarmCalcFarm._pt[2] == GoldFarmCalcBar and GoldFarmCalcFarm._pt[3] == 'BOTTOMLEFT'") == True)
 ok("   same width as the bar", lua("GoldFarmCalcFarm:GetWidth() == GoldFarmCalcBar:GetWidth()") == True, lua("GoldFarmCalcFarm:GetWidth()"))
 ok("   no second title bar (Start/New/x live on the bar)", lua("GoldFarmCalcFarm.startBtn == nil and GoldFarmCalcFarm.closeX == nil and GoldFarmCalcFarm.title == nil") == True)
-st = clean(lua("GoldFarmCalcFarm.status:GetText()"))
+st = clean(lua("GF.FarmStatusText()"))
 ok("the window says Auctionator is missing", "Auctionator not found" in st, st)
 top = clean(lua("GoldFarmCalcFarm.top[1].value:GetText()"))
 ok("best loot marks it V (vendor)", top.endswith("V"), top)
@@ -133,7 +153,7 @@ ok("   asked as GoldFarmCalc", lua("CALLER") == "GoldFarmCalc")
 ok("by item ID when the link has no price", lua("(GF.FarmPrice(2589))") == 300)
 ok("grey items stay at the vendor price", lua("(GF.FarmPrice(3300))") == 400)
 run("GF.FarmRefresh()")
-st = clean(lua("GoldFarmCalcFarm.status:GetText()"))
+st = clean(lua("GF.FarmStatusText()"))
 ok("the window says Auctionator prices", "Auctionator prices" in st, st)
 ok("best loot marks it AH", clean(lua("GoldFarmCalcFarm.top[1].value:GetText()")).endswith("AH"))
 run("GF.FarmCommand('prices vendor')")
@@ -171,7 +191,7 @@ def click_bar():
 bt = clean(lua("GoldFarmCalcBar.text:GetText()"))
 ok("the bar: gold per hour, total, time", "/h" in bt and ":" in bt, bt)
 ok("   short enough for the narrow bar", len(bt) <= 28, len(bt))
-ok("bar and window are narrower (250)", lua("GoldFarmCalcBar:GetWidth()") == 250)
+ok("bar and window are narrow (190)", lua("GoldFarmCalcBar:GetWidth()") == 190)
 ok("   its arrow points down while the window is open", clean(lua("GoldFarmCalcBar.chev:GetText()")) == "v")
 click_bar()
 ok("a click on the bar folds the window up", lua("GoldFarmCalcFarm:IsShown()") == False and lua("GoldFarmCalcBar:IsShown()") == True)
@@ -217,6 +237,97 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset", lua("GoldFarmCalcCalculator:GetScale()") == 1)
 run("SlashCmdList.GOLDFARMCALC('')")
 ok("/gfc alone lists the commands", any("/gfc farm" in (clean(lua("PRINTED[%d]" % i)) or "") for i in range(1, lua("#PRINTED") + 1)))
+
+print("\n=== THE DROP-DOWN (TRIMMED) ===")
+run("GF.FarmCommand('full')")
+labels = [clean(lua("GoldFarmCalcFarm.rows.%s.label:GetText()" % k)) for k in ["session","zone","count","cash","items","total","gph","inst"]]
+ok("only your rows: Time, Zone, Looted, Coin, Items, Total, Per hour, Dungeons", labels == ["Time","Zone","Looted","Coin","Items","Total","Per hour","Dungeons"], labels)
+ok("   no kills, quest gold, quality or XP rows", lua("GoldFarmCalcFarm.rows.mobs == nil and GoldFarmCalcFarm.rows.q2 == nil and GoldFarmCalcFarm.rows.xph == nil") == True)
+inst = clean(lua("GoldFarmCalcFarm.rows.inst.value:GetText()"))
+ok("dungeons on one line: this hour and today", "of 5" in inst and "/30" in inst, inst)
+ok("one best-loot line", lua("#GoldFarmCalcFarm.top") == 1)
+ok("a Menu button instead of the price switch", lua("GoldFarmCalcFarm.menuBtn ~= nil and GoldFarmCalcFarm.priceBtn == nil") == True)
+
+print("\n=== THE MENU ===")
+run("GoldFarmCalcFarm.menuBtn._s.OnClick(GoldFarmCalcFarm.menuBtn)")
+ok("Menu opens the Gold Farm menu", lua("GoldFarmCalcMenu ~= nil and GoldFarmCalcMenu:IsShown()") == True)
+for key in ["session", "zones", "sessions", "chart", "loot", "prices", "look", "bar", "xp"]:
+    try:
+        run("GF.MenuToggle(%s)" % q(key))
+        good = lua("GF.MenuPage()") == key and lua("GF.MenuPageFrame(%s):IsShown()" % q(key)) == True
+        ok("page %s opens" % key, good)
+    except Exception as ex:
+        ok("page %s opens" % key, False, str(ex)[:200])
+run("GoldFarmCalcBar._s.OnClick(GoldFarmCalcBar, 'RightButton')")
+ok("right-click on the bar closes/opens the menu", lua("GoldFarmCalcMenu:IsShown()") == False)
+run("GoldFarmCalcBar._s.OnClick(GoldFarmCalcBar, 'RightButton')")
+ok("   and opens it again", lua("GoldFarmCalcMenu:IsShown()") == True)
+run("SHIFT = true; GoldFarmCalcMenu:Hide(); GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton'); SHIFT = false")
+ok("shift-click on the minimap coin: the menu", lua("GoldFarmCalcMenu:IsShown()") == True)
+
+print("\n=== HISTORY ===")
+run("Atr_GetAuctionPrice = function(name) if name == 'Silk Cloth' then return 5000 end end")
+run("GoldFarmCalcHistory = nil; GF.FarmCommand('new'); GF.FarmCommand('start')")
+run("NOW = NOW + 1800")
+fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:4306::::::::|h[Silk Cloth]|h|rx40.")
+ok("an item worth 5g or more is notable loot", lua("#GF.FarmDB().s.notable") == 1, lua("#(GF.FarmDB().s.notable or {})"))
+run("GF.HistTick(GF.FarmDB().s, GF.FarmElapsed(), GF.FarmTotal())")
+ok("the gold curve gets a point", lua("#GF.FarmDB().s.curve") == 1)
+run("GF.FarmNew()")
+ok("New saves the session into the history", lua("#GoldFarmCalcHistory.sessions") == 1)
+ok("   with its zone, time and total", lua("GoldFarmCalcHistory.sessions[1].zone") == "Thunder Bluff" and lua("GoldFarmCalcHistory.sessions[1].dur") == 1800 and lua("GoldFarmCalcHistory.sessions[1].total") > 0)
+ok("   and its notable loot", lua("#GoldFarmCalcHistory.loot") == 1 and lua("GoldFarmCalcHistory.loot[1].name") == "Silk Cloth")
+run("GF.FarmCommand('start'); NOW = NOW + 30")
+run("GF.FarmNew()")
+ok("a session under a minute is not saved", lua("#GoldFarmCalcHistory.sessions") == 1)
+run("GoldFarmCalcHistory.sessions[2] = { char = 'Alt-Forever', zone = 'Felwood', t = NOW - 90000, dur = 3600, total = 900000, cash = 0, items = 0, count = 3 }")
+z = lua("GF.HistZones()")
+ok("zones: best gold per hour first", z[1].zone == "Felwood" and z[2].zone == "Thunder Bluff", "%s %s" % (z[1].zone, z[2].zone))
+run("GF.HistFilterCycle()")
+ok("the character filter: one character at a time", lua("GF.HistFilter()") == "Alt-Forever" and lua("#GF.HistSessions()") == 1)
+run("GF.DB().histChar = nil")
+run("GF.MenuToggle('zones')")
+ok("Zones page lists both zones", clean(lua("GF.MenuPageFrame('zones').t.rows[1].cells[1]:GetText()")) == "Felwood" and clean(lua("GF.MenuPageFrame('zones').t.rows[2].cells[1]:GetText()")) == "Thunder Bluff")
+run("GF.MenuToggle('sessions')")
+ok("Sessions page lists them, newest first", clean(lua("GF.MenuPageFrame('sessions').t.rows[1].cells[2]:GetText()")) == "Thunder Bluff")
+run("GF.MenuToggle('loot')")
+ok("Loot page shows the silk cloth", "Silk Cloth" in clean(lua("GF.MenuPageFrame('loot').t.rows[1].cells[1]:GetText()")))
+run("GF.MenuPageFrame('chart').mode = 'sessions'; GF.MenuToggle('chart')")
+ok("Chart by session draws a column per session", lua("GF.MenuPageFrame('chart').cols[1]:IsShown() and GF.MenuPageFrame('chart').cols[2]:IsShown()") == True)
+run("GF.MenuToggle('prices'); GF.MenuPageFrame('prices').nplus._s.OnClick(GF.MenuPageFrame('prices').nplus)")
+ok("the notable threshold goes up by 1g", lua("GF.NotableMin()") == 60000)
+
+print("\n=== XP BAR (on the game's bar) ===")
+run("GF.XPRefresh()")
+ok("the green part for the quest ready to turn in", lua("GoldFarmCalcXPOverlay.fill:IsShown()") == True)
+ok("   from your XP to XP + 4500", abs(lua("GoldFarmCalcXPOverlay.fill.from") - 30000/90700) < 1e-6 and abs(lua("GoldFarmCalcXPOverlay.fill.to") - 34500/90700) < 1e-6)
+t = clean(lua("GF.XPText()"))
+ok("the text: %, to go, ready", t.startswith("33%") and "60.7k to go" in t and "1 ready +4.5k" in t, t)
+run("GF.FarmCommand('start'); GF.FarmDB().s.xp = 12000; GF.FarmDB().s.dur = 3600")
+t = clean(lua("GF.XPText()"))
+ok("plus farm XP: XP per hour and time to level", "/h" in t and "level in" in t, t)
+ok("the text sits on the game's bar", lua("GoldFarmCalcXPText._pt[2] == MainMenuExpBar") == True)
+ok("its background at 65% by default", abs(lua("GoldFarmCalcXPText.bg.alpha") - 0.65) < 1e-6)
+run("SlashCmdList.GOLDFARMCALC('xp bg 0')")
+ok("/gfc xp bg 0: no background", lua("GoldFarmCalcXPText.bg.alpha") == 0)
+run("SlashCmdList.GOLDFARMCALC('xp bg 100')")
+ok("/gfc xp bg 100: solid", lua("GoldFarmCalcXPText.bg.alpha") == 1)
+run("GF.MenuToggle('xp')")
+ok("the XP page has the background slider", lua("GF.MenuPageFrame('xp').bg.value:GetText()") == "100%")
+run("GF.MenuPageFrame('xp').bg.minus._s.OnClick(GF.MenuPageFrame('xp').bg.minus)")
+ok("   its - takes 5 off", lua("GF.XPOpt('bg')") == 95)
+run("SlashCmdList.GOLDFARMCALC('xp move')")
+ok("/gfc xp move: the text takes the mouse to be dragged", lua("GF.XPUnlocked()") == True)
+run("GoldFarmCalcXPText:ClearAllPoints(); GoldFarmCalcXPText:SetPoint('CENTER', UIParent, 'CENTER', 120, -40); GoldFarmCalcXPText._s.OnDragStop(GoldFarmCalcXPText)")
+run("SlashCmdList.GOLDFARMCALC('xp lock'); GF.XPRefresh()")
+ok("dragged: it stays where you put it", lua("GoldFarmCalcXPText._pt[1]") == "CENTER" and lua("GoldFarmCalcXPText._pt[4]") == 120 and lua("GF.XPUnlocked()") == False)
+run("SlashCmdList.GOLDFARMCALC('xp reset')")
+ok("/gfc xp reset: back on the bar", lua("GoldFarmCalcXPText._pt[2] == MainMenuExpBar") == True)
+ok("kills to level from the classic formula (level 40: 245 XP a kill)", lua("GF.MobXP(40, 40)") == 245 and lua("GF.KillsToLevel().n") == 248)
+run("SlashCmdList.GOLDFARMCALC('xp off')")
+ok("/gfc xp off hides it all", lua("GoldFarmCalcXPText:IsShown()") == False and lua("GoldFarmCalcXPOverlay:IsShown()") == False)
+run("LEVEL = 60; SlashCmdList.GOLDFARMCALC('xp on')")
+ok("at the level cap there is nothing to show", lua("GF.XPText()") == "")
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

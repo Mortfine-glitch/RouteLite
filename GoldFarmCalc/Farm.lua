@@ -12,7 +12,7 @@ local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.G
 local HOUR, DAY = 3600, 86400
 local PER_HOUR, PER_DAY = 5, 30
 local TOP = 8
-local W = 250          -- the bar and the window that drops down under it share this width
+local W = 190          -- the bar and the window that drops down under it share this width
 
 local function Now() return (time or os.time)() end
 
@@ -160,6 +160,7 @@ end
 function GF.FarmNew()
   local f = DB()
   if not f then return end
+  if GF.HistSave then GF.HistSave(f.s, GF.FarmElapsed(), GF.FarmTotal()) end    -- the session goes into the history
   f.s = {}
   DB()
   Refresh()
@@ -179,6 +180,7 @@ local function AddItem(s, link, n)
   s.items = s.items + v
   s.count = s.count + n
   s.byQ[q] = (s.byQ[q] or 0) + v
+  if GF.HistNoteLoot then GF.HistNoteLoot(s, e, n, v) end
   return true
 end
 
@@ -417,10 +419,14 @@ local QUALITY = {
   [0] = { "Poor", "9d9d9d" }, [1] = { "Common", "ffffff" }, [2] = { "Uncommon", "1eff00" },
   [3] = { "Rare", "0070dd" }, [4] = { "Epic", "a335ee" },
 }
-local ROWS = {
-  "session", "zone", "mobs", "count", "cash", "quest", "items", "q0", "q1", "q2", "q3", "q4", "total", "gph", "xph",
-  "hour", "day",
-}
+-- the rows the window shows (the others, kills, quest gold, value by quality, XP, stay in /gfc farm report and the
+-- bar's tooltip): the session, then what it brought in, then the instance tracker
+local ROWS = { "session", "zone", "count", "cash", "items", "total", "gph", "inst" }
+local GAP_AFTER = { zone = true, gph = true }
+-- the drop-down is narrow: one-word labels (the report and the tooltips keep the long ones)
+local SHORT = { session = "Time", zone = "Zone", count = "Looted", cash = "Coin", items = "Items", total = "Total",
+  gph = "Per hour", inst = "Dungeons" }
+local WIN_TOP = 1          -- the window shows the single best item looted
 local LABELS = {
   session = "Session", zone = "Zone", mobs = "Mobs killed", count = "Items looted", cash = "Coin looted",
   quest = "Quest gold", items = "Items worth", total = "Total", gph = "Gold per hour", xph = "XP per hour",
@@ -463,13 +469,15 @@ function GF.FarmLines()
   return out
 end
 
-local function PricesText()
+local PricesText
+function GF.FarmPricesText() return PricesText() end
+function PricesText()
   local mode = GF.FarmPriceMode()
   if mode == "vendor" then return "Prices: vendor only" end
   return "Prices: auction house, else vendor"
 end
 
-local function StatusText()
+function GF.FarmStatusText()
   local a = GF.FarmAuctionator()
   if GF.FarmPriceMode() == "vendor" then return "|cff9d9d9dItems are valued at what a vendor pays.|r" end
   if a then return "|cff40ff40Auctionator prices.|r |cff9d9d9dScan the auction house with Auctionator to refresh them.|r" end
@@ -479,33 +487,33 @@ end
 function Refresh()
   if GF.FarmBarRefresh then GF.FarmBarRefresh() end
   if not (frame and frame:IsShown()) then return end
-  local lines = GF.FarmLines()
-  for i, l in ipairs(lines) do
-    local r = frame.rows[i]
-    if r then r.label:SetText(l[2]); r.value:SetText(l[3]) end
-  end
-  local top = GF.FarmTop(TOP)
-  for i = 1, TOP do
+  local lines, val = GF.FarmLines(), {}
+  for _, l in ipairs(lines) do val[l[1]] = l[3] end
+  -- the dungeons on one line: "2 of 5 (41:10)  7/30" -> this hour, its timer, today
+  local day = (val.day or ""):gsub(" of ", "/")
+  val.inst = (val.hour or "") .. "  " .. day
+  val.zone = Short((val.zone or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""), 18)
+  for key, r in pairs(frame.rows) do r.label:SetText(SHORT[key] or key); r.value:SetText(val[key] or "") end
+  local top = GF.FarmTop(WIN_TOP)
+  for i = 1, WIN_TOP do
     local e, r = top[i], frame.top[i]
     if e then
       local color = (QUALITY[e.q or 1] or QUALITY[1])[2]
-      r.label:SetText(("|cff%s%s|r x%d"):format(color, Short(e.name or "?", 16), e.n))
+      r.label:SetText(("|cff%s%s|r x%d"):format(color, Short(e.name or "?", 14), e.n))
       r.value:SetText(Money(e.v) .. (e.src == "ah" and " |cff66bbffAH|r" or " |cff9d9d9dV|r"))
     else
       r.label:SetText(i == 1 and "|cff9d9d9dNothing looted yet.|r" or ""); r.value:SetText("")
     end
   end
-  frame.priceBtn:SetText(PricesText())
-  frame.status:SetText(StatusText())
 end
 GF.FarmRefresh = function() Refresh() end
 
 local function Line(y)
   local r = {}
   r.label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.label:SetPoint("TOPLEFT", 12, y); r.label:SetWidth(118); r.label:SetJustifyH("LEFT"); r.label:SetWordWrap(false)
+  r.label:SetPoint("TOPLEFT", 12, y); r.label:SetWidth(70); r.label:SetJustifyH("LEFT"); r.label:SetWordWrap(false)
   r.value = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  r.value:SetPoint("TOPRIGHT", -12, y); r.value:SetWidth(118); r.value:SetJustifyH("RIGHT"); r.value:SetWordWrap(false)
+  r.value:SetPoint("TOPRIGHT", -12, y); r.value:SetWidth(W - 24 - 30); r.value:SetJustifyH("RIGHT"); r.value:SetWordWrap(false)
   return r
 end
 
@@ -527,9 +535,9 @@ local function Build()
   frame.rows = {}
   local y = -8
   for i = 1, #ROWS do
-    frame.rows[i] = Line(y)
+    frame.rows[ROWS[i]] = Line(y)
     y = y - 14
-    if ROWS[i] == "zone" or ROWS[i] == "count" or ROWS[i] == "xph" then y = y - 4 end
+    if GAP_AFTER[ROWS[i]] then y = y - 4 end
   end
   y = y - 6
   frame.topHeader = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -537,21 +545,16 @@ local function Build()
   frame.topHeader:SetText("Best loot")
   y = y - 18
   frame.top = {}
-  for i = 1, TOP do frame.top[i] = Line(y); y = y - 14 end
+  for i = 1, WIN_TOP do
+    frame.top[i] = Line(y); y = y - 14
+    frame.top[i].label:SetWidth(W - 24 - 50); frame.top[i].value:SetWidth(90)
+  end
   y = y - 6
-  frame.priceBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.priceBtn:SetSize(W - 20, 20); frame.priceBtn:SetPoint("TOPLEFT", 10, y); frame.priceBtn:SetText(PricesText())
-  local pfs = frame.priceBtn.GetFontString and frame.priceBtn:GetFontString()
-  if pfs and pfs.SetWidth then pfs:SetWidth(W - 30) end
-  frame.priceBtn:SetScript("OnClick", function()
-    GF.FarmSetPrices(GF.FarmPriceMode() == "ah" and "vendor" or "ah")
-  end)
-  if GF.AddTooltip then GF.AddTooltip(frame.priceBtn, TIPS.price[1], TIPS.price[2]) end
-  y = y - 24
-  frame.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  frame.status:SetPoint("TOPLEFT", 10, y); frame.status:SetWidth(W - 20); frame.status:SetJustifyH("LEFT")
-  frame.status:SetWordWrap(true)
-  y = y - 30
+  frame.menuBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  frame.menuBtn:SetSize(W - 20, 20); frame.menuBtn:SetPoint("TOPLEFT", 10, y); frame.menuBtn:SetText("Menu")
+  frame.menuBtn:SetScript("OnClick", function() if GF.MenuToggle then GF.MenuToggle() end end)
+  if GF.AddTooltip then GF.AddTooltip(frame.menuBtn, "Menu", "History (zones, sessions, chart, notable loot), settings (prices, look, bar and minimap, XP bar) and the calculator. Right-click the bar does the same.") end
+  y = y - 28
   frame:SetSize(W, -y)
 
   -- the clock and the instance timer move every second while the window is open
@@ -604,8 +607,7 @@ function GF.FarmBarText()
   if not f then return "" end
   local s, t = f.s, GF.FarmElapsed()
   local dot = s.start and "|cff40ff40*|r" or (t > 0 and "|cffff9933*|r" or "|cff9d9d9d*|r")
-  local total = GF.FarmTotal()
-  return ("%s %s|cffffd100/h|r  %s  |cff9d9d9d%s|r"):format(dot, MoneyShort(GF.FarmPerHour(total)), MoneyShort(total), Clock(t))
+  return ("%s %s|cffffd100/h|r  |cff9d9d9d%s|r"):format(dot, MoneyShort(GF.FarmPerHour(GF.FarmTotal())), Clock(t))
 end
 
 function GF.FarmNewAsk()
@@ -634,7 +636,7 @@ local function BarTip(self)
     end
   end
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Click: open the full window under the bar. Drag: move it.", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Click: the window under the bar. Right-click: the menu. Drag: move it.", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
 
@@ -684,8 +686,10 @@ function BuildBar()
     local p, _, rp, x, y = self:GetPoint()
     if type(p) == "string" then GF.DB().farmBarPos = { p, rp, x, y } end
   end
-  bar:SetScript("OnClick", function(self)
+  if bar.RegisterForClicks then bar:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+  bar:SetScript("OnClick", function(self, which)
     if self._dragged then self._dragged = nil; return end
+    if which == "RightButton" then if GF.MenuToggle then GF.MenuToggle() end; return end
     GF.FarmWindowToggle()
   end)
   bar:SetScript("OnEnter", BarTip)
@@ -841,4 +845,12 @@ for _, e in ipairs({ "CHAT_MSG_LOOT", "CHAT_MSG_MONEY", "QUEST_TURNED_IN", "PLAY
   "UNIT_COMBAT", "PLAYER_TARGET_CHANGED", "UNIT_DIED",
   "LOOT_READY", "LOOT_OPENED", "LOOT_SLOT_CLEARED", "LOOT_CLOSED", "PLAYER_MONEY" }) do
   pcall(ev.RegisterEvent, ev, e)
+end
+
+-- the gold curve for the history chart: a point a minute while the session runs
+if C_Timer and C_Timer.NewTicker then
+  C_Timer.NewTicker(20, function()
+    local f = DB()
+    if f and f.s.start and GF.HistTick then GF.HistTick(f.s, GF.FarmElapsed(), GF.FarmTotal()) end
+  end)
 end
