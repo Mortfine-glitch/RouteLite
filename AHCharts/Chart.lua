@@ -831,5 +831,4 @@ function NS.Command(msg)
 end
 SLASH_AHCHARTS1 = "/ahc"
 SLASH_AHCHARTS2 = "/ahcharts"
-SlashCmdList = SlashCmdList or {}
 SlashCmdList["AHCHARTS"] = NS.Command

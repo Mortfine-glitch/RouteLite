@@ -1,9 +1,13 @@
-AH Charts 1.0.0 (WoW Forever, Interface 16001)
+AH Charts 1.0.1 (WoW Forever, Interface 16001)
 
 Price charts of every item Auctionator has priced, in the same window as RouteLite's Market: search, sort (A-Z,
 biggest moves, price), categories, prices in gold / silver / copper columns with the week's move, the item's price big,
 Low / High / Avg / listed, and a chart in four styles (Line, Range, Candle, Table) over 3, 7 or 21 days.
 Works on its own: RouteLite is not needed. Auctionator is: AH Charts only reads the prices Auctionator saves.
+
+New in 1.0.1
+  * Fix: macros using /tm (raid markers) and other protected slash commands were blocked ("AddOn 'AHCharts' tried to
+    call the protected function"). AH Charts no longer touches the game's slash command list.
 
 Install
   Unzip into World of Warcraft\_classic_\Interface\AddOns\ (you get an AHCharts folder). Keep Auctionator installed.

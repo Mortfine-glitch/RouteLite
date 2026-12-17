@@ -181,5 +181,12 @@ ok("tab: made without LibAHTab", tv is not None and L.eval("NS.TabHow()") in ("o
 ok("tab: page shown with the list", tv.frame._shown and clean(tv.rows[1].text._text) == "Copper Ore")
 ok("tab: no extra toggles when narrow", tv.opt.vol is None)
 
+# ---------- 9: 1.0.1, never re-assign game globals (taints secure macros: /tm -> SetRaidTarget blocked) ----------
+src = open(os.path.join(ADDON, "Chart.lua")).read() + open(os.path.join(ADDON, "Source.lua")).read()
+ok("no 'SlashCmdList =' assignment", not re.search(r"^\s*SlashCmdList\s*=", src, re.M))
+ok("no other game global re-assigned", not re.search(r"^\s*(UISpecialFrames|GameTooltip|ChatFrame\w*|C_\w+)\s*=", src, re.M))
+L = load(TODAY_SETUP + "SLIST = SlashCmdList")
+ok("SlashCmdList table untouched, /ahc added", L.eval("SlashCmdList == SLIST and SlashCmdList.AHCHARTS ~= nil"))
+
 print("\n%d checks, %d failed" % (PASS[0] + FAIL[0], FAIL[0]))
 sys.exit(1 if FAIL[0] else 0)
