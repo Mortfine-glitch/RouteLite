@@ -386,7 +386,11 @@ BUILD.bar = function(p)
   p.miniPins = Check(p, "Where to farm: spawn pins on the minimap", 0, -174, function() return GF.WhereOpt().miniPins end,
     function() local o = GF.WhereOpt(); o.miniPins = not o.miniPins; GF.WherePinsRefresh() end)
   p.hint:SetText("|cff9d9d9dA window's size applies once it has been opened. You can also drag the grip in its corner.|r")
-  p.Refresh = function() p.bar:Sync(); p.mm:Sync(); p.sizeFarm:Sync(); p.sizeCalc:Sync(); p.mapPins:Sync(); p.miniPins:Sync() end
+  p.ring = Slider(p, "Route spot size", 0, -200, 6, 20, function() return GF.RouteOpt().ring end,
+    function(v) GF.RouteOpt().ring = v; GF.RouteDrawRefresh() end)
+  local syncRing = p.ring.Sync
+  function p.ring:Sync() syncRing(self); self.value:SetText(GF.RouteOpt().ring .. " px") end
+  p.Refresh = function() p.bar:Sync(); p.mm:Sync(); p.sizeFarm:Sync(); p.sizeCalc:Sync(); p.mapPins:Sync(); p.miniPins:Sync(); p.ring:Sync() end
 end
 
 BUILD.xp = function(p)

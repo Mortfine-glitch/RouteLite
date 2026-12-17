@@ -19,6 +19,7 @@ local function Opt()
   local o = db.routes
   o.kind = o.kind or "m"
   o.speed = tonumber(o.speed) or ((Readable(UnitLevel and UnitLevel("player")) or 1) >= 40 and 60 or 0)
+  o.ring = tonumber(o.ring) or 10              -- a spot's ring on the minimap, in pixels (Settings > Bar & minimap)
   if o.onMap == nil then o.onMap = true end     -- where the active route is drawn (Routes page tick boxes)
   if o.onMini == nil then o.onMini = true end
   return o
@@ -301,11 +302,11 @@ local function NewDot(parent, size)
   local d = CreateFrame("Frame", nil, parent)
   d:SetSize(size, size)
   d.tex = d:CreateTexture(nil, "OVERLAY"); d.tex:SetAllPoints(d); d.tex:SetTexture(RING)
-  d.ring = d:CreateTexture(nil, "OVERLAY", nil, 1); d.ring:SetPoint("CENTER"); d.ring:SetSize(size * 1.7, size * 1.7)
+  d.ring = d:CreateTexture(nil, "OVERLAY", nil, 1); d.ring:SetPoint("CENTER"); d.ring:SetSize(size * 1.5, size * 1.5)
   d.ring:SetTexture(RING); d.ring:SetVertexColor(0.25, 1, 0.25, 1); d.ring:Hide()
   return d
 end
-function GF.RouteDotSize(size, d) d:SetSize(size, size); d.ring:SetSize(size * 1.7, size * 1.7) end
+function GF.RouteDotSize(size, d) d:SetSize(size, size); d.ring:SetSize(size * 1.5, size * 1.5) end
 local function ColorDot(d, typeIndex, next)
   local t = GF.RouteType(typeIndex)
   local c = KIND_COLOR[(t and t[2]) or "m"]
@@ -342,7 +343,7 @@ local function WorldRefresh(a)
       local n = math.min(#a.pts, MAX_MAP)
       for i = 1, n do
         local p, q = a.pts[i], a.pts[(i % #a.pts) + 1]
-        local tx1, ty1, tx2, ty2 = Trim(p[1] / 100 * cw, -p[2] / 100 * ch, q[1] / 100 * cw, -q[2] / 100 * ch, 7 / sc)
+        local tx1, ty1, tx2, ty2 = Trim(p[1] / 100 * cw, -p[2] / 100 * ch, q[1] / 100 * cw, -q[2] / 100 * ch, 6 / sc)
         if tx1 then
           nl = nl + 1
           local l = world.lines[nl] or NewLine(world.f); world.lines[nl] = l
@@ -350,8 +351,8 @@ local function WorldRefresh(a)
           SetLine(l, world.f, tx1, ty1, tx2, ty2, "TOPLEFT")
         end
         nd = nd + 1
-        local d = world.dots[nd] or NewDot(world.f, 14); world.dots[nd] = d
-        GF.RouteDotSize(14 / sc, d)
+        local d = world.dots[nd] or NewDot(world.f, 12); world.dots[nd] = d
+        GF.RouteDotSize(12 / sc, d)
         ColorDot(d, p[3], i == a.at)
         d:ClearAllPoints(); d:SetPoint("CENTER", world.f, "TOPLEFT", p[1] / 100 * cw, -p[2] / 100 * ch); d:Show()
       end
@@ -426,7 +427,7 @@ local function MiniRefresh(a)
       local q = a.pts[(i % #a.pts) + 1]
       local x1, y1 = XY(p)
       local x2, y2 = XY(q)
-      local tx1, ty1, tx2, ty2 = Trim(x1, y1, x2, y2, 7)
+      local tx1, ty1, tx2, ty2 = Trim(x1, y1, x2, y2, Opt().ring / 2)
       if tx1 and nl < MAX_MINI then
         local cx1, cy1, cx2, cy2 = Clip(tx1, ty1, tx2, ty2, radius - 2, square)
         if cx1 then
@@ -438,7 +439,8 @@ local function MiniRefresh(a)
       local inside = square and math.max(math.abs(x1), math.abs(y1)) <= radius - 3 or (x1 * x1 + y1 * y1) <= (radius - 3) ^ 2
       if inside and nd < MAX_MINI then
         nd = nd + 1
-        local d = mini.dots[nd] or NewDot(mini.f, 14); mini.dots[nd] = d
+        local d = mini.dots[nd] or NewDot(mini.f, Opt().ring); mini.dots[nd] = d
+        GF.RouteDotSize(Opt().ring, d)
         ColorDot(d, p[3], i == a.at)
         d:ClearAllPoints(); d:SetPoint("CENTER", mini.f, "CENTER", x1, y1); d:Show()
       end

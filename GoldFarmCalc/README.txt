@@ -37,7 +37,7 @@ Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
   the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
   Built for Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
   and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
-  Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB, GPLv3 (Data/CREDITS.txt).
+  Settings > Bar & minimap (also the size of a route spot, 6-20 px). Data: CMaNGOS Classic-DB and QuestieDB, GPLv3 (Data/CREDITS.txt).
 
 Routes (Menu > Routes, or /gfc route): herb and ore loops
   Pick Mining, Herbs or Both. Every zone with spots you can gather at your skill (read from your skills; set it by
