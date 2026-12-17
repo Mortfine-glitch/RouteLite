@@ -1,0 +1,17 @@
+Gold Farm & Calculator: where the "Where to farm" data comes from
+================================================================
+Loot.lua and Mobs.lua are RouteLite's files of the same name, with only the namespace changed. RouteLite converted
+them from the CMaNGOS Classic-DB (ClassicDB_1_12_1_z2815: creature_template, creature_loot_template,
+reference_loot_template, skinning_loot_template, item_template), released under the GNU GPLv3.
+  Loot.lua: per mob, its coin, junk, and the trade goods and skinning loot it drops with their chances; per item its
+            name, vendor price and quality.
+  Mobs.lua: the level range of each mob, and whether it is elite.
+
+Spawns.lua was built by GoldFarmCalc-tests/tools/makedata.py from RouteLite's Npcs.lua, which RouteLite decoded from
+QuestieDB 1.1.13 (Forever edition). Only the mobs that have a loot table are kept, with their open-world spawn points
+(up to 30 per zone). QuestieDB and the Questie data it was built from are the work of the Questie team and its
+contributors (code: Logonz; data: Muehe, TheCrux (BreakBB), Drejjmit, Dyaxler, Cheeq, TechnoHunter, Yttrium and
+everyone else). QuestieDB's LICENSE.md says the Questie team is fine with others copying from it under the GPLv3 terms,
+and that this does NOT extend to the Questie name and logo.
+
+A copy of the GPLv3 is in gpl-3.0.md next to this file. These data files are under the GPLv3.

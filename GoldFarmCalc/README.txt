@@ -1,0 +1,79 @@
+Gold Farm & Calculator 1.2.0
+============================
+RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
+counting. You do not need RouteLite. Item prices come from Auctionator.
+
+Install
+  Close the game. Unzip into Interface\AddOns\ so you get Interface\AddOns\GoldFarmCalc\GoldFarmCalc.toc.
+  Auctionator is optional but recommended: with it, the loot you farm is valued at auction prices.
+
+Minimap button
+  A gold coin on the edge of the minimap. Left-click: farm and gold. Right-click: the calculator.
+  Drag it around the minimap; /gfc minimap hides or shows it.
+
+Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click the minimap coin)
+  One window with a sidebar:
+    Session      the running session in full (kills, quest gold, value by quality, XP...), Start/Pause, New, Report.
+    History      for all your characters (or one: the button at the top right):
+                   Zones     every zone you farmed, all sessions added up: time, gold per hour, total, best item.
+                   Sessions  each session, with + or - against your last one in the same zone.
+                   Chart     gold earned minute by minute this session, or gold per hour of your last sessions.
+                   Loot      notable loot: blue and better, or worth at least 5g (change it in Settings > Prices).
+                 A session goes into the history when you start a new one (if it ran a minute or more).
+    Settings     Prices, Look (skins), Bar & minimap (sizes), XP bar.
+    Calculator
+
+Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
+  Type an item (or shift-click it while the box has the cursor). Every mob that drops it is listed, one row per zone:
+  level, drop chance a kill, spawn points, and about how many an hour with what that is worth (Auctionator, or the
+  vendor). The hour counts up to 50 kills, fewer where a mob has few spawns, a third for elites. Sort: per hour,
+  drop chance, level, or your zone first. Mobs found only in dungeons are counted at the bottom, not listed.
+  Show spawns: skull pins on the world map and the minimap for the picked mob (click again to take them off).
+  Set waypoint: the game's map pin on the nearest spawn when you are in that zone, else on the busiest spot.
+  Start targeted farm: pins, waypoint, the farm session running, and the bar shows the item in your bags against
+  the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
+  Works with Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
+  and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
+  Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB through RouteLite, GPLv3 (Data/CREDITS.txt).
+
+XP bar (Menu > Settings > XP bar, or /gfc xp)
+  On the game's own XP bar (never hidden or changed): a green part for the quests ready to turn in, and a line of
+  text: level %, XP to go, quests ready, XP per hour of your farm session, time to level (also: kills to level,
+  rested XP). Hover the XP bar for more.
+  Move the text anywhere: Menu > Settings > XP bar > Move the text (or /gfc xp move), drag it, then Lock
+  (/gfc xp lock). Back on the bar: /gfc xp reset. Its background goes from 0 (none) to 100 (solid): the slider, or
+  /gfc xp bg 0-100. Text size: the slider or /gfc xp size 8-20.
+
+Farm and gold
+  /gfc farm         the farm bar: gold per hour and time, and five small icons: calculator, start/pause,
+                    new session, menu, close.
+                    Click the bar and the full window drops down under it (click again to fold it up); drag the
+                    bar to move both, the grip in the window's corner sizes both. Hover the folded bar for a summary.
+  /gfc farm full    the bar with its window open: time, zone, items looted, coin, items worth, total, gold per
+                    hour, dungeons this hour (5, with the time until a slot frees) and today (30), your best item,
+                    and the Menu button.
+  /gfc farm start | pause | new | report
+  Loot is counted from the loot window and from the loot chat lines (the same item is never counted twice), coin
+  from your money going up while you loot.
+
+Prices (Auctionator)
+  Auction house, else vendor (the default): each item is worth Auctionator's price from your last scans; when
+  Auctionator has no price for it, or is not installed, what a vendor pays. Grey items always count at the vendor
+  price. In the window the best loot shows AH (Auctionator) or V (vendor).
+  When Auctionator finishes a scan, the session's loot is valued again with the new prices.
+  /gfc farm prices vendor   vendor prices only;   /gfc farm prices ah   back to Auctionator.
+  Works with the current Auctionator (Auctionator.API.v1) and with the old Classic Auctionator (Atr_GetAuctionPrice).
+
+Calculator
+  /calc (or /gfc calc) opens it: type or click a sum, Enter for the result. Memory keys (MC MR M+ M- MS), %, CE, C,
+  Del, 1/x, x squared, square root, +/-, and History for your last three sums.
+  /calc 12*(3+4) answers in chat. The text is never run as code: only numbers and + - * / % ^ ( ) are read.
+
+Look
+  /gfc skin auto | gold | alliance | blue | minimal | undead | moonwood | magma   (auto follows your side)
+  Drag the grip in a window's corner to resize it (double-click: normal size), or /gfc size farm|calc 60-160,
+  /gfc size reset. Windows remember where you put them. Escape closes them.
+
+Settings and the running session are saved per character (GoldFarmCalcDB); the history for the whole account
+(GoldFarmCalcHistory).
+Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
