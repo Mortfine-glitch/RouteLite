@@ -32,7 +32,7 @@ Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
   Set waypoint: the game's map pin on the nearest spawn when you are in that zone, else on the busiest spot.
   Start targeted farm: pins, waypoint, the farm session running, and the bar shows the item in your bags against
   the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
-  Works with Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
+  Built for Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
   and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
   Settings > Bar & minimap. Data: CMaNGOS Classic-DB and QuestieDB through RouteLite, GPLv3 (Data/CREDITS.txt).
 
@@ -77,3 +77,16 @@ Look
 Settings and the running session are saved per character (GoldFarmCalcDB); the history for the whole account
 (GoldFarmCalcHistory).
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
+
+What's new
+  New in 1.2.0
+    Where to farm (Menu > Where to farm, or /gfc where <item>): type an item and get every mob that drops it, one row
+    per zone, with level, drop chance, spawn points and about how many an hour with their Auctionator value. Show
+    spawns puts skull pins on the world map and the minimap (built to stay lined up with Leatrix Maps and square minimaps). Set
+    waypoint marks the nearest spawn. Start targeted farm also starts the session and shows your goal on the bar
+    (23/40), turning gold when you reach it.
+  New in 1.1.1
+    Icon buttons inside the farm bar: calculator, start/pause, new session, menu, close.
+  New in 1.1.0
+    A trimmed drop-down under the bar; the Menu window with History (zones, sessions, chart, notable loot) and
+    Settings; XP text on the game's XP bar, movable, with a 0-100 background.

@@ -1,0 +1,73 @@
+# Publishes a Gold Farm & Calculator release when a new version reaches main, the same way RouteLite's release.yml
+# does: reads the version from GoldFarmCalc/GoldFarmCalc.toc, and when no release has it yet (tag goldfarmcalc-vX.Y.Z)
+# builds the zip, takes the version's "New in ..." block from GoldFarmCalc/README.txt as the notes, creates the release,
+# then posts the news to Discord with a preview image (.github/media/goldfarmcalc-preview.png) through the same
+# repository secret DISCORD_WEBHOOK (skipped when it is not set). Can also be started by hand (Actions > Release Gold
+# Farm & Calculator > Run workflow).
+name: Release Gold Farm & Calculator
+
+on:
+  push:
+    branches: [main]
+    paths: ["GoldFarmCalc/GoldFarmCalc.toc", ".github/workflows/release-goldfarmcalc.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="$(sed -n 's/^## Version: *\([^[:space:]]*\).*/\1/p' GoldFarmCalc/GoldFarmCalc.toc | head -1)"
+          echo "V=$V" >> "$GITHUB_ENV"
+          echo "TAG=goldfarmcalc-v$V" >> "$GITHUB_ENV"
+          if gh release view "goldfarmcalc-v$V" >/dev/null 2>&1; then echo "NEW=no" >> "$GITHUB_ENV"; echo "goldfarmcalc-v$V is already out"; else echo "NEW=yes" >> "$GITHUB_ENV"; fi
+
+      - name: Build the zip
+        if: env.NEW == 'yes'
+        run: zip -qr "GoldFarmCalc-$V.zip" GoldFarmCalc -x '*__pycache__*'
+
+      - name: Release notes from README.txt
+        if: env.NEW == 'yes'
+        run: |
+          python3 - <<'PY'
+          import os, re
+          v = os.environ["V"]
+          text = open("GoldFarmCalc/README.txt", encoding="utf-8").read()
+          m = re.search(r"^  New in %s\s+(.*?)(?=^  New in |\Z)" % re.escape(v), text, re.S | re.M)
+          body = re.sub(r"\s+", " ", m.group(1)).strip() if m else "See GoldFarmCalc/README.txt."
+          open("notes.md", "w").write(
+              "**Install:** download `GoldFarmCalc-%s.zip` below and unzip it into `Interface\\AddOns\\`. "
+              "It does not need RouteLite; Auctionator is optional.\n\n%s\n\n"
+              "![Gold Farm & Calculator](https://raw.githubusercontent.com/%s/main/.github/media/goldfarmcalc-preview.png)\n"
+              % (v, body, os.environ["GITHUB_REPOSITORY"]))
+          open("discord.txt", "w").write(body[:1500] + ("..." if len(body) > 1500 else ""))
+          PY
+
+      - name: Publish the release
+        if: env.NEW == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$TAG" "GoldFarmCalc-$V.zip" \
+            --target "$GITHUB_SHA" --title "Gold Farm & Calculator $V" --notes-file notes.md --latest=false
+
+      - name: Tell Discord (with the preview image)
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        if: env.NEW == 'yes' && env.DISCORD_WEBHOOK != ''
+        run: |
+          URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+          DL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/GoldFarmCalc-$V.zip"
+          jq -n --arg v "$V" --arg notes "$(cat discord.txt)" --arg url "$URL" --arg dl "$DL" \
+            '{username: "Gold Farm & Calculator", content: ("**Gold Farm & Calculator " + $v + " is out**\n" + $notes + "\n\nDownload: " + $dl + "\nNotes: <" + $url + ">"),
+              attachments: [{id: 0, filename: "goldfarmcalc-preview.png"}]}' > payload.json
+          curl -sS -f -F "payload_json=<payload.json" \
+            -F "files[0]=@.github/media/goldfarmcalc-preview.png;type=image/png" "$DISCORD_WEBHOOK"
