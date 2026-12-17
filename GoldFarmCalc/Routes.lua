@@ -19,6 +19,8 @@ local function Opt()
   local o = db.routes
   o.kind = o.kind or "m"
   o.speed = tonumber(o.speed) or ((Readable(UnitLevel and UnitLevel("player")) or 1) >= 40 and 60 or 0)
+  if o.onMap == nil then o.onMap = true end     -- where the active route is drawn (Routes page tick boxes)
+  if o.onMini == nil then o.onMini = true end
   return o
 end
 GF.RouteOpt = Opt
@@ -326,8 +328,7 @@ local mini = { lines = {}, dots = {} }
 local function WorldRefresh(a)
   local wm = rawget(_G, "WorldMapFrame")
   local nl, nd = 0, 0
-  local o = GF.WhereOpt and GF.WhereOpt() or {}
-  if a and o.mapPins ~= false and type(wm) == "table" and wm.IsShown and wm:IsShown() then
+  if a and Opt().onMap and type(wm) == "table" and wm.IsShown and wm:IsShown() then
     local canvas = (wm.GetCanvas and wm:GetCanvas()) or (wm.ScrollContainer and wm.ScrollContainer.Child)
     if canvas and wm.GetMapID and wm:GetMapID() == a.map then
       if not world.f or world.f:GetParent() ~= canvas then
@@ -402,9 +403,8 @@ local function MiniRefresh(a)
     if mini.f.SetFrameLevel and mm.GetFrameLevel then mini.f:SetFrameLevel((mm:GetFrameLevel() or 1) + 4) end
   end
   local nl, nd = 0, 0
-  local o = GF.WhereOpt and GF.WhereOpt() or {}
   local px, py
-  if a and o.miniPins ~= false then px, py = PlayerXY(a.map) end
+  if a and Opt().onMini then px, py = PlayerXY(a.map) end
   if px then
     mini.f:Show()
     local w, h = GF.RouteZoneYards(a.map)

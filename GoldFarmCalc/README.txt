@@ -49,7 +49,8 @@ Routes (Menu > Routes, or /gfc route): herb and ore loops
   Click a zone to see its loop. Start route: the loop is drawn on the world map and the minimap (cut to its edge,
   spots as hollow rings so the game's Find Minerals / Find Herbs dot shows inside when a node is really there;
   round or square), the game's waypoint points at the next spot, it moves on when you get there, and the farm bar
-  shows Node 7/47. /gfc route skip goes to the next one, /gfc route stop ends it. Spots: every herb and ore node of
+  shows Node 7/47 (tick boxes on the Routes page: route on the world map, route on the minimap). /gfc route skip
+  goes to the next one, /gfc route stop ends it. Spots: every herb and ore node of
   the open world in the CMaNGOS Classic-DB, placed on the maps with QuestieDB (Data/CREDITS.txt).
 
 XP bar (Menu > Settings > XP bar, or /gfc xp)

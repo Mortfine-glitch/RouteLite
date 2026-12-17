@@ -575,6 +575,12 @@ BUILD.routes = function(p)
   p.map:SetPoint("TOPLEFT", TW + 10, -46); p.map:SetSize(150, 100)
   p.map.bg = p.map:CreateTexture(nil, "BACKGROUND"); p.map.bg:SetAllPoints(); p.map.bg:SetColorTexture(0.29, 0.18, 0.1, 0.9)
   p.mapTitle = Text(p, TW + 10, -150, 150, "GameFontHighlightSmall")
+  -- where the route is drawn once started
+  p.onMap = Check(p, "Route on the world map", TW + 6, -196, function() return GF.RouteOpt().onMap end,
+    function() local o = GF.RouteOpt(); o.onMap = not o.onMap; GF.RouteDrawRefresh() end, "The loop, its spots and the next one, on the zone's world map.")
+  p.onMini = Check(p, "Route on the minimap", TW + 6, -214, function() return GF.RouteOpt().onMini end,
+    function() local o = GF.RouteOpt(); o.onMini = not o.onMini; GF.RouteDrawRefresh() end, "The loop around you on the minimap, cut to its edge.")
+  p.onMap:SetWidth(156); p.onMini:SetWidth(156)
   local by = -44 - 22 - ROWS * 15 - 22
   p.start = Button(p, "Start route", 0, by, 96, 20, function()
     if GF.RouteActive() then GF.RouteStop() elseif p.sel then GF.RouteStart(p.sel.map) end
@@ -628,6 +634,7 @@ BUILD.routes = function(p)
       p.map:Hide(); p.mapTitle:SetText("")
     end
     p.start:SetText(a and "Stop route" or "Start route")
+    p.onMap:Sync(); p.onMini:Sync()
   end
   p.Refresh = function()
     p.zones = GF.RouteZones(GF.RouteOpt().kind)
