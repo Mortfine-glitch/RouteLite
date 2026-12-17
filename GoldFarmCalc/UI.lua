@@ -373,3 +373,26 @@ function GF.PanelBind(name, frame)
   -- Escape closes it, like the game's own windows
   if UISpecialFrames and frame.GetName and frame:GetName() then table.insert(UISpecialFrames, frame:GetName()) end
 end
+
+-- A layer drawn on the world map canvas must sit above every other child of that canvas: the map tiles and Blizzard's
+-- own pins get frame levels well above the canvas's, so a layer only a few levels up ends up hidden under the map.
+-- Checked when the layer is attached and then once a second (map addons such as Leatrix Maps add frames later).
+function GF.MapLayerTop(layer, canvas, force)
+  if not (layer and canvas and layer.SetFrameLevel) then return end
+  local now = (GetTime and GetTime()) or 0
+  if not force and layer._gfTop and now - layer._gfTop < 1 then return end
+  layer._gfTop = now
+  if layer.SetFrameStrata and canvas.GetFrameStrata then pcall(layer.SetFrameStrata, layer, canvas:GetFrameStrata()) end
+  local top = (canvas.GetFrameLevel and canvas:GetFrameLevel()) or 1
+  local ok, kids = pcall(function() return { canvas:GetChildren() } end)
+  if ok then
+    for _, c in ipairs(kids) do
+      if c ~= layer and type(c) == "table" and c.GetFrameLevel then
+        local lv = c:GetFrameLevel() or 0
+        if lv > top then top = lv end
+      end
+    end
+  end
+  local want = math.min(top + 10, 9000)
+  if (layer:GetFrameLevel() or 0) < want - 10 or (layer:GetFrameLevel() or 0) > want then layer:SetFrameLevel(want) end
+end

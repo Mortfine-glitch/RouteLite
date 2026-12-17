@@ -335,8 +335,9 @@ local function WorldRefresh(a)
       if not world.f or world.f:GetParent() ~= canvas then
         world.f = world.f or CreateFrame("Frame", "GoldFarmCalcRouteMap", canvas)
         world.f:SetParent(canvas); world.f:SetAllPoints(canvas)
-        if world.f.SetFrameLevel and canvas.GetFrameLevel then world.f:SetFrameLevel((canvas:GetFrameLevel() or 1) + 19) end
+        GF.MapLayerTop(world.f, canvas, true)
       end
+      GF.MapLayerTop(world.f, canvas)
       world.f:Show()
       local cw, ch = canvas:GetWidth() or 0, canvas:GetHeight() or 0
       local sc = (canvas.GetScale and canvas:GetScale()) or 1
@@ -474,14 +475,60 @@ function GF.RouteDrawPreview(f, z, w, h)
   return nl
 end
 
+-- the loop of the zone picked on the Routes page, drawn on the world map before you start it: while the menu is open,
+-- and after Show on map until the map closes
+local preview
+function GF.RoutePreview(z, sticky)
+  if not z then preview = nil; return end
+  local pts = {}
+  for i, s in ipairs(z.spots or {}) do pts[i] = { s.x, s.y, s.types[1] } end
+  preview = { map = z.map, pts = pts, at = 0, sticky = sticky or (preview and preview.map == z.map and preview.sticky) }
+end
+function GF.RoutePreviewed() return preview end
+local function WorldRoute()
+  local a = GF.RouteActive()
+  if a then return a end
+  if not preview then return nil end
+  local menu = GF.MenuFrame and GF.MenuFrame()
+  if preview.sticky or (menu and menu:IsShown() and GF.MenuPage and GF.MenuPage() == "routes") then return preview end
+end
+
+local hooked
 function GF.RouteDrawRefresh()
   local a = GF.RouteActive()
   pcall(MiniRefresh, a)
-  pcall(WorldRefresh, a)
+  pcall(WorldRefresh, WorldRoute())
+  local wm = rawget(_G, "WorldMapFrame")
+  if not hooked and type(wm) == "table" and wm.HookScript then
+    hooked = true
+    wm:HookScript("OnHide", function() if preview then preview.sticky = nil end end)
+  end
+end
+
+-- /gfc route debug: what the world map drawing sees (for Leatrix Maps and other map addons)
+function GF.RouteDebug()
+  local P = GF.Print
+  local wm = rawget(_G, "WorldMapFrame")
+  local a, w = GF.RouteActive(), WorldRoute()
+  P(("Route: active %s, preview %s, drawn on the map: %s (map %s, %d spots)."):format(a and GF.WhereZoneName(a.map) or "no",
+    preview and GF.WhereZoneName(preview.map) or "no", w and (w == a and "the route" or "the preview") or "nothing", w and w.map or "-", w and #w.pts or 0))
+  P(("Options: on the world map %s, on the minimap %s."):format(tostring(Opt().onMap), tostring(Opt().onMini)))
+  if type(wm) ~= "table" then P("WorldMapFrame: missing."); return end
+  local canvas = (wm.GetCanvas and wm:GetCanvas()) or (wm.ScrollContainer and wm.ScrollContainer.Child)
+  P(("WorldMapFrame: shown %s, map %s, canvas %s %sx%s scale %s, lines %s."):format(tostring(wm:IsShown()), tostring(wm.GetMapID and wm:GetMapID()),
+    canvas and "found" or "MISSING", canvas and math.floor(canvas:GetWidth() or 0) or "-", canvas and math.floor(canvas:GetHeight() or 0) or "-",
+    canvas and canvas.GetScale and ("%.2f"):format(canvas:GetScale()) or "-", (canvas and canvas.CreateLine) and "yes" or "no (dots)"))
+  local nl, nd = 0, 0
+  for _, l in ipairs(world.lines) do if l:IsShown() then nl = nl + 1 end end
+  for _, d in ipairs(world.dots) do if d:IsShown() then nd = nd + 1 end end
+  P(("Drawn on the map: %d lines, %d rings%s."):format(nl, nd, world.f and (", layer " .. tostring(world.f:IsShown() and "shown" or "hidden") ..
+    ", level " .. tostring(world.f.GetFrameLevel and world.f:GetFrameLevel())) or ", no layer yet"))
 end
 function GF.RouteDrawn() return mini, world end
 
-function GF.RouteShowMap(map)
+function GF.RouteShowMap(map, kind)
+  local a = GF.RouteActive()
+  if map and not (a and a.map == map) then GF.RoutePreview(GF.RouteZone(map, kind, true), true) end
   local wm = rawget(_G, "WorldMapFrame")
   if type(wm) ~= "table" then return end
   if not wm:IsShown() then if ToggleWorldMap then pcall(ToggleWorldMap) else wm:Show() end end
@@ -498,6 +545,7 @@ function GF.RouteCommand(arg)
     GF.Print(("%s skill set to %s for the routes."):format(kind == "h" and "Herbalism" or "Mining", n))
   elseif arg == "stop" then GF.RouteStop(); GF.Print("Route stopped.")
   elseif arg == "skip" or arg == "next" then GF.RouteNext()
+  elseif arg == "debug" then GF.RouteDebug()
   else GF.MenuToggle("routes") end
 end
 
@@ -508,6 +556,6 @@ do
     if acc < 0.05 then return end
     acc = 0
     if GF.RouteActive() then pcall(GF.RouteTick); GF.RouteDrawRefresh()
-    elseif (mini.f and mini.f:IsShown()) or (world.f and world.f:IsShown()) then GF.RouteDrawRefresh() end
+    elseif preview or (mini.f and mini.f:IsShown()) or (world.f and world.f:IsShown()) then GF.RouteDrawRefresh() end
   end)
 end

@@ -445,8 +445,9 @@ local function WorldRefresh(t, pts, row)
       if not world or world:GetParent() ~= canvas then
         world = world or CreateFrame("Frame", "GoldFarmCalcMapPins", canvas)
         world:SetParent(canvas); world:SetAllPoints(canvas)
-        if world.SetFrameLevel and canvas.GetFrameLevel then world:SetFrameLevel((canvas:GetFrameLevel() or 1) + 20) end
+        GF.MapLayerTop(world, canvas, true)
       end
+      GF.MapLayerTop(world, canvas)
       world:Show()
       local cw, ch = canvas:GetWidth() or 0, canvas:GetHeight() or 0
       local size = 16 / ((canvas.GetScale and canvas:GetScale()) or 1)
@@ -471,6 +472,30 @@ function GF.WherePinsRefresh()
   WorldRefresh(t, pts or {}, row)
 end
 function GF.WherePinFrames() return miniPins, worldPins end
+
+-- /gfc where debug: what the spawn pins see (for Leatrix Maps and other map addons)
+function GF.WhereDebug()
+  local P = GF.Print
+  local t, pts = TargetPoints()
+  P(("Target: %s%s, %d spawn points."):format(t and (GF.WhereMobName and GF.WhereMobName(t.mob) or tostring(t.mob)) or "none (pick a row, then Show spawns)",
+    t and (" in " .. tostring(GF.WhereZoneName(t.map)) .. " (map " .. t.map .. ")") or "", pts and #pts or 0))
+  P(("Options: pins on the world map %s, on the minimap %s."):format(tostring(Opt().mapPins), tostring(Opt().miniPins)))
+  local wm = rawget(_G, "WorldMapFrame")
+  if type(wm) ~= "table" then P("WorldMapFrame: missing."); return end
+  local canvas = (wm.GetCanvas and wm:GetCanvas()) or (wm.ScrollContainer and wm.ScrollContainer.Child)
+  local top = 0
+  if canvas then
+    local ok, kids = pcall(function() return { canvas:GetChildren() } end)
+    for _, c in ipairs(ok and kids or {}) do if c ~= world and c.GetFrameLevel then top = math.max(top, c:GetFrameLevel() or 0) end end
+  end
+  P(("WorldMapFrame: shown %s, map %s, canvas %s %sx%s, top map frame level %d."):format(tostring(wm:IsShown()), tostring(wm.GetMapID and wm:GetMapID()),
+    canvas and "found" or "MISSING", canvas and math.floor(canvas:GetWidth() or 0) or "-", canvas and math.floor(canvas:GetHeight() or 0) or "-", top))
+  local nw, nm = 0, 0
+  for _, p in ipairs(worldPins) do if p:IsShown() then nw = nw + 1 end end
+  for _, p in ipairs(miniPins) do if p:IsShown() then nm = nm + 1 end end
+  P(("Pins shown: %d on the map%s, %d on the minimap."):format(nw, world and (" (layer " .. (world:IsShown() and "shown" or "hidden") ..
+    ", level " .. tostring(world:GetFrameLevel()) .. ")") or " (no layer yet)", nm))
+end
 
 -- open the world map on the target's zone
 function GF.WhereOpenMap(row)

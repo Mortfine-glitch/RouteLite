@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.4.0
+Gold Farm & Calculator 1.4.1
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -96,6 +96,9 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.4.1
+    Spawn pins and routes now show on the world map: they were drawn under the map's own tiles. Show on map
+    previews a route's loop before you start it. /gfc where debug and /gfc route debug say what the map sees.
   New in 1.4.0
     Routes: herb and ore loops for every zone, ranked by gold an hour at your skill, with lap times on foot and at
     30, 40, 60 and 100% speed. Start one and the loop is drawn on the world map and the minimap, a waypoint points

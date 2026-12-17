@@ -137,7 +137,7 @@ local function Table(parent, y, cols, width)
     row.btn:SetScript("OnLeave", function() if t.onEnter and GameTooltip then GameTooltip:Hide() end end)
     t.rows[r] = row
   end
-  t.foot = Text(parent, 0, y - 22 - ROWS * 15, 300, "GameFontHighlightSmall")
+  t.foot = Text(parent, 0, y - 22 - ROWS * 15, math.min(300, TW - 52), "GameFontHighlightSmall")
   t.prev = Button(parent, "<", TW - 46, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
   t.next = Button(parent, ">", TW - 20, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
   -- data: list of { cells = {...}, lit = bool }
@@ -591,9 +591,10 @@ BUILD.routes = function(p)
     p.Refresh() end, { "Route", "Draws the loop on the world map and the minimap, sets the waypoint on the next spot, and the bar counts the spots." })
   p.show = Button(p, "Show on map", 100, by, 96, 20, function()
     local a = GF.RouteActive()
-    GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map)) end)
+    GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map), GF.RouteOpt().kind) end)
   p.legend = Text(p, 204, by - 4, 190, "GameFontHighlightSmall")
-  p.legend:SetText("|cff7fd0ff●|r ore  |cff40ff40●|r herb  |cff9d9d9dhover a zone: times|r")
+  local ring = "|TInterface\\AddOns\\GoldFarmCalc\\Media\\Ring:12:12:0:0:32:32:0:32:0:32:%d:%d:%d|t"
+  p.legend:SetText(ring:format(127, 208, 255) .. " ore  " .. ring:format(64, 255, 64) .. " herb  |cff9d9d9dhover a zone: times|r")
   p.t.onClick = function(d) p.sel = d.z; p.Draw() end
   p.t.onEnter = function(d, btn)
     if not GameTooltip then return end
@@ -621,7 +622,7 @@ BUILD.routes = function(p)
       local t = GF.RouteLapTime(z.len, z.nodes, o.speed)
       data[#data + 1] = { z = z, lit = (p.sel == z), cells = { GF.FarmShort(z.zone, 16), tostring(z.count), GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, o.speed)) } }
     end
-    p.t:Set(data, (sm or sh) and "" or "Skill not found: every spot counts (/gfc route skill mining 150)")
+    p.t:Set(data, (sm or sh) and "" or "No skill found: all spots count")
     local a = GF.RouteActive()
     local z = p.sel
     if z then
@@ -631,6 +632,7 @@ BUILD.routes = function(p)
       local pw, ph = 150, math.floor(150 * h / w + 0.5)
       p.map:SetSize(pw, ph)
       GF.RouteDrawPreview(p.map, z, pw, ph)
+      if not a then GF.RoutePreview(z) end
       p.mapTitle:ClearAllPoints(); p.mapTitle:SetPoint("TOPLEFT", p.map, "BOTTOMLEFT", 0, -3)
       p.mapTitle:SetText(("|cffffd100%s|r |cff9d9d9d· %d spots|r"):format(z.zone, z.count))
       p.map:Show()
