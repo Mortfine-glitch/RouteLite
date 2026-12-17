@@ -5,13 +5,15 @@
 --   /gfc calc [sum]            the calculator, or a sum answered in chat; /calc does the same
 --   /gfc skin [auto|gold|alliance|blue|minimal|undead|moonwood|magma]
 --   /gfc size [farm|calc] N    a window's size in percent (60-160); /gfc size reset
+--   /gfc minimap               hides or shows the gold coin on the minimap
 local _, GF = ...
 
 local function Help()
   local P = GF.Print
   P("Gold Farm & Calculator " .. GF.Version() .. ". " .. (GF.Auctionator() and "Auctionator found: auction prices are on."
     or "Auctionator not found: items are valued at vendor prices."))
-  print("  /gfc farm  the farm bar (click it for the full window)   /gfc farm full  the window")
+  print("  Minimap coin: left-click farm and gold, right-click calculator.   /gfc minimap  hide or show it")
+  print("  /gfc farm  the farm bar (click it to drop the window down)   /gfc farm full  bar and window")
   print("  /gfc farm start | pause | new | report | prices ah | prices vendor")
   print("  /gfc calc  the calculator   /calc 12*(3+4)  a sum in chat")
   print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
@@ -43,6 +45,7 @@ function GF.Command(msg)
     if GF.ThemeSet(name) then GF.Print("Skin: " .. name .. ".")
     else GF.Print("/gfc skin " .. table.concat(GF.SKINS, "|")) end
   elseif cmd == "size" then SizeCommand(rest:lower())
+  elseif cmd == "minimap" or cmd == "icon" then GF.MinimapToggle()
   else Help() end
 end
 
@@ -59,6 +62,7 @@ ev:SetScript("OnEvent", function(self, e, name)
     if name == "Auctionator" then GF.AuctionatorHook() end
   elseif e == "PLAYER_LOGIN" then
     GF.AuctionatorHook()
+    if GF.MinimapSetup then GF.MinimapSetup() end
     if GF.DB().barShown and GF.FarmToggle and not (GF.FarmBar and GF.FarmBar() and GF.FarmBar():IsShown()) then
       GF.FarmToggle()
     end

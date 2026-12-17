@@ -301,9 +301,11 @@ function GF.SetWindowScale(key, s, keep)
   return true
 end
 
-function GF.AddResizeGrip(win, key)
+-- target: the frame the grip sizes (the window itself, or the bar its window hangs from)
+function GF.AddResizeGrip(win, key, target)
   if not win or win._gfGrip then return end
-  scaled[key] = win
+  target = target or win
+  scaled[key] = target
   local g = CreateFrame("Button", nil, win)
   g:SetSize(14, 14)
   g:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -1, 1)
@@ -317,7 +319,7 @@ function GF.AddResizeGrip(win, key)
   g:SetScript("OnMouseDown", function(self)
     if not (GetCursorPosition and UIParent.GetEffectiveScale) then return end
     local x = GetCursorPosition()
-    dragging = { x = x / UIParent:GetEffectiveScale(), start = GF.WindowScale(key), width = win:GetWidth() }
+    dragging = { x = x / UIParent:GetEffectiveScale(), start = GF.WindowScale(key), width = target:GetWidth() }
     self:SetScript("OnUpdate", function()
       if not dragging then return end
       local cx = GetCursorPosition() / UIParent:GetEffectiveScale()
@@ -329,7 +331,7 @@ function GF.AddResizeGrip(win, key)
   g:SetScript("OnDoubleClick", function() GF.SetWindowScale(key, 1, true) end)
   GF.AddTooltip(g, "Resize", "Drag to make this window bigger or smaller. Double-click: normal size.")
   win._gfGrip = g
-  if win.SetScale then win:SetScale(GF.WindowScale(key)) end
+  if target.SetScale then target:SetScale(GF.WindowScale(key)) end
   return g
 end
 

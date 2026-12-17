@@ -14,6 +14,8 @@ L.execute(open(WOW).read())
 L.execute("""
 if _VERSION == 'Lua 5.1' then table.unpack = table.unpack or unpack end
 UISpecialFrames = {}
+Minimap = CreateFrame("Frame", "Minimap"); Minimap:SetWidth(140)
+CURSOR_X, CURSOR_Y = 500, 400
 -- items the game knows: name, link, quality, ..., sell price (11th)
 ITEMS = {
   [2589] = { "Linen Cloth", "|cffffffff|Hitem:2589::::::::|h[Linen Cloth]|h|r", 1, 10 },
@@ -102,7 +104,10 @@ ok("the session runs", lua("GF.FarmRunning()") == True)
 fire("CHAT_MSG_LOOT", "You receive loot: |cffffffff|Hitem:4306::::::::|h[Silk Cloth]|h|rx5.")
 ok("chat loot counted at the vendor price (5 x 1s50c)", lua("GF.FarmDB().s.items") == 750, lua("GF.FarmDB().s.items"))
 run("GF.FarmCommand('full')")
-ok("/gfc farm full opens the window", lua("GoldFarmCalcFarm:IsShown()") == True)
+ok("/gfc farm full opens the bar with the window under it", lua("GoldFarmCalcFarm:IsShown() and GoldFarmCalcBar:IsShown()") == True)
+ok("   the window hangs from the bar: one piece", lua("GoldFarmCalcFarm:GetParent() == GoldFarmCalcBar and GoldFarmCalcFarm._pt[1] == 'TOPLEFT' and GoldFarmCalcFarm._pt[2] == GoldFarmCalcBar and GoldFarmCalcFarm._pt[3] == 'BOTTOMLEFT'") == True)
+ok("   same width as the bar", lua("GoldFarmCalcFarm:GetWidth() == GoldFarmCalcBar:GetWidth()") == True, lua("GoldFarmCalcFarm:GetWidth()"))
+ok("   no second title bar (Start/New/x live on the bar)", lua("GoldFarmCalcFarm.startBtn == nil and GoldFarmCalcFarm.closeX == nil and GoldFarmCalcFarm.title == nil") == True)
 st = clean(lua("GoldFarmCalcFarm.status:GetText()"))
 ok("the window says Auctionator is missing", "Auctionator not found" in st, st)
 top = clean(lua("GoldFarmCalcFarm.top[1].value:GetText()"))
@@ -161,17 +166,43 @@ lines = {l[1]: clean(l[3]) for l in [lua("GF.FarmLines()")[i] for i in range(1, 
 ok("the window shows its own amounts (coin looted 23s 45c, not your purse)", lines["cash"] == "23s 45c", lines["cash"])
 
 print("\n=== THE BAR ===")
-run("GF.FarmCommand('')")
-ok("/gfc farm shows the bar", lua("GoldFarmCalcBar:IsShown()") == True)
+def click_bar():
+    run("GoldFarmCalcBar._s.OnClick(GoldFarmCalcBar)")
 bt = clean(lua("GoldFarmCalcBar.text:GetText()"))
 ok("the bar: gold per hour, total, kills, time", "/h" in bt and "kills" in bt, bt)
+ok("   its arrow points down while the window is open", clean(lua("GoldFarmCalcBar.chev:GetText()")) == "v")
+click_bar()
+ok("a click on the bar folds the window up", lua("GoldFarmCalcFarm:IsShown()") == False and lua("GoldFarmCalcBar:IsShown()") == True)
+ok("   arrow back to >", clean(lua("GoldFarmCalcBar.chev:GetText()")) == ">")
+click_bar()
+ok("another click drops it down again", lua("GoldFarmCalcFarm:IsShown()") == True and lua("GoldFarmCalcDB.farmOpen") == True)
 ok("   remembered for the next login", lua("GoldFarmCalcDB.barShown") == True)
 run("GoldFarmCalcBar:Hide()"); fire("PLAYER_LOGIN")
-ok("   and back after a reload", lua("GoldFarmCalcBar:IsShown()") == True)
+ok("   and back after a reload, window open", lua("GoldFarmCalcBar:IsShown() and GoldFarmCalcFarm:IsShown()") == True)
+run("GoldFarmCalcFarm._gfGrip._s.OnDoubleClick()")
+run("GF.SetWindowScale('farm', 1.3)")
+ok("the window's corner grip sizes the bar and the window together", lua("GoldFarmCalcBar:GetScale()") == 1.3)
+run("GF.SetWindowScale('farm', 1)")
 run("GoldFarmCalcBar.closeBtn._s.OnClick(GoldFarmCalcBar.closeBtn)")
-ok("its x closes it for good", lua("GoldFarmCalcBar:IsShown()") == False and lua("GoldFarmCalcDB.barShown") is None)
+ok("the bar's x closes both for good", lua("GoldFarmCalcBar:IsShown()") == False and lua("GoldFarmCalcDB.barShown") is None)
 run("GF.FarmCommand('pause')")
 ok("pause stops the clock", lua("GF.FarmRunning()") == False)
+
+print("\n=== MINIMAP BUTTON ===")
+ok("a gold coin on the minimap", lua("GoldFarmCalcMinimapButton ~= nil and GoldFarmCalcMinimapButton:IsShown()") == True
+   and "Coin" in lua("GoldFarmCalcMinimapButton.icon._tex"), lua("GoldFarmCalcMinimapButton.icon._tex"))
+run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
+ok("left-click: the bar with its window", lua("GoldFarmCalcBar:IsShown() and GoldFarmCalcFarm:IsShown()") == True)
+run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
+ok("   again: both close", lua("GoldFarmCalcBar:IsShown()") == False)
+run("GoldFarmCalcCalculator:Hide(); GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'RightButton')")
+ok("right-click: the calculator", lua("GoldFarmCalcCalculator:IsShown()") == True)
+ok("dragging: the angle follows the cursor (right of centre = 0, above = 90)",
+   lua("GF.MinimapAngleAt(600, 400, 500, 400)") == 0 and lua("GF.MinimapAngleAt(500, 500, 500, 400)") == 90)
+run("SlashCmdList.GOLDFARMCALC('minimap')")
+ok("/gfc minimap hides it, and it stays hidden", lua("GoldFarmCalcMinimapButton:IsShown()") == False and lua("GoldFarmCalcDB.minimapHidden") == True)
+run("SlashCmdList.GOLDFARMCALC('minimap')")
+ok("   and shows it again", lua("GoldFarmCalcMinimapButton:IsShown()") == True)
 
 print("\n=== SKINS, SIZES, HELP ===")
 run("SlashCmdList.GOLDFARMCALC('skin blue')")

@@ -10,4 +10,5 @@ UI.lua
 Prices.lua
 Calc.lua
 Farm.lua
+Minimap.lua
 Core.lua

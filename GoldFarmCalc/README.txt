@@ -7,10 +7,15 @@ Install
   Close the game. Unzip into Interface\AddOns\ so you get Interface\AddOns\GoldFarmCalc\GoldFarmCalc.toc.
   Auctionator is optional but recommended: with it, the loot you farm is valued at auction prices.
 
+Minimap button
+  A gold coin on the edge of the minimap. Left-click: farm and gold. Right-click: the calculator.
+  Drag it around the minimap; /gfc minimap hides or shows it.
+
 Farm and gold
-  /gfc farm         the farm bar: gold per hour, gold earned, kills and time, with Start/Pause and New session.
-                    Hover it for the details, click it for the full window, drag it to move it.
-  /gfc farm full    the full window: session time, zone, mobs killed, items looted, coin looted, quest gold, item
+  /gfc farm         the farm bar: gold per hour, gold earned, kills and time, with Start/Pause, New session and x.
+                    Click the bar and the full window drops down under it (click again to fold it up); drag the
+                    bar to move both, the grip in the window's corner sizes both. Hover the folded bar for a summary.
+  /gfc farm full    the bar with its window open: session time, zone, mobs killed, items looted, coin looted, quest gold, item
                     value by quality, total, gold per hour, XP per hour and time to level, instances this hour (5)
                     and today (30), and your best loot.
   /gfc farm start | pause | new | report

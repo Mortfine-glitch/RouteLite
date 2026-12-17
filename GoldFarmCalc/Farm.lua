@@ -12,7 +12,7 @@ local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.G
 local HOUR, DAY = 3600, 86400
 local PER_HOUR, PER_DAY = 5, 30
 local TOP = 8
-local W = 300
+local W = 340          -- the bar and the window that drops down under it share this width
 
 local function Now() return (time or os.time)() end
 
@@ -495,7 +495,6 @@ function Refresh()
       r.label:SetText(i == 1 and "|cff9d9d9dNothing looted yet.|r" or ""); r.value:SetText("")
     end
   end
-  frame.startBtn:SetText(GF.FarmRunning() and "Pause" or (GF.FarmElapsed() > 0 and "Resume" or "Start"))
   frame.priceBtn:SetText(PricesText())
   frame.status:SetText(StatusText())
 end
@@ -516,28 +515,17 @@ local TIPS = {
   price = { "How items are valued", "Auction house, else vendor: Auctionator's price from your last scans, or what a vendor pays when Auctionator has none (or is not installed) (grey items always go to a vendor). Vendor only: what a vendor pays. Click to switch." },
 }
 
+-- The full window drops down from the bar: one piece, the bar is its title. It is a child of the bar, so it moves,
+-- sizes and hides with it. The bar keeps Start/Pause, New session and the x.
+local bar
 local function Build()
-  frame = CreateFrame("Frame", "GoldFarmCalcFarm", UIParent, "BackdropTemplate")
-  frame:SetFrameStrata("DIALOG")
+  frame = CreateFrame("Frame", "GoldFarmCalcFarm", bar, "BackdropTemplate")
+  frame:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, 1)
   if GF.Style then GF.Style(frame, 0.95) end
-
-  frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  frame.title:SetPoint("TOPLEFT", 10, -8); frame.title:SetWidth(110); frame.title:SetJustifyH("LEFT"); frame.title:SetWordWrap(false)
-  frame.title:SetText("Farm and gold")
-
-  frame.startBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.startBtn:SetSize(66, 18); frame.startBtn:SetPoint("TOPRIGHT", -94, -5); frame.startBtn:SetText("Start")
-  frame.startBtn:SetScript("OnClick", function() if GF.FarmRunning() then GF.FarmPause() else GF.FarmStart() end end)
-  frame.newBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  frame.newBtn:SetSize(64, 18); frame.newBtn:SetPoint("TOPRIGHT", -26, -5); frame.newBtn:SetText("New")
-  frame.newBtn:SetScript("OnClick", function() GF.FarmNew() end)
-  if GF.AddTooltip then
-    GF.AddTooltip(frame.startBtn, TIPS.start[1], TIPS.start[2])
-    GF.AddTooltip(frame.newBtn, TIPS.new[1], TIPS.new[2])
-  end
+  frame:EnableMouse(true)
 
   frame.rows = {}
-  local y = -30
+  local y = -8
   for i = 1, #ROWS do
     frame.rows[i] = Line(y)
     y = y - 14
@@ -572,23 +560,29 @@ local function Build()
     acc = acc + (dt or 0)
     if acc >= 1 then acc = 0; GF.FarmRetryPending(); Refresh() end
   end)
-  if GF.PanelBind then GF.PanelBind("farm", frame) end
+  if GF.AddResizeGrip then GF.AddResizeGrip(frame, "farm", bar) end
   frame:Hide()
 end
 
 function GF.FarmFrame() return frame end
 
--- the full window (0.57.2: opened from the bar, or /gfc farm full)
-function GF.FarmWindowToggle()
+local BuildBar, BarRefresh
+-- the full window, dropped down under the bar (a click on the bar, or /gfc farm full); it stays open after a reload
+function GF.FarmWindowToggle(open)
+  if not bar then BuildBar() end
+  if not bar:IsShown() then bar:Show(); GF.DB().barShown = true end
   if not frame then Build() end
-  if frame:IsShown() then frame:Hide() else frame:Show(); Refresh() end
+  if open == nil then open = not frame:IsShown() end
+  if open then frame:Show(); Refresh() else frame:Hide() end
+  GF.DB().farmOpen = open and true or nil
+  if GameTooltip then GameTooltip:Hide() end
+  BarRefresh()
 end
 
 -- ===== The bar (0.57.2, Jacob picked B) =====
 -- One line you leave on screen while farming: gold per hour, gold earned, kills and the time, with pause/resume and
 -- new session buttons. Hover it for the rest; click it for the full window; drag it to move it.
-local bar
-local BAR_W, BAR_H = 360, 24
+local BAR_W, BAR_H = W, 24
 local ICON = {
   play = "Interface\\TimeManager\\PlayButton",
   pause = "Interface\\TimeManager\\PauseButton",
@@ -614,7 +608,7 @@ function GF.FarmNewAsk()
 end
 
 local function BarTip(self)
-  if not GameTooltip then return end
+  if not GameTooltip or (frame and frame:IsShown()) then return end   -- the window is open: it already says all this
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
   GameTooltip:AddLine("Farm and gold")
   local keep = { cash = true, quest = true, items = true, xph = true, zone = true, hour = true, day = true, count = true }
@@ -631,13 +625,14 @@ local function BarTip(self)
     end
   end
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Click: the full window. Drag: move the bar.", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Click: open the full window under the bar. Drag: move it.", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
 
-local function BarRefresh()
+function BarRefresh()
   if not (bar and bar:IsShown()) then return end
   bar.text:SetText(GF.FarmBarText())
+  bar.chev:SetText((frame and frame:IsShown()) and "|cffffd100v|r" or "|cffffd100>|r")
   local running = GF.FarmRunning()
   bar.pauseBtn.icon:SetTexture(running and ICON.pause or ICON.play)
   bar.pauseBtn.tipTitle = running and "Pause" or (GF.FarmElapsed() > 0 and "Resume" or "Start")
@@ -660,7 +655,7 @@ local function SmallButton(icon, title, body, onClick)
   return b
 end
 
-local function BuildBar()
+function BuildBar()
   bar = CreateFrame("Button", "GoldFarmCalcBar", UIParent, "BackdropTemplate")
   bar:SetSize(BAR_W, BAR_H)
   bar:SetFrameStrata("MEDIUM")
@@ -676,6 +671,10 @@ local function BuildBar()
     local p, _, rp, x, y = self:GetPoint()
     if type(p) == "string" then GF.DB().farmBarPos = { p, rp, x, y } end
   end)
+  bar._gfSavePos = function(self)
+    local p, _, rp, x, y = self:GetPoint()
+    if type(p) == "string" then GF.DB().farmBarPos = { p, rp, x, y } end
+  end
   bar:SetScript("OnClick", function(self)
     if self._dragged then self._dragged = nil; return end
     GF.FarmWindowToggle()
@@ -684,7 +683,9 @@ local function BuildBar()
   bar:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
 
   bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  bar.text:SetPoint("LEFT", 8, 0); bar.text:SetWidth(BAR_W - 82); bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
+  bar.chev = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  bar.chev:SetPoint("LEFT", 7, 0); bar.chev:SetWidth(10); bar.chev:SetText(">")
+  bar.text:SetPoint("LEFT", 18, 0); bar.text:SetWidth(BAR_W - 92); bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
 
   bar.closeBtn = SmallButton("Interface\\Buttons\\UI-StopButton", "Close", "The session keeps counting. /gfc farm brings the bar back.",
     function() bar:Hide(); GF.DB().barShown = nil end)
@@ -708,7 +709,12 @@ function GF.FarmBar() return bar end
 -- /gfc farm: the bar (it comes back after a /reload or the next login while it was open)
 function GF.FarmToggle()
   if not bar then BuildBar() end
-  if bar:IsShown() then bar:Hide(); GF.DB().barShown = nil else bar:Show(); GF.DB().barShown = true; BarRefresh() end
+  if bar:IsShown() then bar:Hide(); GF.DB().barShown = nil
+  else
+    bar:Show(); GF.DB().barShown = true
+    if GF.DB().farmOpen then GF.FarmWindowToggle(true) end
+    BarRefresh()
+  end
 end
 
 -- /gfc farm [start|pause|new|prices ah|vendor|report]
