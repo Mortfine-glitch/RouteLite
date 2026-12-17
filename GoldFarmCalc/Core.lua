@@ -1,0 +1,68 @@
+-- Gold Farm & Calculator: the chat commands, and what happens at login.
+--   /gfc                       the commands
+--   /gfc farm                  the farm bar (click it for the full window); /gfc farm full opens the window
+--   /gfc farm start|pause|new|report|prices ah|prices vendor
+--   /gfc calc [sum]            the calculator, or a sum answered in chat; /calc does the same
+--   /gfc skin [auto|gold|alliance|blue|minimal|undead|moonwood|magma]
+--   /gfc size [farm|calc] N    a window's size in percent (60-160); /gfc size reset
+local _, GF = ...
+
+local function Help()
+  local P = GF.Print
+  P("Gold Farm & Calculator " .. GF.Version() .. ". " .. (GF.Auctionator() and "Auctionator found: auction prices are on."
+    or "Auctionator not found: items are valued at vendor prices."))
+  print("  /gfc farm  the farm bar (click it for the full window)   /gfc farm full  the window")
+  print("  /gfc farm start | pause | new | report | prices ah | prices vendor")
+  print("  /gfc calc  the calculator   /calc 12*(3+4)  a sum in chat")
+  print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
+end
+
+local function SizeCommand(arg)
+  if arg == "reset" then
+    GF.SetWindowScale("farm", 1); GF.SetWindowScale("calc", 1)
+    GF.DB().scale = nil
+    GF.Print("Both windows are back to their normal size.")
+    return
+  end
+  local key, n = arg:match("^(%a+)%s+(%d+)$")
+  if key and GF.SetWindowScale(key, tonumber(n) / 100) then
+    GF.Print(("Size of %s: %d%%."):format(key, math.floor(GF.WindowScale(key) * 100 + 0.5)))
+  else
+    GF.Print("Drag the corner grip of a window to resize it (open it first), or: /gfc size farm|calc N (60-160), /gfc size reset.")
+  end
+end
+
+function GF.Command(msg)
+  msg = (msg or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  local cmd, rest = msg:match("^(%S+)%s*(.*)$")
+  cmd = (cmd or ""):lower()
+  if cmd == "farm" or cmd == "gold" then GF.FarmCommand(rest)
+  elseif cmd == "calc" or cmd == "calculator" then GF.CalcCommand(rest)
+  elseif cmd == "skin" or cmd == "theme" then
+    local name = rest:lower()
+    if GF.ThemeSet(name) then GF.Print("Skin: " .. name .. ".")
+    else GF.Print("/gfc skin " .. table.concat(GF.SKINS, "|")) end
+  elseif cmd == "size" then SizeCommand(rest:lower())
+  else Help() end
+end
+
+SLASH_GOLDFARMCALC1 = "/gfc"
+SLASH_GOLDFARMCALC2 = "/goldfarm"
+SlashCmdList.GOLDFARMCALC = function(msg) GF.Command(msg) end
+SLASH_GOLDFARMCALCCALC1 = "/calc"
+SLASH_GOLDFARMCALCCALC2 = "/gfcalc"
+SlashCmdList.GOLDFARMCALCCALC = function(msg) GF.CalcCommand(msg) end
+
+local ev = CreateFrame("Frame")
+ev:SetScript("OnEvent", function(self, e, name)
+  if e == "ADDON_LOADED" then
+    if name == "Auctionator" then GF.AuctionatorHook() end
+  elseif e == "PLAYER_LOGIN" then
+    GF.AuctionatorHook()
+    if GF.DB().barShown and GF.FarmToggle and not (GF.FarmBar and GF.FarmBar() and GF.FarmBar():IsShown()) then
+      GF.FarmToggle()
+    end
+  end
+end)
+ev:RegisterEvent("ADDON_LOADED")
+ev:RegisterEvent("PLAYER_LOGIN")
