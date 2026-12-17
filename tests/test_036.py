@@ -134,8 +134,8 @@ run("IsInInstance = function() return false, 'none' end")
 
 print()
 print("=== THE WINDOW ===")
-run("SlashCmdList.ROUTELITE('farm')")
-ok("/rlite farm opens the window", lua("RouteLiteFarm ~= nil and RouteLiteFarm:IsShown()") == True)
+run("SlashCmdList.ROUTELITE('farm full')")
+ok("/rlite farm full opens the window", lua("RouteLiteFarm ~= nil and RouteLiteFarm:IsShown()") == True)
 texts = [clean(lua("RouteLiteFarm.rows[%d].label._text" % i)) + " = " + clean(lua("RouteLiteFarm.rows[%d].value._text" % i)) for i in range(1, 18)]
 ok("Total shown", any(t.startswith("Total = ") for t in texts), texts)
 ok("Instances this hour shown", any(t.startswith("Instances this hour = 1 of 5") for t in texts), texts)
