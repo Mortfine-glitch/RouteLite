@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: AH Charts
+## Notes: Price charts of every item Auctionator has priced: search, sort, categories and a chart of each item's days. Same look as RouteLite's Market. Needs Auctionator for the prices.
+## Author: Mortfine-glitch
+## Version: 1.0.1
+## OptionalDeps: Auctionator
+## SavedVariables: AHChartsDB
+
+Source.lua
+Chart.lua
