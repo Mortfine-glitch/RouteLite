@@ -22,6 +22,7 @@ local function Opt()
   o.ring = tonumber(o.ring) or 10              -- a spot's ring on the minimap, in pixels (Settings > Bar & minimap)
   if o.onMap == nil then o.onMap = true end     -- where the active route is drawn (Routes page tick boxes)
   if o.onMini == nil then o.onMini = true end
+  if type(o.off) ~= "table" then o.off = {} end  -- ores and herbs left out of routes, by name
   return o
 end
 GF.RouteOpt = Opt
@@ -74,14 +75,47 @@ function GF.RouteZoneYards(map)
   return 3000, 2000
 end
 
--- which node types count: the kind picked (m, h or both) and your skill in it
+-- ===== Which ores and herbs =====
+-- The Routes page's "Ores" / "Herbs" list: tick only the ones you want (only Mithril and Truesilver, say). An ooze
+-- covered vein counts as its plain one. Kept by name in db.routes.off, so it survives a data update.
+function GF.RouteGroupName(i)
+  local t = GF.RouteType(i)
+  return t and (t[1]:gsub("^Ooze Covered ", "")) or nil
+end
+function GF.RouteGroupOn(name) return not Opt().off[name] end
+function GF.RouteSetGroup(name, on)
+  Opt().off[name] = (not on) and true or nil
+  GF.RouteCacheClear()
+end
+-- the groups of a kind, lowest skill first: { { name, kind, skill }, ... }
+function GF.RouteGroups(kind)
+  local out, seen = {}, {}
+  for i, t in ipairs(D().NODETYPE or {}) do
+    local name = GF.RouteGroupName(i)
+    if (kind == "both" or kind == t[2]) and not seen[name] then
+      seen[name] = true
+      out[#out + 1] = { name = name, kind = t[2], skill = t[3] }
+    end
+  end
+  table.sort(out, function(a, b) if a.kind ~= b.kind then return a.kind > b.kind end; if a.skill ~= b.skill then return a.skill < b.skill end; return a.name < b.name end)
+  return out
+end
+-- "all", or how many of the kind's groups are ticked
+function GF.RouteGroupsLabel(kind)
+  local g, on = GF.RouteGroups(kind), 0
+  for _, x in ipairs(g) do if GF.RouteGroupOn(x.name) then on = on + 1 end end
+  return on == #g and "all" or (on .. " of " .. #g), on
+end
+
+-- which node types count: the kind picked (m, h or both), your skill in it, and the ores/herbs ticked
 local function Allowed(kind)
   local ok = {}
   local sm, sh = GF.RouteSkill("m"), GF.RouteSkill("h")
+  local off = Opt().off
   for i, t in ipairs(D().NODETYPE or {}) do
     local k, need = t[2], t[3]
     local skill = (k == "m") and sm or sh
-    if (kind == "both" or kind == k) and (skill == nil or skill >= need) then ok[i] = true end
+    if (kind == "both" or kind == k) and (skill == nil or skill >= need) and not off[GF.RouteGroupName(i)] then ok[i] = true end
   end
   return ok
 end
@@ -135,7 +169,13 @@ end
 -- one zone with the current choice: { map, zone, spots (picked ones), len, nodes (expected a lap), value (copper a lap) }
 local cache, cacheSig = {}, nil
 function GF.RouteCacheClear() cache, cacheSig = {}, nil end
-local function Sig(kind) return kind .. ":" .. tostring(GF.RouteSkill("m")) .. ":" .. tostring(GF.RouteSkill("h")) .. ":" .. tostring(GF.FarmPriceMode and GF.FarmPriceMode()) end
+local function OffSig()
+  local t = {}
+  for k in pairs(Opt().off) do t[#t + 1] = k end
+  table.sort(t)
+  return table.concat(t, ",")
+end
+local function Sig(kind) return OffSig() .. ":" .. kind .. ":" .. tostring(GF.RouteSkill("m")) .. ":" .. tostring(GF.RouteSkill("h")) .. ":" .. tostring(GF.FarmPriceMode and GF.FarmPriceMode()) end
 
 function GF.RouteZone(map, kind, polish)
   kind = kind or Opt().kind
@@ -149,9 +189,11 @@ function GF.RouteZone(map, kind, polish)
     local v, any = 0, 0
     for _, t in ipairs(s.types) do if ok[t] then v = v + TypeValue(t); any = any + 1 end end
     if any > 0 then
+      -- a spot spawns one of its types at a time: only the share you want (and can gather) counts, in gold and in
+      -- time spent gathering; a spot that is rarely what you want still costs the run to it
       picked[#picked + 1] = s
-      nodes = nodes + s.up
-      value = value + s.up * v / any
+      nodes = nodes + s.up * any / #s.types
+      value = value + s.up * v / #s.types
     end
   end
   local w, h = GF.RouteZoneYards(map)

@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.4.1
+Gold Farm & Calculator 1.5.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -49,7 +49,8 @@ Routes (Menu > Routes, or /gfc route): herb and ore loops
   Click a zone to see its loop. Start route: the loop is drawn on the world map and the minimap (cut to its edge,
   spots as hollow rings so the game's Find Minerals / Find Herbs dot shows inside when a node is really there;
   round or square), the game's waypoint points at the next spot, it moves on when you get there, and the farm bar
-  shows Node 7/47 (tick boxes on the Routes page: route on the world map, route on the minimap). /gfc route skip
+  shows Node 7/47 (tick boxes on the Routes page: route on the world map, route on the minimap; the Ores / Herbs
+  button picks which ones count). /gfc route skip
   goes to the next one, /gfc route stop ends it. Spots: every herb and ore node of
   the open world in the CMaNGOS Classic-DB, placed on the maps with QuestieDB (Data/CREDITS.txt).
 
@@ -96,9 +97,11 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
-  New in 1.4.1
-    Spawn pins and routes now show on the world map: they were drawn under the map's own tiles. Show on map
-    previews a route's loop before you start it. /gfc where debug and /gfc route debug say what the map sees.
+  New in 1.5.0
+    Routes: pick which ores or herbs you want (say only Mithril and Truesilver). Zones, loops and gold an hour then
+    count only those: a spot that is only sometimes Mithril counts for that share.
+    Spawn pins and routes now show on the world map: they were drawn under the map's own tiles (and Leatrix Maps'
+    revealed areas). Show on map previews a route before you start it. /gfc where debug and /gfc route debug.
   New in 1.4.0
     Routes: herb and ore loops for every zone, ranked by gold an hour at your skill, with lap times on foot and at
     30, 40, 60 and 100% speed. Start one and the loop is drawn on the world map and the minimap, a waypoint points
