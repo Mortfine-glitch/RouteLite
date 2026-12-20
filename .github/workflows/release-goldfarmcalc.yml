@@ -11,6 +11,15 @@ on:
     branches: [main]
     paths: ["GoldFarmCalc/GoldFarmCalc.toc", ".github/workflows/release-goldfarmcalc.yml"]
   workflow_dispatch:
+    inputs:
+      announce:
+        description: "Post the current version to Discord even if its release is already out"
+        type: boolean
+        default: false
+      notes_from:
+        description: "With announce: also include the notes of the versions since this one (e.g. 1.5.1)"
+        type: string
+        default: ""
 
 permissions:
   contents: write
@@ -29,13 +38,15 @@ jobs:
           echo "V=$V" >> "$GITHUB_ENV"
           echo "TAG=goldfarmcalc-v$V" >> "$GITHUB_ENV"
           if gh release view "goldfarmcalc-v$V" >/dev/null 2>&1; then echo "NEW=no" >> "$GITHUB_ENV"; echo "goldfarmcalc-v$V is already out"; else echo "NEW=yes" >> "$GITHUB_ENV"; fi
+          echo "ANNOUNCE=${{ github.event.inputs.announce == 'true' && 'yes' || 'no' }}" >> "$GITHUB_ENV"
+          echo "FROM=${{ github.event.inputs.notes_from }}" >> "$GITHUB_ENV"
 
       - name: Build the zip
         if: env.NEW == 'yes'
         run: zip -qr "GoldFarmCalc-$V.zip" GoldFarmCalc -x '*__pycache__*'
 
       - name: Release notes from README.txt
-        if: env.NEW == 'yes'
+        if: env.NEW == 'yes' || env.ANNOUNCE == 'yes'
         run: |
           python3 - <<'PY'
           import os, re
@@ -43,12 +54,18 @@ jobs:
           text = open("GoldFarmCalc/README.txt", encoding="utf-8").read()
           m = re.search(r"^  New in %s\s+(.*?)(?=^  New in |\Z)" % re.escape(v), text, re.S | re.M)
           body = re.sub(r"\s+", " ", m.group(1)).strip() if m else "See GoldFarmCalc/README.txt."
+          discord = body
+          frm = os.environ.get("FROM", "").strip()
+          if frm and frm != v:   # announce: the notes of every version from FROM up to V, newest first
+              blocks = re.findall(r"^  New in (\S+)\s+(.*?)(?=^  New in |\Z)", text, re.S | re.M)
+              key = lambda s: tuple(int(x) for x in re.findall(r"\d+", s))
+              discord = "\n".join("**%s:** %s" % (bv, re.sub(r"\s+", " ", bb).strip()) for bv, bb in blocks if key(frm) <= key(bv) <= key(v))
           open("notes.md", "w").write(
               "**Install:** download `GoldFarmCalc-%s.zip` below and unzip it into `Interface\\AddOns\\`. "
               "It does not need RouteLite; Auctionator is optional.\n\n%s\n\n"
               "![Gold Farm & Calculator](https://raw.githubusercontent.com/%s/main/.github/media/goldfarmcalc-preview.png)\n"
               % (v, body, os.environ["GITHUB_REPOSITORY"]))
-          open("discord.txt", "w").write(body[:1500] + ("..." if len(body) > 1500 else ""))
+          open("discord.txt", "w").write(discord[:1700] + ("..." if len(discord) > 1700 else ""))
           PY
 
       - name: Publish the release
@@ -63,7 +80,7 @@ jobs:
       - name: Tell Discord (with the preview image)
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
-        if: env.NEW == 'yes' && env.DISCORD_WEBHOOK != '' && !contains(github.event.head_commit.message, '[no discord]')
+        if: (env.NEW == 'yes' || env.ANNOUNCE == 'yes') && env.DISCORD_WEBHOOK != '' && !contains(github.event.head_commit.message, '[no discord]')
         run: |
           URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
           DL="https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/GoldFarmCalc-$V.zip"
