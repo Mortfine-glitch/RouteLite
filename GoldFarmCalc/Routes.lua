@@ -298,17 +298,14 @@ local function PlayerXY(map)
   local pos = C_Map.GetPlayerMapPosition(map, "player")
   if not pos then return nil end
   local x, y = pos:GetXY()
+  x, y = Readable(x), Readable(y)              -- secret (combat, instances) or unknown: no position, nothing drawn
+  if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
   return x * 100, y * 100
 end
 
 local function Waypoint(a)
   local p = a and a.pts[a.at]
-  if not (p and C_Map and C_Map.SetUserWaypoint and UiMapPoint) then return end
-  local can = not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(a.map)
-  if can then
-    pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(a.map, p[1] / 100, p[2] / 100))
-    if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
-  end
+  if p then GF.SetWaypoint(a.map, p[1] / 100, p[2] / 100) end
 end
 
 function GF.RouteStart(map, kind)
@@ -341,6 +338,7 @@ function GF.RouteStart(map, kind)
 end
 function GF.RouteStop()
   Opt().active = nil
+  GF.ClearWaypoint()
   GF.RouteDrawRefresh()
   if GF.FarmBarRefresh then GF.FarmBarRefresh() end
 end
@@ -454,7 +452,7 @@ local function WorldRefresh(a)
       end
     end
   end
-  if world.f and nl == 0 then world.f:Hide() end
+  if world.f and nl == 0 and nd == 0 then world.f:Hide() end
   for i = nl + 1, #world.lines do world.lines[i]:Hide() end
   for i = nd + 1, #world.dots do world.dots[i]:Hide() end
 end
@@ -508,7 +506,8 @@ local function MiniRefresh(a)
     local zoom = (mm.GetZoom and mm:GetZoom()) or 0
     local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
     local radius = (mm:GetWidth() or 140) / 2
-    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and GetPlayerFacing()) or nil
+    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and Readable(GetPlayerFacing())) or nil
+    if type(facing) ~= "number" then facing = nil end
     local shape = rawget(_G, "GetMinimapShape")
     local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
     local k = (radius * 2) / yards
@@ -588,11 +587,27 @@ local function WorldRoute()
   if preview.sticky or (menu and menu:IsShown() and GF.MenuPage and GF.MenuPage() == "routes") then return preview end
 end
 
+-- a drawing that failed half way must not stay frozen where it was: take the whole layer off instead
+local function Wipe(layer)
+  if layer.f then layer.f:Hide() end
+  for _, l in ipairs(layer.lines) do l:Hide() end
+  for _, d in ipairs(layer.dots) do d:Hide() end
+end
+local lastErr
+local function Safe(fn, layer, arg)
+  local ok, err = pcall(fn, arg)
+  if not ok then
+    pcall(Wipe, layer)
+    lastErr = tostring(err)
+  end
+end
+function GF.RouteLastError() return lastErr end
+
 local hooked
 function GF.RouteDrawRefresh()
   local a = GF.RouteActive()
-  pcall(MiniRefresh, a)
-  pcall(WorldRefresh, WorldRoute())
+  Safe(MiniRefresh, mini, a)
+  Safe(WorldRefresh, world, WorldRoute())
   local wm = rawget(_G, "WorldMapFrame")
   if not hooked and type(wm) == "table" and wm.HookScript then
     hooked = true
@@ -608,6 +623,7 @@ function GF.RouteDebug()
   P(("Route: active %s, preview %s, drawn on the map: %s (map %s, %d spots)."):format(a and GF.WhereZoneName(a.map) or "no",
     preview and GF.WhereZoneName(preview.map) or "no", w and (w == a and "the route" or "the preview") or "nothing", w and w.map or "-", w and #w.pts or 0))
   P(("Options: on the world map %s, on the minimap %s."):format(tostring(Opt().onMap), tostring(Opt().onMini)))
+  if lastErr then P("Last drawing error: " .. lastErr) end
   if type(wm) ~= "table" then P("WorldMapFrame: missing."); return end
   local canvas = (wm.GetCanvas and wm:GetCanvas()) or (wm.ScrollContainer and wm.ScrollContainer.Child)
   P(("WorldMapFrame: shown %s, map %s, canvas %s %sx%s scale %s, lines %s."):format(tostring(wm:IsShown()), tostring(wm.GetMapID and wm:GetMapID()),

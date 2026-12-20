@@ -223,6 +223,7 @@ function GF.WhereShow(row)
 end
 function GF.WhereClear()
   Opt().target = nil
+  if not GF.RouteActive or not GF.RouteActive() then GF.ClearWaypoint() end
   GF.WherePinsRefresh(true)
   if GF.FarmBarRefresh then GF.FarmBarRefresh() end
 end
@@ -234,6 +235,8 @@ local function PlayerXY(map)
   local pos = C_Map.GetPlayerMapPosition(map, "player")
   if not pos then return nil end
   local x, y = pos:GetXY()
+  x, y = Readable(x), Readable(y)              -- secret (combat, instances) or unknown: no position, nothing drawn
+  if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
   return x * 100, y * 100
 end
 
@@ -259,13 +262,7 @@ function GF.WhereWaypoint(row)
   if not row then return nil end
   local s = GF.WhereBestSpawn(row.mob, row.map)
   if not s then return nil end
-  if C_Map and C_Map.SetUserWaypoint and UiMapPoint then
-    local can = not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(row.map)
-    if can then
-      pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(row.map, s.x / 100, s.y / 100))
-      if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
-    end
-  end
+  GF.SetWaypoint(row.map, s.x / 100, s.y / 100)
   if GF.Print then GF.Print(("Waypoint: %s, %s (%d, %d)."):format(GF.WhereMobName(row.mob), GF.WhereZoneName(row.map), math.floor(s.x), math.floor(s.y))) end
   return s
 end
@@ -424,7 +421,8 @@ local function MiniRefresh(t, pts, row)
     local zoom = (mm.GetZoom and mm:GetZoom()) or 0
     local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
     local radius = (mm:GetWidth() or 140) / 2
-    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and GetPlayerFacing()) or nil
+    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and Readable(GetPlayerFacing())) or nil
+    if type(facing) ~= "number" then facing = nil end
     local shape = rawget(_G, "GetMinimapShape")
     local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
     for _, s in ipairs(pts) do
@@ -479,10 +477,16 @@ local function WorldRefresh(t, pts, row)
   for i = n + 1, #worldPins do worldPins[i]:Hide() end
 end
 
+-- a refresh that fails half way takes its pins off rather than leaving them frozen
+local function WipePins(layer, pins)
+  if layer then layer:Hide() end
+  for _, p in ipairs(pins) do p:Hide() end
+end
 function GF.WherePinsRefresh()
-  local t, pts, row = TargetPoints()
-  MiniRefresh(t, pts or {}, row)
-  WorldRefresh(t, pts or {}, row)
+  local okT, t, pts, row = pcall(TargetPoints)
+  if not okT then t, pts, row = nil, nil, nil end
+  if not pcall(MiniRefresh, t, pts or {}, row) then pcall(WipePins, mini, miniPins) end
+  if not pcall(WorldRefresh, t, pts or {}, row) then pcall(WipePins, world, worldPins) end
 end
 function GF.WherePinFrames() return miniPins, worldPins end
 
