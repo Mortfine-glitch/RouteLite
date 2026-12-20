@@ -424,3 +424,33 @@ function GF.MapLayerTop(layer, canvas, force)
   local want = math.min(top + 10, 9000)
   if (layer:GetFrameLevel() or 0) < want - 10 or (layer:GetFrameLevel() or 0) > want then layer:SetFrameLevel(want) end
 end
+
+-- The game's map pin (user waypoint) that routes and Where to farm set. It stays on the map and the minimap until it
+-- is cleared, so we remember the one we put and take it off when the route stops or the pins are cleared, but only
+-- if it is still ours (the player may have set their own since).
+local ourPin
+function GF.SetWaypoint(map, x, y)
+  if not (C_Map and C_Map.SetUserWaypoint and UiMapPoint and map and x and y) then return false end
+  if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map) then return false end
+  local ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(map, x, y))
+  if not ok then return false end
+  ourPin = { map = map, x = x, y = y }
+  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
+  return true
+end
+function GF.ClearWaypoint()
+  if not ourPin then return end
+  local pin = ourPin
+  ourPin = nil
+  if not (C_Map and C_Map.ClearUserWaypoint) then return end
+  local cur = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
+  if cur and cur.position then
+    local okX, cx, cy = pcall(function()
+      if cur.position.GetXY then return cur.position:GetXY() end
+      return cur.position.x, cur.position.y
+    end)
+    if cur.uiMapID ~= pin.map or not okX or type(cx) ~= "number" or math.abs(cx - pin.x) > 0.001 or math.abs(cy - pin.y) > 0.001 then return end
+  elseif C_Map.HasUserWaypoint and not C_Map.HasUserWaypoint() then return end
+  pcall(C_Map.ClearUserWaypoint)
+  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, false) end
+end
