@@ -270,7 +270,7 @@ ok("a Menu button instead of the price switch", lua("GoldFarmCalcFarm.menuBtn ~=
 print("\n=== THE MENU ===")
 run("GoldFarmCalcFarm.menuBtn._s.OnClick(GoldFarmCalcFarm.menuBtn)")
 ok("Menu opens the Gold Farm menu", lua("GoldFarmCalcMenu ~= nil and GoldFarmCalcMenu:IsShown()") == True)
-for key in ["session", "zones", "sessions", "chart", "loot", "prices", "look", "bar", "xp"]:
+for key in ["session", "zones", "sessions", "chart", "loot", "prices", "look", "bar", "xp", "charts"]:
     try:
         run("GF.MenuToggle(%s)" % q(key))
         good = lua("GF.MenuPage()") == key and lua("GF.MenuPageFrame(%s):IsShown()" % q(key)) == True
@@ -317,6 +317,10 @@ run("GF.MenuToggle('sessions')")
 ok("Sessions page lists them, newest first", clean(lua("GF.MenuPageFrame('sessions').t.rows[1].cells[2]:GetText()")) == "Thunder Bluff")
 run("GF.MenuToggle('loot')")
 ok("Loot page shows the silk cloth", "Silk Cloth" in clean(lua("GF.MenuPageFrame('loot').t.rows[1].cells[1]:GetText()")))
+run("GF.MenuPageFrame('loot').t.rows[1].btn._s.OnClick(GF.MenuPageFrame('loot').t.rows[1].btn)")
+ok("   a click on it opens its price chart (1.6.0)", lua("GoldFarmCalcChartsWindow ~= nil and GoldFarmCalcChartsWindow:IsShown()") == True)
+run("GF.Charts.Toggle()")
+ok("   Toggle closes the charts again", lua("GoldFarmCalcChartsWindow:IsShown()") == False)
 run("GF.MenuPageFrame('chart').mode = 'sessions'; GF.MenuToggle('chart')")
 ok("Chart by session draws a column per session", lua("GF.MenuPageFrame('chart').cols[1]:IsShown() and GF.MenuPageFrame('chart').cols[2]:IsShown()") == True)
 run("GF.MenuToggle('prices'); GF.MenuPageFrame('prices').nplus._s.OnClick(GF.MenuPageFrame('prices').nplus)")
@@ -391,6 +395,10 @@ ok("   a click searches that item and closes the list", lua(pg + ".item") == 433
 ok("search fills the table", "Twilight" in clean(lua(pg + ".t.rows[1].cells[1]:GetText()")) or lua(pg + ".rows[1] ~= nil") == True, clean(lua(pg + ".t.rows[1].cells[1]:GetText()")))
 ok("   the item and its price at the top", "Mageweave Cloth" in clean(lua(pg + ".info:GetText()")), clean(lua(pg + ".info:GetText()")))
 ok("   the first row is picked", lua(pg + ".sel == " + pg + ".rows[1]") == True)
+run(pg + ".chart._s.OnClick(" + pg + ".chart)")
+ok("Chart button opens the price charts on the searched item (1.6.0)", lua("GoldFarmCalcChartsWindow ~= nil and GoldFarmCalcChartsWindow:IsShown()") == True
+   and lua("select(2, GF.Charts.Open()).sel") == 4338)
+run("GoldFarmCalcChartsWindow:Hide()")
 run(pg + ".t.rows[2].btn._s.OnClick(" + pg + ".t.rows[2].btn)")
 ok("a click on a row picks it", lua(pg + ".sel == " + pg + ".rows[2]") == True)
 run("for i, r in ipairs(" + pg + ".rows) do if r.mob == 6185 then " + pg + ".sel = r end end")
