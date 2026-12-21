@@ -28,14 +28,21 @@ local function Owner(db)
   local n = UnitName and UnitName("player")
   if type(n) ~= "string" or n == "" or n == UNKNOWNOBJECT or (GF.FarmReadable and not GF.FarmReadable(n)) then return end
   local r = GetRealmName and GetRealmName()
-  local me = (type(r) == "string" and r ~= "") and (n .. "-" .. r) or n     -- the same as GF.CharName()
+  -- early in loading the realm can still be unknown: wait for it, or the same character could look like another one
+  -- and have its route put away
+  if type(r) ~= "string" or r == "" then return end
+  local me = n .. "-" .. r     -- the same as GF.CharName()
   owned = true
-  if db.owner and db.owner ~= me then Swap(db, db.owner, me); GF.OwnerReset = db.owner end
+  local was = db.owner
+  -- 1.5.1 could save the name without its realm: that is still this character
+  if was and was ~= me and was ~= n then Swap(db, was, me); GF.OwnerReset = was end
   db.owner = me
 end
+local loggedIn = false
+function GF.DBLoggedIn() loggedIn = true; GF.DB() end
 function GF.DB()
   if type(GoldFarmCalcDB) ~= "table" then GoldFarmCalcDB = {} end
-  Owner(GoldFarmCalcDB)
+  if loggedIn then Owner(GoldFarmCalcDB) end     -- whose it is: checked once the player is in the world
   return GoldFarmCalcDB
 end
 function GF.DBOwnerRecheck() owned = false end
