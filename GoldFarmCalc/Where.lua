@@ -235,7 +235,7 @@ local function PlayerXY(map)
   local pos = C_Map.GetPlayerMapPosition(map, "player")
   if not pos then return nil end
   local x, y = pos:GetXY()
-  x, y = Readable(x), Readable(y)              -- secret (combat, instances) or unknown: no position, nothing drawn
+  if issecretvalue and ((select(2, pcall(issecretvalue, x)) == true) or (select(2, pcall(issecretvalue, y)) == true)) then return nil end
   if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
   return x * 100, y * 100
 end
@@ -421,8 +421,8 @@ local function MiniRefresh(t, pts, row)
     local zoom = (mm.GetZoom and mm:GetZoom()) or 0
     local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
     local radius = (mm:GetWidth() or 140) / 2
-    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and Readable(GetPlayerFacing())) or nil
-    if type(facing) ~= "number" then facing = nil end
+    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and GetPlayerFacing()) or nil
+    if type(facing) ~= "number" or (issecretvalue and select(2, pcall(issecretvalue, facing)) == true) then facing = nil end
     local shape = rawget(_G, "GetMinimapShape")
     local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
     for _, s in ipairs(pts) do

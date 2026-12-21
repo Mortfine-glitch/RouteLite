@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.5.2
+Gold Farm & Calculator 1.5.3
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -98,6 +98,10 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.5.3
+    The route stays on the minimap again: early in loading the game could not say the realm yet, so your own character
+    could be taken for another one and its route put away. One spot that cannot be drawn no longer takes the whole
+    route off the minimap.
   New in 1.5.2
     Routes and spawn pins no longer get stuck on the map and minimap: the game's map pin a route or Where to farm sets
     is taken off when the route stops or the pins are cleared (a pin you set yourself stays), and when the game hides

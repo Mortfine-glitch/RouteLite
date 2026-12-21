@@ -298,7 +298,9 @@ local function PlayerXY(map)
   local pos = C_Map.GetPlayerMapPosition(map, "player")
   if not pos then return nil end
   local x, y = pos:GetXY()
-  x, y = Readable(x), Readable(y)              -- secret (combat, instances) or unknown: no position, nothing drawn
+  -- secret (combat, instances) or unknown: no position, nothing drawn. Only issecretvalue is asked here: a plain
+  -- number is always usable, and a stricter test could hide the route all the time on some clients.
+  if issecretvalue and ((select(2, pcall(issecretvalue, x)) == true) or (select(2, pcall(issecretvalue, y)) == true)) then return nil end
   if type(x) ~= "number" or type(y) ~= "number" or (x == 0 and y == 0) then return nil end
   return x * 100, y * 100
 end
@@ -418,6 +420,8 @@ GF.RouteTrim = Trim
 
 local world = { lines = {}, dots = {} }
 local mini = { lines = {}, dots = {} }
+local lastErr
+function GF.RouteNoteError(err) lastErr = tostring(err) end
 
 local function WorldRefresh(a)
   local wm = rawget(_G, "WorldMapFrame")
@@ -506,8 +510,8 @@ local function MiniRefresh(a)
     local zoom = (mm.GetZoom and mm:GetZoom()) or 0
     local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
     local radius = (mm:GetWidth() or 140) / 2
-    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and Readable(GetPlayerFacing())) or nil
-    if type(facing) ~= "number" then facing = nil end
+    local facing = (GetCVar and GetCVar("rotateMinimap") == "1" and GetPlayerFacing and GetPlayerFacing()) or nil
+    if type(facing) ~= "number" or (issecretvalue and select(2, pcall(issecretvalue, facing)) == true) then facing = nil end
     local shape = rawget(_G, "GetMinimapShape")
     local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
     local k = (radius * 2) / yards
@@ -518,7 +522,7 @@ local function MiniRefresh(a)
       if facing then sx, sy = sx * c + sy * s, -sx * s + sy * c end
       return sx, sy
     end
-    for i, p in ipairs(a.pts) do
+    local function One(i, p)
       local q = a.pts[(i % #a.pts) + 1]
       local x1, y1 = XY(p)
       local x2, y2 = XY(q)
@@ -539,6 +543,11 @@ local function MiniRefresh(a)
         ColorDot(d, p[3], i == a.at)
         d:ClearAllPoints(); d:SetPoint("CENTER", mini.f, "CENTER", x1, y1); d:Show()
       end
+    end
+    -- one spot that cannot be drawn must not take the whole route off the minimap
+    for i, p in ipairs(a.pts) do
+      local ok, err = pcall(One, i, p)
+      if not ok then GF.RouteNoteError(err) end
     end
   else
     mini.f:Hide()
@@ -593,7 +602,6 @@ local function Wipe(layer)
   for _, l in ipairs(layer.lines) do l:Hide() end
   for _, d in ipairs(layer.dots) do d:Hide() end
 end
-local lastErr
 local function Safe(fn, layer, arg)
   local ok, err = pcall(fn, arg)
   if not ok then

@@ -78,6 +78,7 @@ ev:SetScript("OnEvent", function(self, e, name)
   if e == "ADDON_LOADED" then
     if name == "Auctionator" then GF.AuctionatorHook() end
   elseif e == "PLAYER_LOGIN" then
+    GF.DBLoggedIn()
     GF.AuctionatorHook()
     if GF.MinimapSetup then GF.MinimapSetup() end
     if GF.DB().barShown and GF.FarmToggle and not (GF.FarmBar and GF.FarmBar() and GF.FarmBar():IsShown()) then

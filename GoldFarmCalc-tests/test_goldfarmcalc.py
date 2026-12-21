@@ -554,6 +554,7 @@ ok("   the Routes page's Fishing tab lists them", lua("#" + rp + ".zones") >= 8 
 run("GF.MenuToggle(); GF.RouteOpt().kind = 'm'; GF.RouteCacheClear()")
 # another character logging in with the same saved table: its route, target and session are put away
 run("GF.RouteStart(1418, 'm'); GF.WhereOpt().target = { item = 4306, mob = 6185, map = 1447 }; GF.FarmDB().s.cash = 777")
+run("GF.DBLoggedIn()")
 run("ME = UnitName; UnitName = function() return 'Alt' end; GF.DBOwnerRecheck(); GF.DB()")
 ok("another character: no route, no pins, a clean session", lua("GF.RouteActive() == nil and GF.WhereTarget() == nil") == True and lua("(GF.FarmDB().s.cash or 0)") == 0, lua("GF.DB().owner"))
 ok("   and its history filter is its own", lua("GF.HistFilter()") == lua("GF.CharName()") and "Alt" in lua("GF.CharName()"))
@@ -575,7 +576,13 @@ run("OLDPOS = C_Map.GetPlayerMapPosition; C_Map.GetPlayerMapPosition = function(
 ok("   a position the game hides (combat): the minimap drawing comes off, not frozen", lua("RM.f:IsShown()") == False and lua("(function() for _, l in ipairs(RM.lines) do if l:IsShown() then return false end end; return true end)()") == True)
 run("C_Map.GetPlayerMapPosition = OLDPOS; GF.RouteDrawRefresh()")
 ok("   and comes back after", lua("RM.f:IsShown()") == True)
+
 run("GF.RouteStop(); USERWP = nil")
+run("GF.RouteStart(1418, 'm'); OLDREALM = GetRealmName; GetRealmName = function() return '' end; GF.DBOwnerRecheck(); GF.DB()")
+ok("the realm not known yet: the route stays (no mix-up with another character)", lua("GF.RouteActive() ~= nil") == True)
+run("GetRealmName = OLDREALM; GF.DB().owner = UnitName('player'); GF.DBOwnerRecheck(); GF.DB()")
+ok("   a 1.5.1 owner saved without the realm is still this character", lua("GF.RouteActive() ~= nil") == True)
+run("GF.RouteStop()")
 run("SlashCmdList.GOLDFARMCALC('route skill herbalism 150')")
 ok("/gfc route skill herbalism 150", lua("GF.RouteSkill('h')") == 150)
 
