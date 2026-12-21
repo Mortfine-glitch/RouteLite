@@ -1,4 +1,4 @@
-RouteLite 0.57.1  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
+RouteLite 0.57.2  -  leveling helper for World of Warcraft: Forever (Horde and Alliance)
 =========================================================================
 
 WHAT IS IN THIS ZIP
@@ -16,6 +16,12 @@ INSTALL (2 minutes)
   5. Log in. You should see the guide window on the left. Click "Menu" for every setting.
 
 WHAT YOU GET
+  New in 0.57.2   Farm and gold is now a small bar: gold per hour, gold earned, kills and time, with a pause /
+                  resume button and a new session button (asks first). Hover it for coin, quest gold, items, XP
+                  per hour, instances and your best 3 drops; click it for the full window (or /rlite farm full);
+                  drag it anywhere. Amounts show in gold, silver and copper again (in 0.57.1 every money line
+                  showed the gold in your bags as a plain number).
+
   New in 0.57.1   Farm and gold counts your loot again. On Forever the "You receive loot" and coin lines in chat
                   can be hidden from addons, and the window then counted no items and no coin. It now reads what
                   you take from the loot window and the coin you pick up, so items, coin, gold per hour and Best

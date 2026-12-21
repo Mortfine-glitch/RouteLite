@@ -129,11 +129,11 @@ run("RL.SettingsOpen('helpers')")
 labels = lua("(function() local t = {} for _, l in ipairs(RouteLiteSettings.lines) do t[#t + 1] = l.label or '' end return table.concat(t, '|') end)()")
 ok("Settings > Helpers: Gold farming section", "Gold farming" in labels and "What do you want to farm today?" in labels and "Count skinning" in labels and "Forget my loot records" in labels, labels)
 
-run("RL.FarmToggle()")
+run("RL.FarmWindowToggle()")
 ok("the Farm window has the planner button", lua("RL.FarmFrame().planBtn._text") == "What do you want to farm today?")
 run("RL.FarmFrame().planBtn._s.OnClick(RL.FarmFrame().planBtn)")
 ok("   it opens the planner", lua("RL.WindowIsOpen('goldplan')") is True)
-run("RL.FarmToggle(); RL.WindowClose('goldplan')")
+run("RL.FarmWindowToggle(); RL.WindowClose('goldplan')")
 
 print("=== 7. DUNGEON MAP PICTURES ===")
 dj = os.path.join(ADDON, "Media", "DJ")
