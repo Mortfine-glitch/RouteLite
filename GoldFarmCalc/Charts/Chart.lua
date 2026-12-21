@@ -12,6 +12,8 @@ local SPARKW = 48
 local WEEK = 7
 local views = {}
 function NS.ViewsForTest() return views end
+local function Visible(v) local f = v and v.frame; return f and (f.IsVisible and f:IsVisible() or (not f.IsVisible and f:IsShown())) and true or false end
+function NS.ViewsShown() for _, v in ipairs(views) do if Visible(v) then return true end end return false end
 local QCOL = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000", "e6cc80", "e6cc80" }
 local Coins = NS.Coins
 
@@ -645,7 +647,7 @@ function NS.CatMenu(v)
 end
 
 function NS.Draw(v)
-  if not (v and v.frame and v.frame:IsShown()) then return end
+  if not Visible(v) then return end
   v.catBtn:SetText((CATS[v.catSel or 1][1]:gsub("^%s+", "")) .. "  v")
   v.sortBtn:SetText(SORT_LABEL[v.sort] or SORT_LABEL.name)
   v.status:SetText(NS.StatusText())
@@ -677,6 +679,7 @@ function NS.Draw(v)
       b.hl:Hide()
     end
   end
+  NS.AskResume()
   v.count:SetText(("|cff9d9d9d%d of %d items  .  wheel to scroll  .  Shift-click: link|r"):format(#list, #NS.Data()))
   DrawChart(v, v.sel and NS.Find(v.sel) or nil)
 end

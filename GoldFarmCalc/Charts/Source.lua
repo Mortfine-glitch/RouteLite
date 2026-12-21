@@ -199,9 +199,12 @@ function NS.NameOf(id)
 end
 
 local queue, queued, asking = {}, {}, false
+-- names are asked only while a chart is on screen (1.6.0: was every 0.25 s until all were known, charts open or not)
+function NS.AnyShown() return NS.ViewsShown and NS.ViewsShown() or false end
 local function AskSome()
+  if not NS.AnyShown() then asking = false; return end
   local n = 0
-  while #queue > 0 and n < 40 do
+  while #queue > 0 and n < 20 do
     local id = table.remove(queue)
     if not NS.NameOf(id) then
       if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) else pcall(GetItemInfo, id) end
@@ -211,7 +214,11 @@ local function AskSome()
       n = n + 1
     end
   end
-  if #queue > 0 and C_Timer and C_Timer.After then C_Timer.After(0.25, AskSome) else asking = false end
+  if #queue > 0 and C_Timer and C_Timer.After then C_Timer.After(0.5, AskSome) else asking = false end
+end
+function NS.AskResume()
+  if asking or #queue == 0 then return end
+  asking = true; if C_Timer and C_Timer.After then C_Timer.After(0, AskSome) else AskSome() end
 end
 function NS.AskName(id, first)
   if queued[id] then return end
@@ -229,24 +236,26 @@ local function NameArrived(id, info)
   if type(info) == "table" and type(info.itemName) == "string" and info.itemName ~= "" then
     NS.DB().names[id] = info.itemName:gsub("|", "") .. "|" .. (tonumber(info.quality) or 1)
   end
-  if not NS.NameOf(id) then return end
+  local name, q = NS.NameOf(id)
+  if not name then return end
   queued[id] = nil
-  NS.dirty = true
-  if nameWait then return end
+  local it = NS.ById and NS.ById(id)
+  if it then it.name, it.q, it.noname = name, q or 1, nil end
+  if nameWait or not NS.AnyShown() then return end
   nameWait = true
   local function later() nameWait = false; if NS.Refresh then NS.Refresh() end end
-  if C_Timer and C_Timer.After then C_Timer.After(0.5, later) else later() end
+  if C_Timer and C_Timer.After then C_Timer.After(1, later) else later() end
 end
 
 -- ===== Every item, ready for the list =====
 NS.dirty = true
-local data, dataFrom, builtAt = nil, nil, 0
+local data, dataFrom, builtAt, byId = nil, nil, 0, {}
 local WEEK = 7
 
 function NS.Data()
   if data and not NS.dirty then return data, dataFrom end
   NS.dirty = false
-  data, builtAt = {}, Now()
+  data, builtAt, byId = {}, Now(), {}
   local t, from = NS.PriceTable()
   dataFrom = from
   local instant = rawget(_G, "GetItemInfoInstant") or (C_Item and C_Item.GetItemInfoInstant)
@@ -275,13 +284,13 @@ function NS.Data()
       data[#data + 1] = { id = id, name = name or ("item " .. id), noname = not name or nil, q = q or 1, days = days, week = wk,
                           cls = cls, sub = sub, last = last, pct = pct, thin = thin,
                           seen = NS.Today() - days[#days].aday }
+      byId[id] = data[#data]
     end
   end
   return data, dataFrom
 end
-function NS.Find(id)
-  for _, it in ipairs(NS.Data()) do if it.id == id then return it end end
-end
+function NS.Find(id) NS.Data(); return byId[tonumber(id) or id] end
+function NS.ById(id) return data and byId[id] or nil end
 -- how many days ago the newest price was seen, over every item (nil when none)
 function NS.NewestAgo()
   local best
@@ -385,7 +394,7 @@ function NS.HookAuctionator()
   local atr = rawget(_G, "Auctionator")
   local api = type(atr) == "table" and type(atr.API) == "table" and atr.API.v1
   if type(api) == "table" and api.RegisterForDBUpdate then
-    hooked = pcall(api.RegisterForDBUpdate, "GoldFarmCalc Charts", function() NS.dirty = true; if NS.Refresh then NS.Refresh() end end)
+    hooked = pcall(api.RegisterForDBUpdate, "GoldFarmCalc Charts", function() NS.dirty = true; if NS.Refresh and NS.AnyShown() then NS.Refresh() end end)
   end
   return hooked
 end
@@ -409,7 +418,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2)
     -- the auction house opened or closed: Auctionator may have scanned since
     NS.HookAuctionator()
     NS.dirty = true
-    if NS.Refresh and C_Timer and C_Timer.After then C_Timer.After(1, NS.Refresh) end
+    if NS.Refresh and C_Timer and C_Timer.After then C_Timer.After(1, function() if NS.AnyShown() then NS.Refresh() end end) end
     if e == "AUCTION_HOUSE_SHOW" and NS.TabSetup and not (NS.OldAddonOn and NS.OldAddonOn()) then
       local function setup() pcall(NS.TabSetup) end
       if C_Timer and C_Timer.After then C_Timer.After(0, setup) else setup() end

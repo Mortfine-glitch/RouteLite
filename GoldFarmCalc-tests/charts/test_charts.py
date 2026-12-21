@@ -197,5 +197,13 @@ ok("old addon on: /ahc left to it", L.eval("SlashCmdList.GOLDFARMCALCAHC") is No
 L = load(TODAY_SETUP)
 ok("old addon off: ours has /ahc", L.eval("SLASH_GOLDFARMCALCAHC1") == "/ahc")
 
+# ---------- 11: 1.6.0 CPU: nothing asked or redrawn while no chart is on screen ----------
+L = load(TODAY_SETUP)
+ok("closed: nothing shown", L.eval("NS.ViewsShown()") is False)
+L.execute("NS.AskName(999001); NS.AskName(999002)")
+ok("closed: names wait in the queue", L.eval("NS.NameQueueSize()") == 2)
+L.execute("NS.Open()")
+ok("open: the window counts as shown", L.eval("NS.ViewsShown()") is True)
+
 print("\n%d checks, %d failed" % (PASS[0] + FAIL[0], FAIL[0]))
 sys.exit(1 if FAIL[0] else 0)
