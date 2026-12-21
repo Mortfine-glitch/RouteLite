@@ -327,14 +327,16 @@ BUILD.loot = function(p)
   p.clear = Button(p, "Clear", W - SIDE - 124, -22 - 20 - ROWS * 15, 50, 16, function()
     GF.Confirm("Clear the notable loot list?", "Clear", function() GF.HistClearLoot(); menu.Refresh() end)
   end)
+  -- a click on an item opens its price chart (Charts window), by item id when the link has one
+  p.t.onClick = function(d) if GF.Charts and GF.Charts.Open then GF.Charts.Open(d.id, (not d.id) and d.name or nil) end end
   p.Refresh = function()
     p:SyncWho()
     local data = {}
     for _, l in ipairs(GF.HistLoot()) do
-      data[#data + 1] = { lit = l.now, cells = { QName(l.name, l.q, l.n), GF.FarmShort(l.zone or "?", 17), GF.HistWhen(l.t, l.now),
+      data[#data + 1] = { lit = l.now, id = tonumber(tostring(l.link or ""):match("item:(%d+)")), name = l.name, cells = { QName(l.name, l.q, l.n), GF.FarmShort(l.zone or "?", 17), GF.HistWhen(l.t, l.now),
         Money(l.v) .. (l.src == "ah" and " |cff66bbffAH|r" or " |cff9d9d9dV|r") } }
     end
-    p.t:Set(data, ("Kept: blue and better, or worth %s or more."):format(GF.FarmMoney(GF.NotableMin()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    p.t:Set(data, ("Click an item for its price chart. Kept: blue and better, or worth %s or more."):format(GF.FarmMoney(GF.NotableMin()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
   end
 end
 
@@ -354,6 +356,42 @@ BUILD.prices = function(p)
     p.ah:Sync(); p.vendor:Sync()
     p.nval:SetText(GF.FarmMoney(GF.NotableMin()))
     p.status:SetText(GF.FarmStatusText())
+  end
+end
+
+-- Charts (AH Charts, merged in 1.6.0): the same options as the switches under the chart, like RouteLite's Market
+-- settings. The chart itself is one view shown in two places: its own window (Tools > Charts, /ahc, clicking an item)
+-- and the Charts tab of the auction house; changing an option here redraws both.
+BUILD.charts = function(p)
+  Header(p, "Settings: charts")
+  local C = GF.Charts
+  p.styles = {}
+  for i, st in ipairs({ { "line", "Line" }, { "range", "Range" }, { "candle", "Candle" }, { "table", "Table" } }) do
+    p.styles[i] = Check(p, "Chart: " .. st[2], 0, -24 - (i - 1) * 18, function() return C.ChartStyle() == st[1] end,
+      function() C.ChartSet("style", st[1]) end)
+  end
+  p.days = {}
+  for i, d in ipairs({ 3, 7, 21 }) do
+    p.days[i] = Check(p, ("Days shown: %d"):format(d), 200, -24 - (i - 1) * 18, function() return C.ChartDays() == d end,
+      function() C.ChartSet("days", d) end, d == 21 and "Everything Auctionator keeps (about three weeks)." or nil)
+  end
+  p.vol = Check(p, "How many were listed (bars)", 0, -104, function() return C.ChartOn("vol") end, function() C.ChartToggle("vol") end,
+    "Bars along the bottom of the chart.")
+  p.avg = Check(p, "Average price line", 0, -122, function() return C.ChartOn("avg") end, function() C.ChartToggle("avg") end,
+    "A dashed line at the average price of the days shown.")
+  p.band = Check(p, "Low to high band", 0, -140, function() return C.ChartOn("band") end, function() C.ChartToggle("band") end,
+    "Line chart only: a soft bar from each day's lowest to highest price.")
+  p.spark = Check(p, "Small charts in the list", 0, -158, function() return C.ChartOn("spark") end, function() C.ChartToggle("spark") end,
+    "A tiny line of each item's days beside its name.")
+  p.open = Button(p, "Open the charts", 0, -190, 130, 20, function() C.Open() end, { "Charts", "Every item Auctionator priced, with its days. The same view is in the Charts tab of the auction house, and /ahc opens it anywhere." })
+  p.refresh = Button(p, "Read prices again", 136, -190, 130, 20, function() C.dirty = true; C.Refresh(); p.Refresh() end)
+  p.status = Text(p, 0, -222, W - SIDE - 30); p.status:SetWordWrap(true)
+  p.Refresh = function()
+    for _, c in ipairs(p.styles) do c:Sync() end
+    for _, c in ipairs(p.days) do c:Sync() end
+    p.vol:Sync(); p.avg:Sync(); p.band:Sync(); p.spark:Sync()
+    local ok, t = pcall(C.StatusText)
+    p.status:SetText(ok and t or "")
   end
 end
 
@@ -473,7 +511,10 @@ BUILD.where = function(p)
     p.Search(m.id)
   end
   GF.AddTooltip(p.edit, "Item", "Type part of a name: the matching items drop down, click one. Or shift-click an item from your bags.")
-  p.info = Text(p, 204, -22, W - SIDE - 228, "GameFontHighlightSmall", "RIGHT")
+  p.chart = Button(p, "Chart", 200, -20, 44, 18, function()
+    if p.item and GF.Charts and GF.Charts.Open then GF.Charts.Open(p.item) end end,
+    { "Price chart", "The searched item's Auctionator prices, day by day." })
+  p.info = Text(p, 248, -22, W - SIDE - 272, "GameFontHighlightSmall", "RIGHT")
   p.t = Table(p, -44, { { "Mob", 0, 128 }, { "Lvl", 130, 34 }, { "Zone", 166, 88 }, { "Drop", 254, 34, "RIGHT" },
     { "Spawns", 290, 34, "RIGHT" }, { "Est. /h", 326, 70, "RIGHT" } })
   p.t.empty = "Type an item above: cloth, essences, patterns, leather..."
@@ -532,9 +573,10 @@ BUILD.where = function(p)
       local est = r.per >= 0.5 and ("|cffffd100~%d|r |cff9d9d9d·|r %s"):format(math.floor(r.per + 0.5), GF.FarmMoneyShort(r.value)) or "|cff9d9d9dfew|r"
       data[#data + 1] = { row = r, lit = (r == p.sel), cells = { name, lvl, GF.FarmShort(r.zone, 16), "|cff40ff40" .. GF.WhereChance(r.p) .. "|r", tostring(r.n), est } }
     end
+    if p.chart.SetEnabled then p.chart:SetEnabled(item and true or false) end
     if item then
       local price, src = GF.WhereItemValue(item)
-      p.info:SetText(("|cff1eff00%s|r  %s %s"):format(GF.FarmShort(GF.LootItemName(item), 18), src == "ah" and "AH" or "vendor", GF.FarmMoney(price)))
+      p.info:SetText(("|cff1eff00%s|r  %s %s"):format(GF.FarmShort(GF.LootItemName(item), 16), src == "ah" and "AH" or "vendor", GF.FarmMoney(price)))
       p.t.empty = "No mob in the open world drops it."
     else
       p.info:SetText("")
@@ -717,8 +759,10 @@ local SIDEBAR = {
   { key = "look", label = "Look" },
   { key = "bar", label = "Bar & minimap" },
   { key = "xp", label = "XP bar" },
+  { key = "charts", label = "Charts" },
   { head = "TOOLS" },
   { key = "calc", label = "Calculator", action = function() GF.CalcToggle() end },
+  { key = "chartwin", label = "Price charts", action = function() GF.Charts.Toggle() end },
 }
 local HISTORY = { zones = true, sessions = true, chart = true, loot = true }
 

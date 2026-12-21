@@ -88,6 +88,14 @@ Calculator
   Del, 1/x, x squared, square root, +/-, and History for your last three sums.
   /calc 12*(3+4) answers in chat. The text is never run as code: only numbers and + - * / % ^ ( ) are read.
 
+Charts (Auctionator prices)
+  Every item Auctionator has priced, with its price day by day: line, range, candles or a table, 3, 7 or 21 days,
+  with listed amounts, a 7 day average and a low-high band. The same view in two places, like RouteLite's Market:
+  a Gold Farm: Charts tab at the auction house, and a window of its own from the menu (Tools > Price charts),
+  /ahc or /gfc charts. Settings > Charts holds the options. A click on an item in your notable loot, or the Chart
+  button in Where to farm, opens it on that item. /ahc <name> searches, /ahc refresh reads the prices again,
+  /ahc export copies them as text. Was the AH Charts addon: turn that one off, its settings start fresh here.
+
 Look
   /gfc skin auto | gold | alliance | blue | minimal | undead | moonwood | magma   (auto follows your side)
   Drag the grip in a window's corner to resize it (double-click: normal size), or /gfc size farm|calc 60-160,
@@ -98,6 +106,10 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.6.0
+    AH Charts is now part of the addon: price charts of everything Auctionator priced, in an auction house tab and
+    in a window from the menu (Tools > Price charts, /ahc). Settings > Charts holds the chart options. Click an item
+    in your notable loot, or the Chart button in Where to farm, to see its price over the last days.
   New in 1.5.3
     The route stays on the minimap again: early in loading the game could not say the realm yet, so your own character
     could be taken for another one and its route put away. One spot that cannot be drawn no longer takes the whole

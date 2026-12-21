@@ -55,6 +55,7 @@ function GF.Command(msg)
   elseif cmd == "minimap" or cmd == "icon" then GF.MinimapToggle()
   elseif cmd == "menu" or cmd == "history" or cmd == "settings" or cmd == "options" then
     GF.MenuToggle(cmd == "history" and "zones" or (cmd == "settings" or cmd == "options") and "prices" or nil)
+  elseif cmd == "charts" or cmd == "chart" or cmd == "ahc" then GF.Charts.Command(rest)
   elseif cmd == "xp" then GF.XPCommand(rest)
   elseif cmd == "route" or cmd == "routes" then GF.RouteCommand(rest)
   elseif cmd == "where" or cmd == "find" then
