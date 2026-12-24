@@ -1,11 +1,11 @@
 -- The Gold Farm menu: one window with a sidebar.
 --   Farm       Session (the running session in full, with its buttons) and History: Zones, Sessions, Chart, Loot
---   Settings   Prices, Look, Bar & minimap, XP bar
+--   Settings   Prices, Look, Bar & minimap, XP bar, Charts, Mailbox
 --   Tools      Calculator (opens its own window)
 -- Opened by the Menu button under the farm bar, a right-click on the bar, a shift-click on the minimap coin, or /gfc menu.
 local _, GF = ...
 
-local W, H, SIDE = 540, 330, 120
+local W, H, SIDE = 540, 348, 120
 local ROWS = 12
 local menu
 local pages, current = {}, nil
@@ -743,6 +743,61 @@ BUILD.routes = function(p)
   end
 end
 
+-- Settings > Mailbox: the "Send to" list beside the mailbox, and your favourites (up, down, remove, add)
+BUILD.mail = function(p)
+  Header(p, "Settings: Mailbox")
+  local m = function() return GF.MailDB() end
+  p.panel = Check(p, "Favourites beside the mailbox", 0, -24, function() return m().panel end,
+    function() GF.MailToggle(not m().panel) end, "A \"Send to\" list on the right of the mail window. Click a name to send mail to it.")
+  p.alts = Check(p, "List my other characters", 0, -42, function() return m().showAlts end,
+    function() m().showAlts = not m().showAlts; GF.MailRefresh() end,
+    "Same realm and side. Each one is added the first time you log in on it.")
+  p.recent = Check(p, "List the last 5 people I sent mail to", 0, -60, function() return m().showRecent end,
+    function() m().showRecent = not m().showRecent; GF.MailRefresh() end)
+  p.head = Text(p, 0, -86, 300, "GameFontNormalSmall")
+  local FAVS = 8
+  p.rows = {}
+  for i = 1, FAVS do
+    local y = -102 - (i - 1) * 18
+    local r = { name = Text(p, 4, y - 2, 200) }
+    r.up = Button(p, "up", 220, y, 34, 16, function() if r.who then GF.MailMoveFav(r.who, -1); p.Refresh() end end)
+    r.down = Button(p, "down", 258, y, 42, 16, function() if r.who then GF.MailMoveFav(r.who, 1); p.Refresh() end end)
+    r.del = Button(p, "remove", 304, y, 56, 16, function()
+      local who = r.who
+      if who then GF.Confirm(("Take %s off your favourites?"):format(who), "Remove", function() GF.MailRemoveFav(who); p.Refresh() end) end
+    end)
+    p.rows[i] = r
+  end
+  local ay = -102 - FAVS * 18 - 6
+  p.edit = CreateFrame("EditBox", nil, p, "InputBoxTemplate")
+  p.edit:SetSize(150, 18); p.edit:SetPoint("TOPLEFT", 6, ay)
+  p.edit:SetAutoFocus(false)
+  local function AddTyped()
+    local n = GF.MailAddFav(p.edit:GetText())
+    if n then GF.Print(n .. " is a favourite at the mailbox."); p.edit:SetText("")
+    else GF.Print("Type a character name first (one word, no spaces).") end
+    p.edit:ClearFocus(); p.Refresh()
+  end
+  p.edit:SetScript("OnEnterPressed", AddTyped)
+  p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+  p.add = Button(p, "Add", 164, ay, 50, 18, AddTyped, { "Add a favourite", "Type a name on the left, then Add (or Enter)." })
+  p.note = Text(p, 0, ay - 26, W - SIDE - 30)
+  p.note:SetText("|cff9d9d9dShared by all your characters. Also: /gfc mail add Name, /gfc mail remove Name.|r")
+  p.Refresh = function()
+    p.panel:Sync(); p.alts:Sync(); p.recent:Sync()
+    local favs = GF.MailFavs()
+    p.head:SetText(("Favourites on %s"):format((GetRealmName and GetRealmName()) or "this realm")
+      .. (#favs == 0 and "   |cff9d9d9dnone yet|r" or (#favs > FAVS and ("   |cff9d9d9d(first %d of %d)|r"):format(FAVS, #favs) or "")))
+    for i, r in ipairs(p.rows) do
+      local n = favs[i]
+      r.who = n
+      r.name:SetText(n and (GF.MAIL_STAR .. " " .. n) or "")
+      for _, b in ipairs({ r.up, r.down, r.del }) do if n then b:Show() else b:Hide() end end
+      if n and r.up.SetEnabled then r.up:SetEnabled(i > 1); r.down:SetEnabled(i < #favs) end
+    end
+  end
+end
+
 -- ===== The window =====
 local SIDEBAR = {
   { head = "FARM" },
@@ -760,6 +815,7 @@ local SIDEBAR = {
   { key = "bar", label = "Bar & minimap" },
   { key = "xp", label = "XP bar" },
   { key = "charts", label = "Charts" },
+  { key = "mail", label = "Mailbox" },
   { head = "TOOLS" },
   { key = "calc", label = "Calculator", action = function() GF.CalcToggle() end },
   { key = "chartwin", label = "Price charts", action = function() GF.Charts.Toggle() end },

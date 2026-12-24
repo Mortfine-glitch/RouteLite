@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.5.3
+Gold Farm & Calculator 1.7.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -20,7 +20,7 @@ Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click th
                    Chart     gold earned minute by minute this session, or gold per hour of your last sessions.
                    Loot      notable loot: blue and better, or worth at least 5g (change it in Settings > Prices).
                  A session goes into the history when you start a new one (if it ran a minute or more).
-    Settings     Prices, Look (skins), Bar & minimap (sizes), XP bar.
+    Settings     Prices, Look (skins), Bar & minimap (sizes), XP bar, Charts, Mailbox.
     Calculator
 
 Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
@@ -96,16 +96,31 @@ Charts (Auctionator prices)
   button in Where to farm, opens it on that item. /ahc <name> searches, /ahc refresh reads the prices again,
   /ahc export copies them as text. Was the AH Charts addon: turn that one off, its settings start fresh here.
 
+Mailbox favourites (Menu > Settings > Mailbox, or /gfc mail)
+  Open a mailbox: a "Send to" list sits on the right of the mail window. Click a name: the Send Mail tab opens with
+  that name in "To:" and the cursor in Subject, so you only have to put the items in and press Send.
+    Favourites     the names you starred (bank alt, enchanter, guild bank...), in your order
+    My characters  your other characters on this realm and side, in class colour (each one shows up once you have
+                   logged in on it with this version)
+    Recent         the last 5 people you sent mail to
+  Shift-click or right-click a character or a recent name: it becomes a favourite. Right-click a favourite: it comes
+  off the list (asks first). + Add stars the name typed in "To:" (or your target). The x hides the list.
+  Settings > Mailbox: turn the list or its parts off, move favourites up or down, add or remove them anywhere.
+  /gfc mail add Name | remove Name | list | on | off. Kept for the whole account, one list per realm.
+
 Look
   /gfc skin auto | gold | alliance | blue | minimal | undead | moonwood | magma   (auto follows your side)
   Drag the grip in a window's corner to resize it (double-click: normal size), or /gfc size farm|calc 60-160,
   /gfc size reset. Windows remember where you put them. Escape closes them.
 
 Settings and the running session are saved per character (GoldFarmCalcDB); the history for the whole account
-(GoldFarmCalcHistory).
+(GoldFarmCalcHistory), the mailbox names for the whole account (GoldFarmCalcMail).
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.7.0
+    Mailbox favourites: a "Send to" list beside the mail window with your favourite names, your other characters
+    and the last people you mailed. One click fills in "To:". Settings > Mailbox, /gfc mail.
   New in 1.6.0
     AH Charts is now part of the addon: price charts of everything Auctionator priced, in an auction house tab and
     in a window from the menu (Tools > Price charts, /ahc). Settings > Charts holds the chart options. Click an item
