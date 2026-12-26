@@ -775,7 +775,7 @@ BUILD.mail = function(p)
   local function AddTyped()
     local n = GF.MailAddFav(p.edit:GetText())
     if n then GF.Print(n .. " is a favourite at the mailbox."); p.edit:SetText("")
-    else GF.Print("Type a character name first (one word, no spaces).") end
+    else GF.Print("Type a character name first (no comma or semicolon).") end
     p.edit:ClearFocus(); p.Refresh()
   end
   p.edit:SetScript("OnEnterPressed", AddTyped)

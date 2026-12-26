@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.7.0
+Gold Farm & Calculator 1.7.1
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -118,6 +118,9 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.7.1
+    Mailbox: + Add now takes a name with a space in it (it said "Type a name" instead). The empty list's hint and
+    the + Add tooltip no longer run off the panel or the screen.
   New in 1.7.0
     Mailbox favourites: a "Send to" list beside the mail window with your favourite names, your other characters
     and the last people you mailed. One click fills in "To:". Settings > Mailbox, /gfc mail.

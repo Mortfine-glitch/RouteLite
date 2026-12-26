@@ -37,13 +37,14 @@ local function RealmList(key)
   return t[r]
 end
 
--- a name as typed: spaces off, "-ThisRealm" off (the same realm needs none), first letter in capitals
+-- a name as typed: spaces around it off (spaces inside stay: some realms allow "Morty Banko"), "-ThisRealm" off
+-- (the same realm needs none), first letter in capitals
 function GF.MailName(s)
-  s = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  s = tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""):gsub("%s%s+", " ")
   if s == "" then return nil end
   local n, r = s:match("^([^%-]+)%-(.+)$")
   if n and r:gsub("%s", ""):lower() == Realm():gsub("%s", ""):lower() then s = n end
-  if s:find("[%s,;]") then return nil end
+  if s:find("[,;|]") or #s > 48 then return nil end
   return s:sub(1, 1):upper() .. s:sub(2)
 end
 local function Same(a, b) return type(a) == "string" and type(b) == "string" and a:lower() == b:lower() end
@@ -118,7 +119,7 @@ function GF.MailRows()
   local function Add(r) rows[#rows + 1] = r; if r.name then listed[r.name:lower()] = true end end
   Add({ kind = "head", text = "Favourites" })
   local favs = GF.MailFavs()
-  if #favs == 0 then Add({ kind = "hint", text = "Shift-click a name or + Add" }) end
+  if #favs == 0 then Add({ kind = "hint", text = "None yet: + Add below" }) end
   local alts = {}
   for _, a in ipairs(GF.MailAlts()) do alts[a.name:lower()] = a end
   for _, n in ipairs(favs) do
@@ -175,7 +176,7 @@ function GF.MailAddCurrent()
     name = GF.MailName(r and r ~= "" and (n .. "-" .. r) or n)
   end
   if not name then
-    GF.Print("Type a name in \"To:\" (or target a player), then + Add.")
+    GF.Print("Type a name in \"To:\" (or target a player), then + Add. A name can't have a comma or a semicolon.")
     return nil
   end
   GF.MailAddFav(name)
@@ -240,6 +241,7 @@ local function Build()
     b.hl = b:CreateTexture(nil, "BACKGROUND"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.12); b.hl:Hide()
     b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.label:SetPoint("LEFT", 4, 0); b.label:SetWidth(PANEL_W - 20); b.label:SetJustifyH("LEFT")
+    if b.label.SetWordWrap then b.label:SetWordWrap(false) end
     b:SetScript("OnClick", RowClick)
     b:SetScript("OnEnter", function(self) if self.data and self.data.name then self.hl:Show(); RowTip(self) end end)
     b:SetScript("OnLeave", function(self) self.hl:Hide(); if GameTooltip then GameTooltip:Hide() end end)
@@ -248,7 +250,14 @@ local function Build()
   panel.add = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
   panel.add:SetSize(PANEL_W - 12, 18); panel.add:SetText("+ Add")
   panel.add:SetScript("OnClick", function() GF.MailAddCurrent() end)
-  GF.AddTooltip(panel.add, "Add a favourite", "Pins the name typed in \"To:\" (or your target, if a player) to the top of this list.")
+  GF.AddTooltip(panel.add, "Add a favourite", "Stars the name typed in \"To:\" (or your target, if a player).")
+  panel.add:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")       -- under the button: on the right it can go off the screen
+    GameTooltip:SetText("Add a favourite")
+    GameTooltip:AddLine("Stars the name typed in \"To:\" (or your target, if a player).", 1, 1, 1, true)
+    GameTooltip:Show()
+  end)
   GF.Style(panel, 0.95)    -- again, so the new buttons take the skin
   return panel
 end
