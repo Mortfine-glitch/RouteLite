@@ -35,6 +35,11 @@ function GF.RouteSkill(kind)
   local o = Opt()
   if o.skill and o.skill[kind] then return o.skill[kind] end
   local want = kind == "m" and "mining" or kind == "f" and "fishing" or "herbalism"
+  -- the Professions page's reading: it also finds skills under a closed header, or seen in a profession window
+  if GF.ProfSkills then
+    local s = GF.ProfSkills()[want]
+    return s and s[1] or nil
+  end
   if GetNumSkillLines and GetSkillLineInfo then
     local ok, n = pcall(GetNumSkillLines)
     for i = 1, (ok and tonumber(n) or 0) do

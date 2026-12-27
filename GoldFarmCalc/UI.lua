@@ -132,12 +132,18 @@ local function FlatPaint(b, hover)
   if not f then return end
   local th = THEMES[GF.Theme()]
   local fill, bc = th.fill, th.border
-  local up = hover and 0.10 or 0.05
+  -- b._gfOn: the picked one of a row of tabs (lit); b._gfSeg: a tab, its label grey until picked
+  local on = b._gfOn
+  local up = (on and 0.16) or (hover and 0.10) or 0.05
   Paint(f.bg, math.min(1, fill[1] + up), math.min(1, fill[2] + up), math.min(1, fill[3] + up * 0.8), 0.95)
-  local a = hover and 0.95 or 0.55
+  local a = (on or hover) and 0.95 or 0.55
   for _, e in ipairs(f.edges) do Paint(e, bc[1], bc[2], bc[3], a) end
   local fs = b.GetFontString and b:GetFontString()
-  if fs and fs.SetTextColor then local c = th.title; pcall(fs.SetTextColor, fs, c[1], c[2], c[3]) end
+  if fs and fs.SetTextColor then
+    local c = th.title
+    if b._gfSeg and not on and not hover then pcall(fs.SetTextColor, fs, 0.75, 0.75, 0.75)
+    else pcall(fs.SetTextColor, fs, c[1], c[2], c[3]) end
+  end
 end
 local function FlatButton(b)
   if not (b.GetObjectType and b:GetObjectType() == "Button") then return end
@@ -165,6 +171,9 @@ local function FlatButton(b)
   end
   FlatPaint(b, false)
 end
+GF.FlatButton = function(b) pcall(FlatButton, b) end
+-- a tab (seg) of a row: lit when picked
+function GF.FlatOn(b, on) b._gfSeg = true; b._gfOn = on and true or nil; FlatPaint(b, false) end
 local function FlatButtons(frame, depth)
   if (depth or 0) > 6 then return end
   local ok, kids = pcall(function() return { frame:GetChildren() } end)

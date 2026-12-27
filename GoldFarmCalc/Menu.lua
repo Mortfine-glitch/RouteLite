@@ -3,7 +3,7 @@
 --              Where to farm, Routes, Professions
 --   Settings   Prices, Look, Bar & minimap, XP bar, Charts, Mailbox
 --   Tools      Calculator (opens its own window)
--- Opened by the Menu button under the farm bar, a right-click on the bar, a shift-click on the minimap coin, or /gfc menu.
+-- Opened by the Menu button under the farm bar, a right-click on the bar, a click on the minimap coin, or /gfc menu.
 local _, GF = ...
 
 local W, H, SIDE = 540, 348, 120
@@ -31,12 +31,35 @@ local function Text(parent, x, y, w, font, justify)
   return fs
 end
 
+-- the width a label needs on a button: measured, so no label runs out of its button (1.9.0)
+local function LabelWidth(b, pad)
+  local fs = b.GetFontString and b:GetFontString()
+  local w = fs and fs.GetStringWidth and fs:GetStringWidth() or 0
+  if not w or w <= 0 then w = #((b:GetText() or ""):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) * 6 end
+  return math.ceil(w + (pad or 16))
+end
+-- a flat button (1.9.0: flat from the start, also on pages built after the window opened). w nil: as wide as its label.
+-- tip { title, text }; b.tip can be changed later.
 local function Button(parent, label, x, y, w, h, onClick, tip)
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-  b:SetSize(w, h or 18); b:SetPoint("TOPLEFT", x, y); b:SetText(label)
+  b:SetSize(w or 40, h or 18); b:SetPoint("TOPLEFT", x, y); b:SetText(label)
+  if not w then b:SetWidth(LabelWidth(b)) end
   b:SetScript("OnClick", onClick)
-  if tip then GF.AddTooltip(b, tip[1], tip[2]) end
+  b.tip = tip
+  b:SetScript("OnEnter", function(self)
+    if not (self.tip and GameTooltip) then return end
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(self.tip[1])
+    if self.tip[2] then GameTooltip:AddLine(self.tip[2], 1, 1, 1, true) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  if GF.FlatButton then GF.FlatButton(b) end
   return b
+end
+-- set a button's label and make it as wide as the label
+local function Relabel(b, label, pad)
+  b:SetText(label); b:SetWidth(LabelWidth(b, pad))
+  return b:GetWidth()
 end
 
 -- a tick box: get() says if it is on, set() flips it
@@ -414,7 +437,7 @@ BUILD.bar = function(p)
   p.bar = Check(p, "Show the farm bar", 0, -24, function() local b = GF.FarmBar and GF.FarmBar(); return b ~= nil and b:IsShown() end,
     function() GF.FarmToggle() end)
   p.mm = Check(p, "Minimap button (the gold coin)", 0, -44, function() return not GF.DB().minimapHidden end,
-    function() GF.MinimapToggle() end, "Left-click: the farm bar. Right-click: the calculator. Shift-click: this menu. Drag it around the minimap.")
+    function() GF.MinimapToggle() end, "Click: this menu. Right-click: the farm bar and window. Shift-click: the calculator. Drag it around the minimap.")
   p.sizeFarm = Slider(p, "Farm bar size", 0, -76, 60, 160, function() return math.floor(GF.WindowScale("farm") * 100 + 0.5) end,
     function(v) GF.SetWindowScale("farm", v / 100, true) end)
   p.sizeCalc = Slider(p, "Calculator size", 0, -98, 60, 160, function() return math.floor(GF.WindowScale("calc") * 100 + 0.5) end,
@@ -802,21 +825,59 @@ end
 -- Professions: the cheapest path from your skill to 300 (Path), what to buy for the next steps (Shopping), and for
 -- Fishing the zones to fish at your skill. Logic in Professions.lua.
 BUILD.profs = function(p)
+  -- 1.9.0 layout (Jacob's mockup): title and the view tabs + options on one line, your professions as tabs with your
+  -- skill, a skill bar, one note line, the table, the total, buttons as wide as their labels. Nothing runs out of
+  -- its box: labels are measured, long names shortened to their cell.
   Header(p, "Professions")
   local PW = W - SIDE - 24
-  local CHARW = 5.6
+  local TY = -66                       -- the table's top
   p.tabs = {}
-  p.opts = Button(p, "Options", PW - 62, 2, 62, 16, function() if p.optBox:IsShown() then p.optBox:Hide() else p.optBox:Show() end end,
+  local o = function() return GF.ProfOpt() end
+
+  -- options: a small gear at the top right, the box drops under it
+  p.opts = Button(p, "", PW - 18, 1, 18, 16, function() if p.optBox:IsShown() then p.optBox:Hide() else p.optBox:Show() end end,
     { "Options", "The panel at the profession window, the chat lines, the farm bar line." })
-  p.status = Text(p, 0, -40, PW - 120, "GameFontHighlightSmall")
-  p.viewPath = Button(p, "Path", PW - 112, -36, 54, 18, function() GF.ProfOpt().view = "path"; p.Refresh() end,
-    { "Path", "Every step from your skill to 300: what to make and how many, at today's prices." })
-  p.viewShop = Button(p, "Shopping", PW - 56, -36, 56, 18, function() GF.ProfOpt().view = "shop"; p.Refresh() end,
-    { "Shopping", "What the next steps take, less what you have in your bags and bank." })
-  p.pt = Table(p, -58, { { "Skill", 0, 52 }, { "Make", 54, 188 }, { "How many", 244, 62, "RIGHT" }, { "Cost", 308, PW - 312, "RIGHT" } })
-  p.ft = Table(p, -58, { { "Zone", 0, 110 }, { "Lost", 112, 40, "RIGHT" }, { "Worth a catch", 156, 84, "RIGHT" }, { "Most caught", 244, PW - 248, "RIGHT" } })
+  p.opts.icon = p.opts:CreateTexture(nil, "ARTWORK")
+  p.opts.icon:SetTexture("Interface\\Icons\\INV_Misc_Gear_01"); p.opts.icon:SetSize(12, 12); p.opts.icon:SetPoint("CENTER", 0, 0)
+  p.opts.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  -- the two views of a page, as tabs left of the gear: Path | Shopping, or for Mining Gather | Smelting
+  p.view1 = Button(p, "Path", 0, 1, nil, 16, function() p.View(1) end)
+  p.view2 = Button(p, "Shopping", 0, 1, nil, 16, function() p.View(2) end)
+  p.viewPath, p.viewShop = p.view1, p.view2         -- older names, for tests and scripts
+  local function PlaceViews()
+    local x = PW - 22
+    for _, b in ipairs({ p.view2, p.view1 }) do x = x - b:GetWidth() + 1; b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, 1) end
+  end
+  function p.View(n)
+    if p.key == "mining" then o().mineView = (n == 2) and "smelt" or "gather"
+    else o().view = (n == 2) and "shop" or "path" end
+    p.sel, p.pick = nil, nil
+    p.Refresh()
+  end
+
+  -- the skill bar and the note line
+  p.bar = CreateFrame("Frame", nil, p)
+  p.bar:SetPoint("TOPLEFT", 0, -37); p.bar:SetSize(PW, 12)
+  p.bar.bg = p.bar:CreateTexture(nil, "BACKGROUND"); p.bar.bg:SetAllPoints(); p.bar.bg:SetColorTexture(0, 0, 0, 0.8)
+  p.bar.fill = p.bar:CreateTexture(nil, "ARTWORK"); p.bar.fill:SetPoint("TOPLEFT", 0, 0); p.bar.fill:SetSize(1, 12)
+  p.bar.fill:SetColorTexture(0.18, 0.42, 0.18, 1)
+  p.bar.edge = {}
+  for i, sd in ipairs({ { "TOPLEFT", "TOPRIGHT", nil, 1 }, { "BOTTOMLEFT", "BOTTOMRIGHT", nil, 1 }, { "TOPLEFT", "BOTTOMLEFT", 1, nil }, { "TOPRIGHT", "BOTTOMRIGHT", 1, nil } }) do
+    local e = p.bar:CreateTexture(nil, "BORDER"); e:SetPoint(sd[1], p.bar, sd[1], 0, 0); e:SetPoint(sd[2], p.bar, sd[2], 0, 0)
+    if sd[3] then e:SetWidth(sd[3]) else e:SetHeight(sd[4]) end
+    e:SetColorTexture(0.42, 0.35, 0.23, 1); p.bar.edge[i] = e
+  end
+  p.bar.text = p.bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  p.bar.text:SetPoint("CENTER", 0, 0); p.bar.text:SetWidth(PW - 8); p.bar.text:SetWordWrap(false)
+  p.status = p.bar.text                               -- older name
+  p.note = Text(p, 0, -52, PW, "GameFontHighlightSmall")
+
+  -- three tables share the place: crafting path / shopping, fishing, gathering
+  p.pt = Table(p, TY, { { "Skill", 0, 52 }, { "Make", 54, PW - 54 - 150 }, { "How many", PW - 148, 62, "RIGHT" }, { "Cost", PW - 84, 84, "RIGHT" } })
+  p.ft = Table(p, TY, { { "Zone", 0, 120 }, { "Lost", 122, 40, "RIGHT" }, { "Worth a catch", 166, 84, "RIGHT" }, { "Most caught", 254, PW - 254, "RIGHT" } })
+  p.st = Table(p, TY, { { "Reagent", 0, PW - 210 }, { "Need", PW - 206, 46, "RIGHT" }, { "Have", PW - 156, 46, "RIGHT" }, { "Buy", PW - 106, 106, "RIGHT" } })
+  p.gt = Table(p, TY, { { "Skill", 0, 52 }, { "Mine", 54, 86 }, { "Where", 142, PW - 142 - 126 }, { "Per hour", PW - 124, 66, "RIGHT" }, { "", PW - 56, 56, "RIGHT" } })
   p.t = p.pt
-  -- two tables share the place: show one
   local function TShow(t, on)
     local all = { t.foot, t.rule }
     for _, h in ipairs(t.head) do all[#all + 1] = h end
@@ -829,17 +890,34 @@ BUILD.profs = function(p)
   end
   local function Use(t)
     if p.t ~= t then TShow(p.t, false); TShow(t, true); p.t = t end
+    if t ~= p.gt and p.go then p.go:Hide() end
   end
-  local by = -58 - 22 - ROWS * 15 - 20
-  p.b1 = Button(p, "", 0, by, 150, 20, function() if p.b1.fn then p.b1.fn() end end)
-  p.b2 = Button(p, "", 154, by, 110, 20, function() if p.b2.fn then p.b2.fn() end end)
-  p.b3 = Button(p, "", 268, by, PW - 268, 20, function() if p.b3.fn then p.b3.fn() end end)
-  -- options: a small box over the page
+  TShow(p.ft, false); TShow(p.gt, false); TShow(p.st, false)
+
+  -- the buttons under the table, side by side, each as wide as its label
+  local BY = TY - 20 - ROWS * 15 - 20
+  p.b1 = Button(p, "", 0, BY, nil, 18, function() if p.b1.fn then p.b1.fn() end end)
+  p.b2 = Button(p, "", 0, BY, nil, 18, function() if p.b2.fn then p.b2.fn() end end)
+  p.b3 = Button(p, "", 0, BY, nil, 18, function() if p.b3.fn then p.b3.fn() end end)
+  local function Btn(b, label, fn, tip)
+    if not label then b:Hide(); b.fn = nil; return end
+    Relabel(b, label); b.fn = fn; b.tip = tip; b:Show()
+  end
+  local function PlaceButtons()
+    local x = 0
+    for _, b in ipairs({ p.b1, p.b2, p.b3 }) do
+      if b:IsShown() then b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, BY); x = x + b:GetWidth() + 6 end
+    end
+  end
+  -- the gathering row's button: on the picked row, at its right end
+  p.go = Button(p, "Route", 0, 0, nil, 14, function() if p.pick then p.Go(p.pick) end end)
+  p.go:Hide()
+
+  -- options: a small box under the gear
   p.optBox = CreateFrame("Frame", nil, p, "BackdropTemplate")
-  p.optBox:SetPoint("TOPRIGHT", 0, -18); p.optBox:SetSize(270, 74)
+  p.optBox:SetPoint("TOPRIGHT", 0, -18); p.optBox:SetSize(276, 74)
   if p.optBox.SetFrameLevel then p.optBox:SetFrameLevel((p:GetFrameLevel() or 1) + 40) end
   GF.Style(p.optBox, 0.98); p.optBox:EnableMouse(true); p.optBox:Hide()
-  local o = function() return GF.ProfOpt() end
   p.optBench = Check(p.optBox, "Cheapest skill-up at the profession window", 6, -6, function() return o().bench end,
     function() o().bench = not o().bench; GF.BenchRefresh() end, "A small panel beside the game's profession window, ranking the recipes you know by gold a point.")
   p.optChat = Check(p.optBox, "Chat line when a step is done", 6, -24, function() return o().chat end,
@@ -851,76 +929,130 @@ BUILD.profs = function(p)
       if o().bar and b and not b:IsShown() and GF.FarmToggle then GF.FarmToggle() end
       if GF.FarmBarRefresh then GF.FarmBarRefresh() end end,
     "In place of the session time: Tailoring 142  Bolt of Silk Cloth to 145. A Where to farm goal or a route comes first.")
-  for _, c in ipairs({ p.optBench, p.optChat, p.optBar }) do c:SetWidth(258) end
+  for _, c in ipairs({ p.optBench, p.optChat, p.optBar }) do c:SetWidth(264) end
 
-  local function Cols(names)
-    for i, n in ipairs(names) do p.t.head[i]:SetText("|cff9d9d9d" .. n .. "|r") end
+  local function Cols(t, names)
+    for i, n in ipairs(names) do t.head[i]:SetText("|cff9d9d9d" .. n .. "|r") end
   end
-  -- the professions as tabs: yours first, the rest under More
+  local function Name(k)
+    local _, _, n = GF.ProfInfo(GF.ProfIndex(k))
+    return n or k
+  end
+
+  -- every profession: crafting and gathering first, then Cooking, First Aid, Fishing (Smelting lives in Mining)
+  local SECONDARY = { cooking = true, firstaid = true, fishing = true }
+  local function AllKeys()
+    local main, sec = {}, {}
+    for _, d in ipairs(GF.DATA.PROF or {}) do
+      if d[1] ~= "smelting" then if SECONDARY[d[1]] then sec[#sec + 1] = d[1] else main[#main + 1] = d[1] end end
+    end
+    for _, g in ipairs(GF.PROF_GATHER or {}) do main[#main + 1] = g[1] end
+    sec[#sec + 1] = "fishing"
+    -- keep Cooking, First Aid, Fishing in that order
+    for _, k in ipairs(sec) do main[#main + 1] = k end
+    return main
+  end
+  p.AllKeys = AllKeys
+
+  -- the tabs: your professions with your skill; what does not fit, and the ones you don't have, under All...
+  p.more = Button(p, "All...", 0, -18, nil, 16, function() p.ShowMore() end, { "Every profession", "See the path of any profession, also one you don't have." })
   local function Tabs()
     local skills = GF.ProfSkills()
     p.skills = skills
     local list = {}
-    for i, d in ipairs(GF.DATA.PROF or {}) do if skills[d[1]] then list[#list + 1] = d[1] end end
-    if skills.fishing then list[#list + 1] = "fishing" end
-    local sel = GF.ProfOpt().sel
-    if not sel or (not skills[sel] and not GF.ProfOpt().selOther) then sel = list[1] or (GF.DATA.PROF[1] and GF.DATA.PROF[1][1]) end
+    for _, k in ipairs(AllKeys()) do if skills[k] then list[#list + 1] = k end end
+    local sel = o().sel
+    if sel == "smelting" then sel = "mining" end
+    if not sel or (not skills[sel] and not o().selOther) then sel = list[1] or AllKeys()[1] end
     local shown = {}
     for _, k in ipairs(list) do shown[#shown + 1] = k end
     local inList = false
     for _, k in ipairs(shown) do if k == sel then inList = true end end
-    if not inList and sel then shown[#shown + 1] = sel end
+    if not inList and sel then table.insert(shown, 1, sel) end
+    local room = PW - p.more:GetWidth() - 2
+    -- as many as fit, in order; the picked one always: the last ones make room for it (the rest are under All...)
+    local function Label(k) local s = skills[k]; return Name(k) .. (s and (" |cff9d9d9d" .. s[1] .. "|r") or "") end
+    p.measureB = p.measureB or Button(p, "", 0, 0, nil, 16, nil)
+    p.measureB:Hide()
+    local widths, fit, used, hasSel = {}, {}, 0, false
+    for _, k in ipairs(shown) do
+      widths[k] = Relabel(p.measureB, Label(k), 14)
+      if used + widths[k] - 1 <= room then fit[#fit + 1] = k; used = used + widths[k] - 1; if k == sel then hasSel = true end end
+    end
+    if not hasSel and sel then
+      while #fit > 0 and used + widths[sel] - 1 > room do used = used - widths[fit[#fit]] + 1; table.remove(fit) end
+      fit[#fit + 1] = sel; used = used + widths[sel] - 1
+    end
     local x = 0
-    for i, k in ipairs(shown) do
+    for i, k in ipairs(fit) do
       local b = p.tabs[i]
       if not b then
-        b = Button(p, "", 0, -18, 60, 18, function(self) GF.ProfOpt().sel = self.key; GF.ProfOpt().selOther = not (p.skills or {})[self.key]; p.sel = nil; p.Refresh() end)
+        b = Button(p, "", 0, -18, nil, 16, function(self) o().sel = self.key; o().selOther = not (p.skills or {})[self.key]; p.sel, p.pick = nil, nil; p.Refresh() end)
         p.tabs[i] = b
       end
-      local name = k == "fishing" and "Fishing" or select(3, GF.ProfInfo(GF.ProfIndex(k)))
-      local w = math.floor(#name * CHARW + 14)
-      b.key = k; b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -18)
-      b:SetText((k == sel and "|cffffd100" or "|cff9d9d9d") .. name .. "|r"); b:Show()
-      x = x + w + 2
+      local w = Relabel(b, Label(k), 14)
+      b.key = k; b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -18); b:Show()
+      GF.FlatOn(b, k == sel)
+      x = x + w - 1
     end
-    for i = #shown + 1, #p.tabs do p.tabs[i]:Hide() end
-    if not p.more then
-      p.more = Button(p, "More", 0, -18, 44, 18, function() p.ShowMore() end, { "Other professions", "See the path of a profession you don't have." })
-    end
-    p.more:ClearAllPoints(); p.more:SetPoint("TOPLEFT", math.min(x, PW - 44), -18)
+    for i = #fit + 1, #p.tabs do p.tabs[i]:Hide() end
+    p.more:ClearAllPoints(); p.more:SetPoint("TOPLEFT", x + 1, -18)
+    GF.FlatOn(p.more, false)
     return sel
   end
-  -- More: every profession, as a pick list
+  -- All...: every profession, as a pick list, your skill beside the ones you have
   p.moreBox = CreateFrame("Frame", nil, p, "BackdropTemplate")
-  p.moreBox:SetPoint("TOPLEFT", 0, -38); p.moreBox:SetSize(150, 10 * 15 + 8)
+  p.moreBox:SetPoint("TOPLEFT", 0, -36); p.moreBox:SetSize(170, 10 * 15 + 8)
   if p.moreBox.SetFrameLevel then p.moreBox:SetFrameLevel((p:GetFrameLevel() or 1) + 40) end
   GF.Style(p.moreBox, 0.98); p.moreBox:EnableMouse(true); p.moreBox:Hide()
   p.moreBox.rows = {}
   function p.ShowMore()
     if p.moreBox:IsShown() then p.moreBox:Hide(); return end
-    local all = {}
-    for _, d in ipairs(GF.DATA.PROF or {}) do all[#all + 1] = { d[1], d[2] } end
-    all[#all + 1] = { "fishing", "Fishing" }
-    for i, a in ipairs(all) do
+    local all = AllKeys()
+    for i, k in ipairs(all) do
       local b = p.moreBox.rows[i]
       if not b then
-        b = CreateFrame("Button", nil, p.moreBox); b:SetSize(142, 15); b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 15)
+        b = CreateFrame("Button", nil, p.moreBox); b:SetSize(162, 15); b:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 15)
         b.hl = b:CreateTexture(nil, "HIGHLIGHT"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.15)
         b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetPoint("LEFT", 4, 0)
-        b:SetScript("OnClick", function(self) GF.ProfOpt().sel = self.key; GF.ProfOpt().selOther = not (p.skills or {})[self.key]; p.moreBox:Hide(); p.sel = nil; p.Refresh() end)
+        b.text:SetWidth(154); b.text:SetWordWrap(false)
+        b:SetScript("OnClick", function(self) o().sel = self.key; o().selOther = not (p.skills or {})[self.key]; p.moreBox:Hide(); p.sel, p.pick = nil, nil; p.Refresh() end)
         p.moreBox.rows[i] = b
       end
-      local s = (p.skills or {})[a[1]]
-      b.key = a[1]; b.text:SetText(a[2] .. (s and (" |cff9d9d9d" .. s[1] .. "|r") or ""))
+      local s = (p.skills or {})[k]
+      b.key = k; b.text:SetText(Name(k) .. (s and (" |cff9d9d9d" .. s[1] .. "|r") or "")); b:Show()
     end
+    for i = #all + 1, #p.moreBox.rows do p.moreBox.rows[i]:Hide() end
     p.moreBox:SetHeight(#all * 15 + 8)
     p.moreBox:Show()
   end
 
-  local function Btn(b, label, fn, tip)
-    if not label then b:Hide(); return end
-    b:SetText(label); b.fn = fn; b:Show()
-    if tip then GF.AddTooltip(b, tip[1], tip[2]) end
+  -- a cell's text shortened (with ..) until it fits the cell: names never run under the next column
+  local function Fit(text, width)
+    p.measure = p.measure or Text(p, 0, 0, nil, "GameFontHighlightSmall")
+    p.measure:Hide()
+    local pre, body, post = text:match("^(|c%x%x%x%x%x%x%x%x)(.-)(|r)$")
+    if not pre then pre, body, post = "", text, "" end
+    if body:find("|") then return text end           -- several colours in one cell: these are short (money)
+    p.measure:SetText(body)
+    if p.measure:GetStringWidth() <= width then return text end
+    while #body > 3 do
+      body = body:sub(1, -2):gsub("%s+$", "")
+      p.measure:SetText(body .. "..")
+      if p.measure:GetStringWidth() <= width then break end
+    end
+    return pre .. body .. ".." .. post
+  end
+  p.Fit = Fit
+  local function FitRow(t, cells)
+    for i, c in ipairs(t.cols) do if cells[i] and c[3] then cells[i] = Fit(cells[i], c[3] - 2) end end
+    return cells
+  end
+  -- gold an hour, short: 14g 50s, or 75s 20c under a gold
+  local function Gold(c)
+    c = math.floor(c or 0)
+    if c >= 10000 then return ("|cffffd100%dg|r |cffc7c7cf%ds|r"):format(math.floor(c / 10000), math.floor(c / 100) % 100) end
+    return GF.FarmMoney(c)
   end
 
   local function OnEnter(d, btn)
@@ -931,45 +1063,59 @@ BUILD.profs = function(p)
       GameTooltip:Show()
     end
   end
-  local function OnClick(d) if d.pick then p.sel = d.pick; p.Draw() end end
-  for _, t in ipairs({ p.pt, p.ft }) do t.onEnter = OnEnter; t.onClick = OnClick end
-  TShow(p.ft, false)
+  local function OnClick(d)
+    if d.pick then p.sel = d.pick; p.Draw()
+    elseif d.step then p.pick = d.step; p.Draw() end
+  end
+  for _, t in ipairs({ p.pt, p.ft, p.gt, p.st }) do t.onEnter = OnEnter; t.onClick = OnClick end
+
+  -- a trainer line: "150  Train Expert · any trainer"; in the gathering table the where gets its own column
+  local function TrainRow(st, cols)
+    local what, where = GF.ProfTrainerShort(st)
+    local B = "|cff40c0ff%s|r"
+    local cells = { B:format(st.at), B:format(what .. " · " .. where) }
+    if cols == 5 then cells[2], cells[3] = B:format(what), B:format(where) end
+    for i = #cells + 1, cols do cells[i] = "" end
+    return { cells = FitRow(cols == 5 and p.gt or p.pt, cells), tip = { ("Train %s at %d"):format(st.rank, st.at), GF.ProfTrainerText(st) .. ".",
+      ("You can learn it from skill %d and level %d. Until then your skill stops at %d."):format(st.need, st.level, st.at) } }
+  end
 
   local function DrawFishing(skill, max)
     Use(p.ft)
     local data = {}
     for _, st in ipairs(GF.FishTrainSteps(skill, max)) do
-      data[#data + 1] = { lit = false, cells = { "|cff40c0ffTrain at " .. st.at .. "|r", "", "", "|cff40c0ff" .. GF.FarmShort(GF.ProfTrainerText(st), 30) .. "|r" },
-        tip = { "Train at " .. st.at, ("Fishing stops at %d until you learn %s."):format(st.at, st.rank) } }
+      local r = TrainRow(st, 4)
+      local what, where = GF.ProfTrainerShort(st)
+      r.cells = FitRow(p.ft, { "|cff40c0ff" .. what .. "|r", "", "", "|cff40c0ff" .. where .. "|r" })
+      data[#data + 1] = r
     end
     for _, z in ipairs(GF.FishZones(skill)) do
       local lost = z.catch >= 1 and "|cff40ff40none|r" or ("|cffff9933%d%%|r"):format(math.floor((1 - z.catch) * 100 + 0.5))
-      data[#data + 1] = { zone = z, cells = { GF.FarmShort(z.zone, 16), lost, GF.FarmMoney(z.value),
-        z.best and QName(GF.ProfItemName(z.best), GF.ProfItemQuality(z.best)) or "" },
+      data[#data + 1] = { zone = z, cells = FitRow(p.ft, { z.zone, lost, GF.FarmMoney(z.value),
+        z.best and QName(GF.ProfItemName(z.best), GF.ProfItemQuality(z.best)) or "" }),
         tip = { z.zone, ("Fish lost: %s at your skill (none from %d)."):format(z.catch >= 1 and "none" or (math.floor((1 - z.catch) * 100 + 0.5) .. "%"), z.base + 95),
           "Worth a catch: everything the zone gives, at Auctionator prices (vendor without), lost catches counted." } }
     end
     local per = GF.FishSkillChance(skill)
+    p.note:SetText(("|cff9d9d9dAt %d: about %s a point. Pools to fish: Routes.|r"):format(skill, per >= 1 and "1 catch" or (("%.0f catches"):format(1 / per))))
     p.t.empty = "No zone found."
-    p.t:Set(data, ("At %d: about %s a point. Pools: Routes > Fishing."):format(skill, per >= 1 and "1 catch" or (("%.0f catches"):format(1 / per))))
+    p.t:Set(data, "Worth a catch: Auctionator prices.")
     Btn(p.b1, "Fishing routes", function() GF.RouteOpt().kind = "f"; GF.MenuToggle("routes") end,
       { "Fishing routes", "Loops through the fishing pools (schools, wreckage...) of a zone." })
     Btn(p.b2, nil); Btn(p.b3, nil)
   end
 
-  local function DrawPath(idx, skill, max, name)
+  local function DrawPath(idx, skill, max, name, key)
     Use(p.pt)
-    Cols({ "Skill", "Make", "How many", "Cost" })
+    Cols(p.pt, { "Skill", "Make", "How many", "Cost" })
     local path = GF.ProfPath(idx, skill, max)
     p.path = path
     local data, cur, total = {}, GF.ProfStepAt(path, skill), 0
     for i, s in ipairs(path) do
       if s.kind == "train" then
-        data[#data + 1] = { cells = { "|cff40c0ff" .. s.at .. "|r", "|cff40c0ff" .. GF.FarmShort(GF.ProfTrainerText(s), 34) .. "|r", "", "" },
-          tip = { ("Train %s at %d"):format(s.rank, s.at), GF.ProfTrainerText(s) .. ".",
-            ("You can learn it from skill %d and level %d. Until then your skill stops at %d."):format(s.need, s.level, s.at) } }
+        data[#data + 1] = TrainRow(s, 4)
       elseif s.kind == "none" then
-        data[#data + 1] = { cells = { ("%d-%d"):format(s.from, s.to), "|cff9d9d9dNo recipe you can learn gives a point|r", "", "" },
+        data[#data + 1] = { cells = FitRow(p.pt, { ("%d-%d"):format(s.from, s.to), "|cff9d9d9dNo recipe gives a point here|r", "", "" }),
           tip = { "Nothing to make here", "Patterns you know count once your profession window has been open. Without them, the trainer's recipes run out here." } }
       else
         local lit = (i == cur)
@@ -978,20 +1124,22 @@ BUILD.profs = function(p)
         local done = s.to <= skill
         local cost = (s.missing or 0) > 0 and "|cff9d9d9d?|r" or GF.FarmMoney(lit and math.floor(s.each * math.ceil(left - 0.001)) or s.cost)
         if not done then total = total + ((s.missing or 0) > 0 and 0 or (lit and math.floor(s.each * math.ceil(left - 0.001)) or s.cost)) end
-        local nm = GF.FarmShort(GF.ProfRecipeName(s.spell), 30)
-        if GF.ProfVendorPattern(GF.ProfRecipe(s.spell)) and not done then nm = GF.FarmShort(GF.ProfRecipeName(s.spell), 22) .. " |cff9d9d9d(pattern)|r" end
-        data[#data + 1] = { spell = s.spell, at = math.max(skill, s.from), lit = lit, cells = {
+        local nm = GF.ProfRecipeName(s.spell) or "?"
+        if GF.ProfVendorPattern(GF.ProfRecipe(s.spell)) and not done then nm = Fit(nm, p.pt.cols[2][3] - 62) .. " |cff9d9d9d(pattern)|r" end
+        data[#data + 1] = { spell = s.spell, at = math.max(skill, s.from), lit = lit, cells = FitRow(p.pt, {
           (done and "|cff6f6f6f" or lit and "|cffffd100" or "") .. ("%d-%d"):format(s.from, s.to) .. "|r",
           done and ("|cff6f6f6f" .. nm .. "|r") or nm,
           done and "|cff6f6f6fdone|r" or (lit and ("%d more"):format(math.ceil(left - 0.001)) or ("~%d"):format(math.ceil(s.crafts - 0.001))),
-          done and "" or cost } }
+          done and "" or cost }) }
       end
     end
-    -- the page that holds your step
     if cur then p.t.page = math.max(1, math.ceil(cur / ROWS)) end
-    local known = GF.ProfKnown(p.key)
+    local known = GF.ProfKnown(key)
+    local winName = key == "smelting" and "Smelting" or name
+    if not known then p.note:SetText(("|cff9d9d9dOpen your |r%s|cff9d9d9d window once so your patterns count.|r"):format(winName))
+    else p.note:SetText("|cff9d9d9dHover a step for its colours and where to learn it.|r") end
     p.t.empty = "No recipe data for this profession."
-    p.t:Set(data, ("To 300 about %s."):format(GF.FarmMoney(total)) .. (known and "" or (" Open your %s window once for your patterns."):format(name)))
+    p.t:Set(data, ("To 300: about %s"):format(GF.FarmMoney(total)))
     Btn(p.b1, "Shopping list to chat", function()
       local list, tot = GF.ProfShopping(path, skill)
       GF.Print(("%s %d, the next steps take (bags and bank counted), about %s:"):format(name, skill, GF.FarmMoney(tot)))
@@ -1005,8 +1153,7 @@ BUILD.profs = function(p)
   end
 
   local function DrawShop(idx, skill, max, name)
-    Use(p.pt)
-    Cols({ "Reagent", "Need", "Have", "Buy" })
+    Use(p.st)
     local path = GF.ProfPath(idx, skill, max)
     local list, total = GF.ProfShopping(path, skill)
     p.list = list
@@ -1021,11 +1168,13 @@ BUILD.profs = function(p)
       if farm then
         tip[#tip + 1] = ("Farm: %s, %s: about %d an hour (%s for %d)."):format(farm.name, farm.zone, math.floor(farm.per + 0.5), Hours(e.missing / farm.per * 3600), e.missing)
       end
-      data[#data + 1] = { pick = e, lit = (e == p.sel), cells = { QName(GF.ProfItemName(e.id), GF.ProfItemQuality(e.id)), tostring(e.need),
+      local nm = Fit(GF.ProfItemName(e.id) or "?", p.st.cols[1][3] - 2)
+      data[#data + 1] = { pick = e, lit = (e == p.sel), cells = { ("|cff%s%s|r"):format(QCOL[GF.ProfItemQuality(e.id) or 1] or "ffffff", nm), tostring(e.need),
         (e.missing == 0 and "|cff40ff40" or "") .. e.have .. "|r", e.missing == 0 and "|cff40ff40have|r" or buy }, tip = tip }
     end
+    p.note:SetText("|cff9d9d9dThe next 3 steps, less your bags and bank. Click a reagent. V vendor, ~ a guess.|r")
     p.t.empty = "Nothing to buy: the next steps need nothing, or there is no path."
-    p.t:Set(data, ("Next 3 steps: about %s to buy. V vendor, ~ guess. Click a reagent."):format(GF.FarmMoney(total)))
+    p.t:Set(data, ("To buy: about %s"):format(GF.FarmMoney(total)))
     local e = p.sel
     local farm = e and GF.ProfFarmRow(e.id)
     Btn(p.b1, "Send to Auctionator", function() GF.ProfToAuctionator(list, ("Gold Farm: %s %d"):format(name, skill)) end,
@@ -1043,28 +1192,132 @@ BUILD.profs = function(p)
     if p.b2.SetEnabled then p.b2:SetEnabled(e and GF.WhereDrops and GF.WhereDrops(e.id) and true or false) end
   end
 
+  -- Mining, Herbalism, Skinning: what to gather at each skill, and where
+  function p.Go(st)
+    local r = GF.GatherGo(st)
+    if r == "where" then
+      GF.MenuToggle("where")
+      local wp = GF.MenuPageFrame("where")
+      if wp and st.item then wp.edit:SetText(GF.ProfItemName(st.item) or ""); wp.Search(st.item) end
+    elseif not r then GF.Print("No route there at your skill yet.") end
+  end
+  -- "Mithril Deposit" -> "Mithril", "Small Thorium Vein" -> "Small Thorium" (the column says Mine)
+  local function Short(n) return (tostring(n or "?"):gsub(" Mineral Vein$", ""):gsub(" Vein$", ""):gsub(" Deposit$", "")) end
+  local function DrawGather(key, skill, max, name, learned)
+    Use(p.gt)
+    local kind = GF.ProfGatherKind(key)
+    Cols(p.gt, { "Skill", kind == "s" and "Beasts" or kind == "m" and "Mine" or "Herb", "Where", "Per hour", "" })
+    local path = GF.GatherPath(key, skill, max)
+    local data, cur = {}, nil
+    for _, st in ipairs(path) do
+      if st.kind == "train" then data[#data + 1] = TrainRow(st, 5)
+      elseif st.kind == "none" then
+        data[#data + 1] = { cells = { ("%d-%d"):format(st.from, st.to), "|cff9d9d9dnothing found|r", "", "", "" } }
+      else
+        local isCur = not cur and skill >= st.from and skill < st.to
+        local d = { step = st }
+        if isCur then cur = d end
+        local what = kind == "s" and (st.lo == st.hi and ("lvl %d"):format(st.lo) or ("lvl %d-%d"):format(st.lo, st.hi)) or Short(st.main)
+        local where = kind == "s" and (st.zone .. ": " .. st.name) or st.zone
+        local o1, y1, g1, gr1 = GF.GatherColors(st.req)
+        d.cells = FitRow(p.gt, { ("%d-%d"):format(st.from, st.to), what, where, Gold(st.gold), "" })
+        d.tip = { kind == "s" and (st.name .. ", " .. st.zone) or (st.main .. " in " .. st.zone),
+          ("|cffff8040%d|r |cffffff00%d|r |cff40c040%d|r |cff808080%d|r: a point every time to %d, then less and less."):format(o1, y1, g1, gr1, g1 - 1),
+          ("About %d skill points an hour from %d, %s an hour (%s)."):format(math.floor(st.ph + 0.5), st.from, GF.FarmMoney(st.gold),
+            kind == "s" and "skins only, Auctionator prices" or "everything you gather there, Auctionator prices"),
+          kind == "s" and "Click to pick it, then Farm: its camps on the map and the minimap, and a waypoint." or "Click to pick it, then Route: the loop through the zone's nodes, with dots on the minimap." }
+        data[#data + 1] = d
+        if st.alt and isCur then          -- another choice, only for the step you are on (the rest stays quiet)
+          local a = st.alt
+          local alt = { step = { kind = "gather", from = st.from, to = st.to, map = a.map, zone = a.zone, main = a.main, req = a.req, ph = a.ph,
+            gold = a.gold, mob = a.mob, item = a.item, lo = a.lo, hi = a.hi, name = a.name, gkind = kind } }
+          local aw = kind == "s" and ("lvl %d-%d"):format(a.lo or 0, a.hi or 0) or Short(a.main)
+          alt.cells = FitRow(p.gt, { "", "|cff9d9d9dor " .. aw .. "|r", "|cff9d9d9d" .. (kind == "s" and (a.zone .. ": " .. a.name) or a.zone) .. "|r",
+            "|cff9d9d9d" .. Gold(a.gold):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r", "" })
+          alt.tip = { "Another choice", ("%s: about %d points an hour, %s an hour."):format(a.zone, math.floor(a.ph + 0.5), GF.FarmMoney(a.gold)) }
+          data[#data + 1] = alt
+        end
+      end
+    end
+    -- the picked step: yours unless you clicked another
+    if not p.pick or p.pick.gkind ~= kind then p.pick = cur and cur.step or (data[1] and data[1].step) end
+    local at
+    for i, d in ipairs(data) do d.lit = d.step ~= nil and d.step == p.pick; if d.lit then at = i end end
+    if at then p.t.page = math.max(1, math.ceil(at / ROWS)) end
+    -- the note: what is best now
+    local now = cur and cur.step
+    if kind == "s" then
+      -- the highest level you can skin: level x 5 from 100, (level - 10) x 10 from 10
+      local top = skill >= 100 and math.floor(skill / 5) or skill >= 10 and (math.floor(skill / 10) + 10) or 10
+      p.note:SetText(learned and ("|cff9d9d9dAt %d you can skin beasts up to level %d.|r"):format(skill, top)
+        or ("|cff9d9d9dYou don't have %s: shown from 1. Any trainer teaches it.|r"):format(name))
+    elseif now then
+      local c = GF.GatherColor(now.req, skill)
+      p.note:SetText(("|cff9d9d9dBest for you now: |r|cff40c0ff%s in %s|r|cff9d9d9d (%s at %d).|r"):format(Short(now.main), now.zone, c, skill))
+    else
+      p.note:SetText(learned and "|cff9d9d9dYou are at the top.|r" or ("|cff9d9d9dYou don't have %s: shown from 1.|r"):format(name))
+    end
+    p.t.empty = "No data for this profession."
+    p.t:Set(data, kind == "s" and "Per hour: skins only, Auctionator prices" or "Per hour: what you gather, Auctionator prices")
+    -- the button on the picked row
+    local shownRow
+    if at and math.ceil(at / ROWS) == p.t.page then shownRow = at - (p.t.page - 1) * ROWS end
+    if shownRow and p.pick and p.pick.map then
+      Relabel(p.go, kind == "s" and "Farm" or "Route", 12)
+      p.go:ClearAllPoints(); p.go:SetPoint("TOPRIGHT", p, "TOPLEFT", PW, TY - 16 - (shownRow - 1) * 15)
+      p.go.tip = kind == "s" and { "Farm", "Its camps on the map and the minimap, a waypoint, and Where to farm with its skin." }
+        or { "Route", "Start the loop through this zone's nodes: dots on the minimap, the next one as a waypoint." }
+      p.go:Show()
+    else p.go:Hide() end
+    if kind == "s" then
+      Btn(p.b1, "Where to farm", function() GF.MenuToggle("where") end, { "Where to farm", "Every place to farm an item, leather and hides too." })
+      Btn(p.b2, nil)
+    else
+      Btn(p.b1, "Open Routes", function() GF.RouteOpt().kind = kind; GF.RouteCacheClear(); GF.MenuToggle("routes") end,
+        { "Routes", "Every zone's loop for herbs and ores, best gold an hour first." })
+      Btn(p.b2, nil)
+    end
+    Btn(p.b3, nil)
+  end
+
   function p.Draw()
     local sel = p.key
-    local o = GF.ProfOpt()
-    p.viewPath:SetText((o.view == "path" and "|cffffd100" or "|cff9d9d9d") .. "Path|r")
-    p.viewShop:SetText((o.view == "shop" and "|cffffd100" or "|cff9d9d9d") .. "Shopping|r")
     local s = (p.skills or {})[sel]
     local skill, max = s and s[1] or 1, s and s[2] or 0
-    if sel == "fishing" then
-      p.viewPath:Hide(); p.viewShop:Hide()
-      p.status:SetText(("|cffffd100Fishing|r %s"):format(s and (skill .. " / " .. max) or "|cff9d9d9d(not learned: shown from 1)|r"))
-      DrawFishing(skill, max)
+    local name = Name(sel)
+    local idx = GF.ProfIndex(sel)
+    -- the view tabs
+    local smelt = GF.ProfIndex("smelting")
+    local v1, v2
+    if sel == "mining" and type(smelt) == "number" then v1, v2 = "Gather", "Smelting"
+    elseif type(idx) == "number" then v1, v2 = "Path", "Shopping" end
+    if v1 then
+      Relabel(p.view1, v1, 14); Relabel(p.view2, v2, 14); PlaceViews(); p.view1:Show(); p.view2:Show()
+      local second = (sel == "mining") and GF.ProfOpt().mineView == "smelt" or (sel ~= "mining" and GF.ProfOpt().view == "shop")
+      GF.FlatOn(p.view1, not second); GF.FlatOn(p.view2, second)
+    else p.view1:Hide(); p.view2:Hide() end
+    -- the skill bar: your skill of 300, the rank and what to train next
+    local rankName = max >= 300 and "Artisan" or max >= 225 and "Expert" or max >= 150 and "Journeyman" or "Apprentice"
+    local nextRank
+    for _, rk in ipairs(GF.PROF_RANKS or {}) do if max < 300 and rk.cap >= math.max(max, 75) then nextRank = rk; break end end
+    p.bar.fill:SetWidth(math.max(1, math.floor(PW * math.min(1, (s and skill or 0) / 300))))
+    if s then
+      p.bar.text:SetText(("%d / %d · %s%s"):format(skill, max, rankName,
+        nextRank and (" · train %s at %d+"):format(nextRank.rank, nextRank.at) or ""))
     else
-      p.viewPath:Show(); p.viewShop:Show()
-      local idx = GF.ProfIndex(sel)
-      local _, _, name = GF.ProfInfo(idx)
-      local nextRank
-      for _, st in ipairs(GF.ProfPath(idx, skill, max)) do if st.kind == "train" then nextRank = st; break end end
-      p.status:SetText(("|cffffd100%s|r %s%s"):format(name, s and (skill .. " / " .. max) or "|cff9d9d9d(not learned: shown from 1)|r",
-        nextRank and ("  |cff9d9d9d· %s at %d+|r"):format(nextRank.rank, nextRank.need) or ""))
-      if o.view == "shop" then DrawShop(idx, skill, max, name) else DrawPath(idx, skill, max, name) end
+      p.bar.text:SetText(("%s: not learned · shown from 1"):format(name))
     end
+    -- the page
+    if sel == "fishing" then DrawFishing(skill, max)
+    elseif type(idx) == "string" then
+      if sel == "mining" and GF.ProfOpt().mineView == "smelt" and type(smelt) == "number" then
+        DrawPath(smelt, skill, max, "Mining", "smelting")
+      else DrawGather(sel, skill, max, name, s ~= nil) end
+    elseif GF.ProfOpt().view == "shop" then DrawShop(idx, skill, max, name)
+    else DrawPath(idx, skill, max, name, sel) end
+    PlaceButtons()
     p.optBench:Sync(); p.optChat:Sync(); p.optBar:Sync()
+    if type(idx) == "number" then p.optBar:Show() else p.optBar:Hide() end
   end
   p.Refresh = function()
     p.key = Tabs()

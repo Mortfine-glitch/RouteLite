@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.8.0
+Gold Farm & Calculator 1.9.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -8,10 +8,11 @@ Install
   Auctionator is optional but recommended: with it, the loot you farm is valued at auction prices.
 
 Minimap button
-  A gold coin on the edge of the minimap. Left-click: farm and gold. Right-click: the calculator.
+  A gold coin on the edge of the minimap. Click: the menu and settings (on the page you had open).
+  Right-click: the farm bar and its window. Shift-click: the calculator.
   Drag it around the minimap; /gfc minimap hides or shows it.
 
-Menu (/gfc menu, Menu under the farm bar, right-click the bar, or shift-click the minimap coin)
+Menu (/gfc menu, Menu under the farm bar, right-click the bar, or click the minimap coin)
   One window with a sidebar:
     Session      the running session in full (kills, quest gold, value by quality, XP...), Start/Pause, New, Report.
     History      for all your characters (or one: the button at the top right):
@@ -111,7 +112,9 @@ Mailbox favourites (Menu > Settings > Mailbox, or /gfc mail)
 Professions (Menu > Professions, or /gfc prof tailoring)
   The cheapest way from your skill to 300, at today's Auctionator prices, for Alchemy, Blacksmithing, Enchanting,
   Engineering, Leatherworking, Tailoring, Cooking and First Aid, from every Forever recipe (AtlasLoot Forever 1.60.1).
-  Your professions are the tabs; More shows the others (from skill 1).
+  Your professions are the tabs, with your skill; All... shows every profession (one you don't have: from skill 1).
+  Your skills are read even under a closed header of the Skills tab, and the skill a profession window shows is
+  kept. /gfc prof skills says which ones were found.
     Path       each step: the skill range, what to make, how many (crafts with a skill-up chance counted) and the cost.
                Your step is lit, done steps are grey. Blue lines say what to train and where (Artisan: the trainer
                near you; Cooking, First Aid and Fishing: the Expert book and the Artisan quest).
@@ -129,6 +132,14 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   A recipe gives a point every time while orange, with the chance (grey - skill) / (grey - yellow) while yellow or
   green, never grey. Forever's new recipes only say when they are learned: their colours are estimates ("about" in
   the tooltip) until your profession window shows them, then they are corrected.
+  Mining, Herbalism, Skinning: what to gather at each skill and the best place for it (most skill points an hour),
+  with the gold an hour. Your step is lit, with another choice under it; click a step to pick it.
+    Route      (Mining, Herbalism) starts the loop through that zone's nodes, like Routes: dots on the minimap.
+    Farm       (Skinning) the beast's camps on the map and the minimap, a waypoint, and Where to farm for its skin.
+    Smelting   (Mining's second view) the cheapest bars for points, as a path.
+  A node or a beast turns yellow 25 points above the skill it needs, green 50 above, grey 100 above; orange and
+  yellow always give a point. A beast needs its level x 5 (from level 21) or (level - 10) x 10. Rare veins (Silver,
+  Gold, Truesilver) count for a small share of a spot they share with common ones.
   Fishing: the zones at your skill, how many fish get away there, what a catch is worth, the fish you catch most, and
   how many catches a point takes; Fishing routes opens the pool loops.
   At the profession window: "Cheapest skill-up" sits beside it, the recipes you know that still give a point, cheapest
@@ -146,6 +157,11 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.9.0
+    Professions: your professions are found even under a closed header (they showed as "not learned"). Mining,
+    Herbalism and Skinning have guides that suggest a route or a beast for your skill; Mining also has Smelting.
+    The page is cleaner: flat buttons as wide as their labels, tabs with your skill, a skill bar, nothing cut off.
+    Minimap coin: click opens the menu and settings, right-click the farm, Shift-click the calculator.
   New in 1.8.0
     Profession guides: Menu > Professions (/gfc prof). The cheapest path to 300 at today's prices, a shopping list
     you can send to Auctionator, the cheapest skill-up beside your profession window, and where to fish at your skill.

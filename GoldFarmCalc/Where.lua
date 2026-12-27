@@ -146,6 +146,9 @@ function GF.WhereMobLevel(mob)
   return l[1], l[2], l[3] == 1
 end
 
+-- kills an hour on a camp of n spawn points
+function GF.WhereKph(n, elite) return math.min(KPH, (n or 0) * PER_SPAWN) / (elite and ELITE_SLOW or 1) end
+
 -- every place to farm one item: one row per mob and zone
 --   { mob, name, map, zone, n (spawn points), lo, hi, elite, p (per kill), kph, per (an hour), value (copper an hour) }
 -- and how many mobs drop it with no open-world spawn (dungeons, events)
@@ -178,7 +181,7 @@ function GF.WhereRows(item, sort)
   end
   for _, s in pairs(seen) do for _, r in ipairs(s.rows) do r.p = s.p end end   -- a mob listed twice (loot and skinning)
   for _, r in ipairs(rows) do
-    r.kph = math.min(KPH, r.n * PER_SPAWN) / (r.elite and ELITE_SLOW or 1)
+    r.kph = GF.WhereKph(r.n, r.elite)
     r.per = r.p * r.kph
     r.value = r.per * price
   end

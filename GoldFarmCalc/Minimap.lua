@@ -1,6 +1,7 @@
 -- The minimap button: a gold coin on the edge of the minimap.
---   Left-click: the farm bar with its window dropped down (again: closes it). Right-click: the calculator.
---   Shift-click: the menu (history and settings).
+--   Click: the menu (settings and every page), on the page you had open. Right-click: the farm bar with its window
+--   dropped down (again: closes it). Shift-click: the calculator. (1.9.0; before: left farm, right calculator,
+--   shift menu.)
 --   Drag it around the minimap; it keeps its place. /gfc minimap hides or shows it.
 local _, GF = ...
 
@@ -32,11 +33,29 @@ local function Tip(self)
     GameTooltip:AddDoubleLine("Gold per hour", GF.FarmMoney(GF.FarmPerHour(GF.FarmTotal())), 0.8, 0.8, 0.8, 1, 1, 1)
   end
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Left-click: farm and gold", 0.6, 0.6, 0.6)
-  GameTooltip:AddLine("Right-click: calculator", 0.6, 0.6, 0.6)
-  GameTooltip:AddLine("Shift-click: menu (history, settings)", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Click: menu and settings", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Right-click: farm bar and window", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Shift-click: calculator", 0.6, 0.6, 0.6)
   GameTooltip:AddLine("Drag: move this button", 0.6, 0.6, 0.6)
   GameTooltip:Show()
+end
+
+-- what a click does: "menu", "farm" or "calc"
+function GF.MinimapClickAction(which, shift)
+  if shift then return "calc" end
+  if which == "RightButton" then return "farm" end
+  return "menu"
+end
+function GF.MinimapClick(which, shift)
+  local a = GF.MinimapClickAction(which, shift)
+  if a == "calc" then GF.CalcToggle()
+  elseif a == "farm" then
+    local bar = GF.FarmBar and GF.FarmBar()
+    local win = GF.FarmFrame and GF.FarmFrame()
+    if bar and bar:IsShown() and win and win:IsShown() then GF.FarmToggle()       -- all of it closes
+    else GF.FarmWindowToggle(true) end                                            -- the bar and its window
+  else GF.MenuToggle() end                                                        -- the menu, on the last page
+  return a
 end
 
 local function Build()
@@ -60,16 +79,7 @@ local function Build()
   btn.border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
   btn.border:SetSize(53, 53); btn.border:SetPoint("TOPLEFT", 0, 0)
 
-  btn:SetScript("OnClick", function(_, which)
-    if IsShiftKeyDown and IsShiftKeyDown() then GF.MenuToggle()
-    elseif which == "RightButton" then GF.CalcToggle()
-    else
-      local bar = GF.FarmBar and GF.FarmBar()
-      local win = GF.FarmFrame and GF.FarmFrame()
-      if bar and bar:IsShown() and win and win:IsShown() then GF.FarmToggle()       -- all of it closes
-      else GF.FarmWindowToggle(true) end                                            -- the bar and its window
-    end
-  end)
+  btn:SetScript("OnClick", function(_, which) GF.MinimapClick(which, IsShiftKeyDown and IsShiftKeyDown()) end)
   btn:SetScript("OnEnter", Tip)
   btn:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
   btn:SetScript("OnDragStart", function(self)
