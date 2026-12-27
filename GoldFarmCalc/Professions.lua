@@ -1,0 +1,795 @@
+-- Profession guides (1.8.0): the cheapest way from your skill to 300, worked out from every Forever recipe
+-- (Data/Professions.lua, from AtlasLoot Forever) at today's Auctionator prices, a shopping list of what you still need
+-- (to chat or as an Auctionator shopping list), the cheapest skill-up beside the game's own profession window,
+-- and for Fishing the zones to fish at your skill.
+--   Recipe colours: orange (always a point) up to yellow, yellow and green give a point with the chance
+--   (grey - skill) / (grey - yellow), grey never. Forever's new recipes only say when they are learned: their yellow and
+--   grey are estimates from similar recipes, corrected from what your profession window shows.
+--   Fishing: a catch is lost unless skill >= zone base + 95 (chance skill - base + 5 %); a catch gives a point always
+--   under 75, then with 2500 / (skill - 50) % (CMaNGOS).
+-- The page is in Menu.lua (BUILD.profs); the bench panel and the chat lines live here.
+local _, GF = ...
+
+local function D() return GF.DATA or {} end
+local function Readable(v) if GF.FarmReadable and not GF.FarmReadable(v) then return nil end; return v end
+local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
+
+local RANKS = {   -- skill cap, the rank that lifts it, skill and level it needs
+  { cap = 75, rank = "Journeyman", at = 50, level = 10 },
+  { cap = 150, rank = "Expert", at = 125, level = 20 },
+  { cap = 225, rank = "Artisan", at = 200, level = 35 },
+}
+local CITY = { [1453] = "Stormwind", [1454] = "Orgrimmar", [1455] = "Ironforge", [1456] = "Thunder Bluff", [1457] = "Darnassus",
+  [1458] = "Undercity", [1450] = "Moonglade" }
+-- the secondary professions' Expert and Artisan: a book and a quest
+local SECONDARY = {
+  cooking = { artisan = { { "Dirge Quikcleave", 1446, 52.6, 29.0, "AH" } }, quest = "his quest" },
+  firstaid = { artisan = { { "Doctor Gregory Victor", 1417, 73.4, 36.9, "H" }, { "Doctor Gustaf VanHowzen", 1445, 67.8, 49.0, "A" } }, quest = "the Triage quest" },
+  fishing = { artisan = { { "Nat Pagle", 1445, 58.6, 60.1, "AH" } }, quest = "his quest" },
+}
+-- recipes with a cooldown (transmutes, Mooncloth): never in a path
+local COOLDOWN = { [11479] = true, [11480] = true, [17187] = true, [17559] = true, [17560] = true, [17561] = true, [17562] = true,
+  [17563] = true, [17564] = true, [17565] = true, [17566] = true, [25146] = true, [18560] = true }
+local nameIndex = {}
+local HYST = 1.2         -- keep the recipe you are on while it costs at most 20 % more a point than the best
+local SHOP_STEPS = 3     -- the shopping list covers this many steps from where you are
+
+local function Opt()
+  local db = GF.DB()
+  if type(db.prof) ~= "table" then db.prof = {} end
+  local o = db.prof
+  if type(o.known) ~= "table" then o.known = {} end     -- [key] = { [spell] = true }: read from your profession window
+  if type(o.seen) ~= "table" then o.seen = {} end       -- [spell] = { yellow, grey } learned from the window's colours
+  if o.bench == nil then o.bench = true end             -- the cheapest skill-up beside the profession window
+  if o.chat == nil then o.chat = true end               -- a chat line when a step is done or a trainer is needed
+  o.view = o.view or "path"
+  return o
+end
+GF.ProfOpt = Opt
+
+function GF.ZoneName(map)
+  if CITY[map] then return CITY[map] end
+  local n = GF.WhereZoneName and GF.WhereZoneName(map)
+  if n and not n:find("^map ") then return n end
+  if C_Map and C_Map.GetMapInfo then
+    local ok, info = pcall(C_Map.GetMapInfo, map)
+    if ok and type(info) == "table" and type(info.name) == "string" then return info.name end
+  end
+  return n or "?"
+end
+
+-- ===== Professions =====
+-- index, key, name, skill line
+function GF.ProfInfo(i)
+  local p = D().PROF and D().PROF[i]
+  if p then return i, p[1], p[2], p[3] end
+end
+function GF.ProfIndex(key)
+  for i, p in ipairs(D().PROF or {}) do if p[1] == key or p[2]:lower() == tostring(key):lower() then return i end end
+  if key == "fishing" or tostring(key):lower() == "fishing" then return "fishing" end
+end
+GF.PROF_FISHING = { "fishing", "Fishing", 356 }
+
+-- your skill lines: { [key] = { rank, max } } (crafting professions, Cooking, First Aid and Fishing)
+function GF.ProfSkills()
+  local out = {}
+  if not (GetNumSkillLines and GetSkillLineInfo) then return out end
+  local ok, n = pcall(GetNumSkillLines)
+  for i = 1, (ok and tonumber(n) or 0) do
+    local okI, name, header, _, rank, _, _, max = pcall(GetSkillLineInfo, i)
+    name = okI and Readable(name)
+    if type(name) == "string" and not header then
+      local idx = GF.ProfIndex(name)
+      local key = idx == "fishing" and "fishing" or (idx and D().PROF[idx][1])
+      if key then out[key] = { tonumber(Readable(rank)) or 0, tonumber(Readable(max)) or 0 } end
+    end
+  end
+  return out
+end
+
+-- ===== Recipes =====
+local recipe = setmetatable({}, { __mode = "v" })
+-- { spell, prof, made, n, orange, yellow, green, grey, reag = { {id, n} }, pattern, est }
+function GF.ProfRecipe(sp)
+  sp = tonumber(sp)
+  if not sp then return nil end
+  local r = recipe[sp]
+  if r then return r end
+  local d = D().RECIPE and D().RECIPE[sp]
+  if not d then return nil end
+  r = { spell = sp, prof = d[1], made = d[2] ~= 0 and d[2] or nil, n = d[3], orange = d[4], yellow = d[5], grey = d[6],
+        pattern = d[8] ~= 0 and d[8] or nil, est = d[9] == 1, spec = d[10], reag = {} }
+  for id, c in tostring(d[7]):gmatch("(%d+):(%d+)") do r.reag[#r.reag + 1] = { tonumber(id), tonumber(c) } end
+  -- what your profession window showed corrects the estimates
+  local s = Opt().seen[sp]
+  if s then
+    if s[1] then r.yellow = s[1] end
+    if s[2] then r.grey = s[2] end
+  end
+  if r.yellow < r.orange then r.yellow = r.orange end
+  if s and s[2] and r.grey <= r.yellow then r.yellow = math.max(r.orange, r.grey - 10) end   -- grey seen before the guessed yellow
+  if r.grey <= r.yellow then r.grey = r.yellow + 1 end
+  r.green = math.floor(r.yellow + (r.grey - r.yellow) / 2)
+  recipe[sp] = r
+  return r
+end
+function GF.ProfRecipesOf(idx)
+  local out = {}
+  for sp, d in pairs(D().RECIPE or {}) do if d[1] == idx then out[#out + 1] = sp end end
+  table.sort(out)
+  return out
+end
+
+function GF.ProfItemName(id)
+  local n = Readable((GetItemInfo(id)))
+  if type(n) == "string" then return n end
+  local d = D().RITEM and D().RITEM[id]
+  if d then return d[1] end
+  return GF.LootItemName and GF.LootItemName(id) or ("item " .. tostring(id))
+end
+function GF.ProfItemQuality(id)
+  local _, _, q = GetItemInfo(id)
+  q = tonumber(Readable(q))
+  if q then return q end
+  local d = D().RITEM and D().RITEM[id]
+  return d and d[4] or 1
+end
+
+local PREFIX = { "Pattern: ", "Plans: ", "Formula: ", "Recipe: ", "Schematic: ", "Manual: " }
+function GF.ProfRecipeName(sp)
+  local name
+  if C_Spell and C_Spell.GetSpellInfo then
+    local ok, info = pcall(C_Spell.GetSpellInfo, sp)
+    if ok and type(info) == "table" then name = Readable(info.name) end
+  end
+  if not name and GetSpellInfo then
+    local ok, n = pcall(GetSpellInfo, sp)
+    if ok then name = Readable(n) end
+  end
+  if type(name) == "string" and name ~= "" then return name end
+  local r = GF.ProfRecipe(sp)
+  if r and r.made then return GF.ProfItemName(r.made) end
+  if r and r.pattern then
+    local n = GF.ProfItemName(r.pattern)
+    for _, p in ipairs(PREFIX) do if n:sub(1, #p) == p then return n:sub(#p + 1) end end
+    return n
+  end
+  return "Recipe " .. tostring(sp)
+end
+
+-- the colour at a skill: "orange", "yellow", "green", "grey" (nil: can't make it yet)
+function GF.ProfColor(r, skill)
+  if skill < r.orange then return nil end
+  if skill < r.yellow then return "orange" end
+  if skill < r.green then return "yellow" end
+  if skill < r.grey then return "green" end
+  return "grey"
+end
+-- the chance that one craft gives a point
+function GF.ProfChance(r, skill)
+  if skill < r.orange or skill >= r.grey then return 0 end
+  if skill < r.yellow then return 1 end
+  return math.max(0, math.min(1, (r.grey - skill) / (r.grey - r.yellow)))
+end
+GF.PROF_COL = { orange = "ff8040", yellow = "ffff00", green = "40c040", grey = "808080" }
+
+-- ===== Prices =====
+-- what one costs to get: a vendor that never runs out, else Auctionator, else a guess (3 x what a vendor pays)
+-- copper, and "vendor" | "ah" | "guess" | nil
+function GF.ProfBuyPrice(id)
+  local d = D().RITEM and D().RITEM[id]
+  if d and d[2] > 0 then return d[2], "vendor" end
+  if GF.AuctionPrice then
+    local ok, ah = pcall(GF.AuctionPrice, nil, id, GF.ProfItemName(id))
+    if ok and type(ah) == "number" then return ah, "ah" end
+  end
+  local sell = d and d[3] or 0
+  if sell == 0 then
+    local _, _, _, _, _, _, _, _, _, _, s = GetItemInfo(id)
+    sell = tonumber(Readable(s)) or 0
+  end
+  if sell > 0 then return sell * 3, "guess" end
+  return nil
+end
+local function SellPrice(id)
+  local d = D().RITEM and D().RITEM[id]
+  if d and d[3] > 0 then return d[3] end
+  local _, _, _, _, _, _, _, _, _, _, s = GetItemInfo(id)
+  return tonumber(Readable(s)) or 0
+end
+-- one craft: reagents cost, what the result sells back to a vendor, cost after that (never under 5 % of the
+-- reagents), and how many reagents have no price at all
+function GF.ProfCraftCost(r)
+  local cost, missing = 0, 0
+  for _, rc in ipairs(r.reag) do
+    local p = GF.ProfBuyPrice(rc[1])
+    if p then cost = cost + p * rc[2] else missing = missing + 1 end
+  end
+  local back = r.made and SellPrice(r.made) * (r.n or 1) or 0
+  return cost, back, math.max(math.floor(cost * 0.05), cost - back), missing
+end
+
+-- ===== Known recipes (read from the profession window) =====
+function GF.ProfKnown(key) return Opt().known[key] end
+local function Available(r, key)
+  if COOLDOWN[r.spell] then return false end    -- once a day or less: no way to level with it
+  local known = Opt().known[key]
+  if known and known[r.spell] then return true end
+  if r.spec then return false end                -- Dragonscale, Armorsmith, Goblin...: only once you know it
+  -- the trainer teaches every recipe that has no pattern; Forever's new recipes count once you know them (some come
+  -- from quests or drops the data does not say)
+  if not r.pattern then return not r.est end
+  -- a pattern a friendly vendor always has counts too (bought on the way)
+  return GF.ProfVendorPattern(r) ~= nil
+end
+local function Side()
+  local side = UnitFactionGroup and Readable(UnitFactionGroup("player"))
+  return side == "Horde" and "H" or side == "Alliance" and "A" or nil
+end
+-- the vendors of a pattern, friendly ones first
+function GF.ProfPatternVendors(pattern)
+  local out, tag = {}, Side()
+  for _, v in ipairs((D().RPATTERN and D().RPATTERN[pattern]) or {}) do
+    if not tag or tostring(v[9]):find(tag) then table.insert(out, 1, v) else out[#out + 1] = v end
+  end
+  return out
+end
+-- a friendly vendor that never runs out of the pattern (and you don't know it yet), or nil
+function GF.ProfVendorPattern(r)
+  if not r.pattern or COOLDOWN[r.spell] then return nil end
+  local known = Opt().known[select(2, GF.ProfInfo(r.prof))]
+  if known and known[r.spell] then return nil end
+  local tag = Side()
+  for _, v in ipairs(GF.ProfPatternVendors(r.pattern)) do
+    if v[8] == 0 and v[10] ~= 1 and (not tag or tostring(v[9]):find(tag)) then return v end
+  end
+end
+
+-- ===== The path to 300 =====
+-- steps: { kind = "craft", from, to, spell, crafts, each, cost, missing } and { kind = "train", at, rank, who }
+local pathCache, pathAt = {}, 0
+function GF.ProfCacheClear() pathCache = {}; nameIndex = {} end
+local function Now() return (GetTime and GetTime()) or (time and time()) or 0 end
+function GF.ProfPath(idx, from, maxRank, opts)
+  opts = opts or {}
+  local ck = table.concat({ tostring(idx), tostring(from), tostring(maxRank), opts.all and "a" or "" }, ":")
+  if Now() - pathAt > 30 then pathCache = {}; pathAt = Now() end
+  if pathCache[ck] then return pathCache[ck] end
+  local res = GF.ProfPathBuild(idx, from, maxRank, opts)
+  pathCache[ck] = res
+  return res
+end
+function GF.ProfPathBuild(idx, from, maxRank, opts)
+  local _, key = GF.ProfInfo(idx)
+  if not key then return {} end
+  from = math.max(1, tonumber(from) or 1)
+  local cands = {}
+  for _, sp in ipairs(GF.ProfRecipesOf(idx)) do
+    local r = GF.ProfRecipe(sp)
+    if r and (opts.all or Available(r, key)) and r.grey > from then
+      local _, _, net, missing = GF.ProfCraftCost(r)
+      cands[#cands + 1] = { r = r, net = net, missing = missing }
+    end
+  end
+  local per, pick = {}, nil
+  for x = from, 299 do
+    local best, bestV
+    local function V(c)
+      local ch = GF.ProfChance(c.r, x)
+      if ch <= 0 then return nil end
+      return (c.net + c.missing * 1e7) / ch
+    end
+    for _, c in ipairs(cands) do
+      local v = V(c)
+      if v and (not bestV or v < bestV or (v == bestV and c.r.spell < best.r.spell)) then best, bestV = c, v end
+    end
+    if pick then
+      local v = V(pick)
+      if v and bestV and v <= bestV * HYST then best = pick end
+    end
+    pick = best
+    per[x] = best
+  end
+  -- runs of the same recipe make the steps; runs under 3 points join the step before when it still works there
+  local steps = {}
+  local function Run(x, c)
+    local n = 0
+    for y = x, math.min(299, x + 2) do if per[y] == c then n = n + 1 else break end end
+    return n
+  end
+  for x = from, 299 do
+    local c, last = per[x], steps[#steps]
+    if c and last and last.c == c then last.to = x + 1
+    elseif c and last and last.c and GF.ProfChance(last.c.r, x) > 0 and Run(x, c) < 3 then last.to = x + 1
+    elseif c then steps[#steps + 1] = { kind = "craft", c = c, from = x, to = x + 1 }
+    elseif last and last.kind == "none" then last.to = x + 1
+    else steps[#steps + 1] = { kind = "none", from = x, to = x + 1 } end
+  end
+  -- caps: a step that crosses 75, 150 or 225 is cut there, with what to train in between
+  local out = {}
+  local secondary = SECONDARY[key]
+  for _, s in ipairs(steps) do
+    local a = s.from
+    for _, rk in ipairs(RANKS) do
+      if rk.cap > a and rk.cap < s.to then
+        out[#out + 1] = { kind = s.kind, c = s.c, from = a, to = rk.cap }
+        a = rk.cap
+      end
+    end
+    out[#out + 1] = { kind = s.kind, c = s.c, from = a, to = s.to }
+  end
+  local final = {}
+  for _, s in ipairs(out) do
+    for _, rk in ipairs(RANKS) do
+      if s.from == rk.cap and (maxRank or 0) <= rk.cap then
+        final[#final + 1] = { kind = "train", at = rk.cap, rank = rk.rank, need = rk.at, level = rk.level, key = key,
+                              secondary = secondary and true or false }
+      end
+    end
+    if s.kind == "craft" then
+      local crafts = 0
+      for x = s.from, s.to - 1 do crafts = crafts + 1 / GF.ProfChance(s.c.r, x) end
+      s.spell, s.crafts, s.each, s.missing = s.c.r.spell, crafts, s.c.net, s.c.missing
+      s.cost = math.floor(s.c.net * math.ceil(crafts - 0.001))
+    end
+    s.c = nil
+    final[#final + 1] = s
+  end
+  -- join "nothing to make" runs into one line
+  local joined = {}
+  for _, s in ipairs(final) do
+    local last = joined[#joined]
+    if s.kind == "none" and last and last.kind == "none" then last.to = s.to else joined[#joined + 1] = s end
+  end
+  return joined
+end
+
+-- the step your skill is in (index), from a path
+function GF.ProfStepAt(path, skill)
+  for i, s in ipairs(path) do
+    if s.kind ~= "train" and skill >= s.from and skill < s.to then return i end
+  end
+end
+
+-- ===== Shopping list =====
+local function Count(id)
+  if not GetItemCount then return 0 end
+  local ok, n = pcall(GetItemCount, id, true)
+  return ok and tonumber(Readable(n)) or 0
+end
+-- the reagents of the next steps from the skill: { id, need, have, missing, each, src, total }, total copper
+function GF.ProfShopping(path, skill, steps)
+  steps = steps or SHOP_STEPS
+  local need, order = {}, {}
+  local i, n = GF.ProfStepAt(path, skill) or 1, 0
+  while path[i] and n < steps do
+    local s = path[i]
+    if s.kind == "craft" then
+      n = n + 1
+      local r = GF.ProfRecipe(s.spell)
+      local from = math.max(s.from, skill)
+      local crafts = 0
+      for x = from, s.to - 1 do crafts = crafts + 1 / GF.ProfChance(r, x) end
+      crafts = math.ceil(crafts - 0.001)
+      for _, rc in ipairs(r.reag) do
+        if not need[rc[1]] then need[rc[1]] = 0; order[#order + 1] = rc[1] end
+        need[rc[1]] = need[rc[1]] + rc[2] * crafts
+      end
+    end
+    i = i + 1
+  end
+  local out, total = {}, 0
+  for _, id in ipairs(order) do
+    local have = Count(id)
+    local each, src = GF.ProfBuyPrice(id)
+    local missing = math.max(0, need[id] - have)
+    local t = each and each * missing or 0
+    total = total + t
+    out[#out + 1] = { id = id, need = need[id], have = have, missing = missing, each = each, src = src, total = t }
+  end
+  table.sort(out, function(a, b) if (a.missing > 0) ~= (b.missing > 0) then return a.missing > 0 end; return a.total > b.total end)
+  return out, total
+end
+
+-- farm a reagent instead: the best place an hour (Where to farm), or nil
+function GF.ProfFarmRow(id)
+  if not (GF.WhereRows and GF.WhereDrops and GF.WhereDrops(id)) then return nil end
+  local rows = GF.WhereRows(id, "hour")
+  local r = rows and rows[1]
+  if r and r.per and r.per >= 0.5 then r.item = id; return r end
+end
+
+-- The shopping list as an Auctionator shopping list (exact names, how many), else in chat. Returns true when
+-- Auctionator took it.
+function GF.ProfToAuctionator(list, title)
+  local api = Auctionator and Auctionator.API and Auctionator.API.v1
+  local items = {}
+  for _, e in ipairs(list) do if e.missing > 0 and e.src ~= "vendor" then items[#items + 1] = e end end
+  if #items == 0 then GF.Print("Nothing to buy at the auction house: you have it all (or a vendor sells it)."); return false end
+  if type(api) == "table" and type(api.CreateShoppingList) == "function" and type(api.ConvertToSearchString) == "function" then
+    local searches = {}
+    for _, e in ipairs(items) do
+      local ok, s = pcall(api.ConvertToSearchString, "GoldFarmCalc", { searchString = GF.ProfItemName(e.id), isExact = true, quantity = e.missing })
+      if ok and type(s) == "string" then searches[#searches + 1] = s end
+    end
+    local ok, err = pcall(api.CreateShoppingList, "GoldFarmCalc", title, searches)
+    if ok then
+      GF.Print(("Auctionator shopping list \"%s\": %d item%s. Open it in Auctionator's Shopping tab at the auction house."):format(title, #searches, #searches == 1 and "" or "s"))
+      return true
+    end
+    GF.Print("Auctionator did not take the list (" .. tostring(err) .. "). Here it is in chat:")
+  else
+    GF.Print("Auctionator not found. The list to buy:")
+  end
+  for _, e in ipairs(items) do print(("  %d %s  %s"):format(e.missing, GF.ProfItemName(e.id), e.each and GF.FarmMoney(e.each * e.missing) or "?")) end
+  return false
+end
+
+-- where a recipe comes from, in words
+function GF.ProfSource(r)
+  if r.spec and not r.pattern then return "Needs " .. r.spec end
+  if not r.pattern then return r.est and "A Forever recipe: where it is taught is not known yet" or "No pattern: taught by a trainer (a few come from quests)" end
+  local p = GF.ProfPatternVendors(r.pattern)[1]
+  local name = GF.ProfItemName(r.pattern)
+  if p and p[1] == "v" then
+    local place = (p[3] ~= "" and p[3]) or (p[4] ~= 0 and GF.ZoneName(p[4])) or ""
+    return ("%s: %s%s%s, %s%s"):format(name, p[2], place ~= "" and ", " or "", place, p[8] == 1 and "few in stock" or GF.FarmMoney(p[7]),
+      p[10] == 1 and " (needs reputation)" or ""), true
+  end
+  if GF.WhereDrops and GF.WhereDrops(r.pattern) then return name .. ": a drop (Where to farm knows the mobs)", true end
+  return name .. ": a drop, quest or reputation", true
+end
+
+-- who teaches a rank, in words, friendly ones first
+function GF.ProfTrainerText(step)
+  local side = UnitFactionGroup and Readable(UnitFactionGroup("player"))
+  local tag = side == "Horde" and "H" or side == "Alliance" and "A" or nil
+  local function Pick(list)
+    for _, t in ipairs(list or {}) do if not tag or t[5]:find(tag) then return ("%s, %s"):format(t[1], GF.ZoneName(t[2])) end end
+    local t = list and list[1]
+    return t and ("%s, %s"):format(t[1], GF.ZoneName(t[2]))
+  end
+  local _, _, name, line = GF.ProfInfo(GF.ProfIndex(step.key) ~= "fishing" and GF.ProfIndex(step.key) or 0)
+  name = name or "Fishing"
+  if step.secondary then
+    local sec = SECONDARY[step.key]
+    if step.rank == "Expert" then
+      local b = D().EXPERTBOOK and D().EXPERTBOOK[step.key]
+      return ("Expert %s: the book %s (%s)"):format(name, b and GF.ProfItemName(b[1]) or "", b and Pick(b[2]) or "a vendor")
+    elseif step.rank == "Artisan" then
+      return ("Artisan %s: %s from %s"):format(name, sec.quest, Pick(sec.artisan) or "?")
+    end
+    return ("Journeyman %s at a %s trainer"):format(name, name)
+  end
+  if step.rank == "Artisan" then
+    local who = Pick(D().ARTISAN and D().ARTISAN[line])
+    return ("Artisan %s at %s"):format(name, who or "an Artisan trainer")
+  end
+  return ("%s %s at any %s trainer"):format(step.rank, name, name)
+end
+
+-- ===== Fishing =====
+function GF.FishSkillChance(skill)
+  if skill < 75 then return 1 end
+  return math.min(1, 25 / math.max(1, skill - 50))
+end
+-- zones: { map, zone, base, catch (0-1), value (copper a catch), best item }, the ones you lose none in first,
+-- then by value a catch
+function GF.FishZones(skill)
+  local out = {}
+  for map, d in pairs(D().FISHZONE or {}) do
+    local catch = math.max(0, math.min(1, (skill - d[2] + 5) / 100))
+    if catch > 0 then
+      local value, best, bestV = 0, nil, -1
+      for id, per in tostring(d[3]):gmatch("(%d+):(%d+)") do
+        id, per = tonumber(id), tonumber(per) / 1000
+        local p = GF.WhereItemValue and GF.WhereItemValue(id) or 0
+        value = value + p * per
+        if per > bestV then best, bestV = id, per end
+      end
+      out[#out + 1] = { map = map, zone = GF.ZoneName(map), base = d[2], catch = catch, value = value * catch, best = best }
+    end
+  end
+  table.sort(out, function(a, b)
+    if (a.catch >= 1) ~= (b.catch >= 1) then return a.catch >= 1 end
+    if a.catch < 1 and a.catch ~= b.catch then return a.catch > b.catch end
+    if a.value ~= b.value then return a.value > b.value end
+    return a.map < b.map
+  end)
+  return out
+end
+-- the fishing ranks as path lines
+function GF.FishTrainSteps(skill, maxRank)
+  local out = {}
+  for _, rk in ipairs(RANKS) do
+    if (maxRank or 0) <= rk.cap and rk.cap + 75 > skill then
+      out[#out + 1] = { kind = "train", at = rk.cap, rank = rk.rank, need = rk.at, level = rk.level, key = "fishing", secondary = true }
+    end
+  end
+  return out
+end
+
+-- ===== The profession window: what you know, its colours, the cheapest skill-up =====
+local function WindowAPI()
+  if CraftFrame and CraftFrame.IsShown and CraftFrame:IsShown() and GetNumCrafts then
+    return { n = GetNumCrafts, info = function(i) local name, _, kind, avail = GetCraftInfo(i); return name, kind, avail end,
+             line = function() if GetCraftDisplaySkillLine then return GetCraftDisplaySkillLine() end end,
+             select = function(i) if CraftFrame_SetSelection then CraftFrame_SetSelection(i) end; if CraftFrame_Update then CraftFrame_Update() end end,
+             frame = CraftFrame }
+  end
+  if GetNumTradeSkills then
+    return { n = GetNumTradeSkills, info = function(i) local name, kind, avail = GetTradeSkillInfo(i); return name, kind, avail end,
+             line = function() if GetTradeSkillLine then return GetTradeSkillLine() end end,
+             select = function(i)
+               if TradeSkillFrame_SetSelection then TradeSkillFrame_SetSelection(i) elseif SelectTradeSkill then SelectTradeSkill(i) end
+               if TradeSkillFrame_Update then TradeSkillFrame_Update() end end,
+             frame = TradeSkillFrame }
+  end
+end
+local function SpellByName(idx, name)
+  local t = nameIndex[idx]
+  if not t then
+    t = {}
+    for _, sp in ipairs(GF.ProfRecipesOf(idx)) do
+      local n = GF.ProfRecipeName(sp)
+      if n then t[n:lower()] = t[n:lower()] or sp end
+      local r = GF.ProfRecipe(sp)
+      if r and r.made then local m = GF.ProfItemName(r.made):lower(); t[m] = t[m] or sp end
+    end
+    nameIndex[idx] = t
+  end
+  return type(name) == "string" and t[name:lower()] or nil
+end
+GF.ProfSpellByName = SpellByName
+local KIND = { optimal = "orange", medium = "yellow", easy = "green", trivial = "grey" }
+
+-- reads the open window: which profession, its skill, the recipes in it {spell, name, index, color, avail}
+function GF.ProfScan()
+  local api = WindowAPI()
+  if not api then return nil end
+  local okL, lname, rank = pcall(api.line)
+  lname, rank = okL and Readable(lname), okL and tonumber(Readable(rank))
+  local idx = lname and GF.ProfIndex(lname)
+  if not idx or idx == "fishing" then return nil end
+  local _, key = GF.ProfInfo(idx)
+  local o = Opt()
+  o.known[key] = o.known[key] or {}
+  local list = {}
+  local okN, n = pcall(api.n)
+  for i = 1, (okN and tonumber(n) or 0) do
+    local ok, name, kind, avail = pcall(api.info, i)
+    name, kind = ok and Readable(name), ok and Readable(kind)
+    if type(name) == "string" and kind ~= "header" then
+      local sp = SpellByName(idx, name)
+      if sp then
+        if not o.known[key][sp] then o.known[key][sp] = true; pathCache = {} end
+        local col = KIND[kind]
+        list[#list + 1] = { spell = sp, name = name, index = i, color = col, avail = tonumber(Readable(avail)) or 0 }
+        -- the colour the game shows corrects the recipe's limits (estimates first of all)
+        local r = GF.ProfRecipe(sp)
+        if r and rank and col then
+          local s = o.seen[sp] or {}
+          if col == "orange" and r.yellow <= rank then s[1] = rank + 1
+          elseif (col == "yellow" or col == "green") and r.yellow > rank then s[1] = rank
+          end
+          if col ~= "grey" and r.grey <= rank then s[2] = rank + 1
+          elseif col == "grey" and r.grey > rank then s[2] = rank end
+          if s[1] or s[2] then o.seen[sp] = s; recipe[sp] = nil; pathCache = {} end
+        end
+      end
+    end
+  end
+  return { idx = idx, key = key, skill = rank or 0, list = list, api = api }
+end
+
+-- the recipes you know at the bench, cheapest a point first: { spell, name, index, color, chance, perPoint, missing }
+function GF.ProfBench(scan)
+  local out = {}
+  for _, e in ipairs(scan and scan.list or {}) do
+    local r = GF.ProfRecipe(e.spell)
+    if r and e.color ~= "grey" then
+      local ch = (e.color == "orange") and 1 or GF.ProfChance(r, scan.skill)
+      if e.color and e.color ~= "orange" and ch >= 1 then ch = 0.95 end
+      if ch > 0 then
+        local _, _, net, missing = GF.ProfCraftCost(r)
+        out[#out + 1] = { spell = e.spell, name = e.name, index = e.index, color = e.color or GF.ProfColor(r, scan.skill),
+                          chance = ch, perPoint = net / ch, missing = missing, avail = e.avail }
+      end
+    end
+  end
+  table.sort(out, function(a, b)
+    if (a.missing > 0) ~= (b.missing > 0) then return a.missing == 0 end
+    if a.perPoint ~= b.perPoint then return a.perPoint < b.perPoint end
+    return a.spell < b.spell
+  end)
+  return out
+end
+
+-- ===== The bench panel (beside the game's profession window, which it never changes) =====
+local bench
+local BROWS = 6
+local function BenchBuild()
+  bench = CreateFrame("Frame", "GoldFarmCalcBench", UIParent, "BackdropTemplate")
+  bench:SetSize(250, 40 + BROWS * 15 + 26)
+  bench:SetFrameStrata("HIGH")
+  GF.Style(bench, 0.95)
+  bench.title = bench:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  bench.title:SetPoint("TOPLEFT", 8, -7); bench.title:SetText("Cheapest skill-up")
+  bench.head = bench:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  bench.head:SetPoint("TOPLEFT", 8, -24); bench.head:SetWidth(234); bench.head:SetJustifyH("LEFT")
+  bench.head:SetText("|cff9d9d9dRecipe                                Chance   Per point|r")
+  bench.rows = {}
+  for i = 1, BROWS do
+    local b = CreateFrame("Button", nil, bench)
+    b:SetSize(238, 15); b:SetPoint("TOPLEFT", 6, -38 - (i - 1) * 15)
+    b.hl = b:CreateTexture(nil, "BACKGROUND"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.12); b.hl:Hide()
+    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.name:SetPoint("LEFT", 2, 0); b.name:SetWidth(140); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
+    b.ch = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.ch:SetPoint("LEFT", 144, 0); b.ch:SetWidth(36); b.ch:SetJustifyH("RIGHT")
+    b.pp = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.pp:SetPoint("LEFT", 182, 0); b.pp:SetWidth(54); b.pp:SetJustifyH("RIGHT")
+    b:SetScript("OnClick", function(self) if self.e then bench.sel = self.e.spell; GF.BenchRefresh() end end)
+    b:SetScript("OnEnter", function(self) if self.e and GF.ProfRecipeTip then GF.ProfRecipeTip(self, self.e.spell, bench.scan and bench.scan.skill) end end)
+    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    bench.rows[i] = b
+  end
+  bench.note = bench:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  bench.note:SetPoint("TOPLEFT", 8, -40 - BROWS * 15); bench.note:SetWidth(234); bench.note:SetJustifyH("LEFT"); bench.note:SetWordWrap(false)
+  bench.selBtn = CreateFrame("Button", nil, bench, "UIPanelButtonTemplate")
+  bench.selBtn:SetSize(90, 18); bench.selBtn:SetPoint("BOTTOMLEFT", 6, 6); bench.selBtn:SetText("Select it")
+  bench.selBtn:SetScript("OnClick", function() GF.BenchSelect() end)
+  GF.AddTooltip(bench.selBtn, "Select it", "Picks the recipe in the game's profession window. Craft it with the game's own button.")
+  bench.close = CreateFrame("Button", nil, bench, "UIPanelButtonTemplate")
+  bench.close:SetSize(18, 18); bench.close:SetPoint("TOPRIGHT", -4, -4); bench.close:SetText("x")
+  bench.close:SetScript("OnClick", function() bench.dismissed = true; bench:Hide() end)
+  GF.AddTooltip(bench.close, "Close", "Until the profession window opens again. Menu > Professions > Options turns it off.")
+  bench:Hide()
+end
+function GF.BenchFrame() return bench end
+
+function GF.BenchRefresh()
+  if not Opt().bench then if bench then bench:Hide() end; return end
+  local scan = GF.ProfScan()
+  if not scan then if bench then bench:Hide() end; return end
+  if not bench then BenchBuild() end
+  if bench.dismissed then return end
+  bench.scan = scan
+  local rows = GF.ProfBench(scan)
+  bench.list = rows
+  if not bench.sel or not (function() for _, e in ipairs(rows) do if e.spell == bench.sel then return true end end end)() then
+    bench.sel = rows[1] and rows[1].spell
+  end
+  for i, b in ipairs(bench.rows) do
+    local e = rows[i]
+    b.e = e
+    if e then
+      b.name:SetText(("|cff%s%s|r"):format(GF.PROF_COL[e.color] or "ffffff", GF.FarmShort and GF.FarmShort(e.name, 24) or e.name))
+      b.ch:SetText(e.color == "orange" and "100%" or ("~%d%%"):format(math.floor(e.chance * 100 + 0.5)))
+      b.pp:SetText(e.missing > 0 and "|cff9d9d9d?|r" or GF.FarmMoney(e.perPoint))
+      b.hl:SetShown(e.spell == bench.sel); b:Show()
+    else b:Hide() end
+  end
+  local note
+  if #rows == 0 then note = "|cff9d9d9dNo recipe you know gives a point now.|r"
+  else
+    local path = GF.ProfPath(scan.idx, scan.skill, 300)
+    local st = path[GF.ProfStepAt(path, scan.skill) or 0]
+    if st and st.spell then
+      local same = st.spell == rows[1].spell
+      note = ("|cff9d9d9dThe path says|r %s%s"):format(GF.FarmShort and GF.FarmShort(GF.ProfRecipeName(st.spell), 22) or GF.ProfRecipeName(st.spell),
+        same and "|cff9d9d9d: also the cheapest.|r" or "")
+    end
+  end
+  bench.note:SetText(note or "")
+  local api = scan.api
+  local anchor = api and api.frame
+  bench:ClearAllPoints()
+  if anchor then bench:SetPoint("TOPLEFT", anchor, "TOPRIGHT", -30, -14) else bench:SetPoint("CENTER", UIParent, "CENTER", 300, 0) end
+  bench:Show()
+end
+
+function GF.BenchSelect()
+  if not (bench and bench.scan and bench.sel) then return end
+  for _, e in ipairs(bench.list or {}) do
+    if e.spell == bench.sel then pcall(bench.scan.api.select, e.index); return true end
+  end
+end
+
+-- ===== A recipe's tooltip =====
+function GF.ProfRecipeTip(owner, sp, skill)
+  if not GameTooltip then return end
+  local r = GF.ProfRecipe(sp)
+  if not r then return end
+  GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+  GameTooltip:AddLine(GF.ProfRecipeName(sp), 1, 0.82, 0)
+  GameTooltip:AddLine(("|cffff8040%d|r  |cffffff00%d|r  |cff40c040%d|r  |cff808080%d|r%s"):format(r.orange, r.yellow, r.green, r.grey,
+    r.est and "  |cff9d9d9d(about: a Forever recipe)|r" or ""))
+  local cost, back, net, missing = GF.ProfCraftCost(r)
+  for _, rc in ipairs(r.reag) do
+    local p, src = GF.ProfBuyPrice(rc[1])
+    GameTooltip:AddDoubleLine(("%d %s"):format(rc[2], GF.ProfItemName(rc[1])),
+      p and (GF.FarmMoney(p * rc[2]) .. (src == "vendor" and " |cff9d9d9dvendor|r" or src == "guess" and " |cff9d9d9d~|r" or "")) or "|cff9d9d9dno price|r", 0.9, 0.9, 0.9, 1, 1, 1)
+  end
+  GameTooltip:AddDoubleLine("One craft", GF.FarmMoney(cost), 1, 1, 1, 1, 1, 1)
+  if back > 0 then GameTooltip:AddDoubleLine("Sells back to a vendor", GF.FarmMoney(back), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6) end
+  if r.made then
+    local ah = GF.AuctionPrice and GF.AuctionPrice(nil, r.made, GF.ProfItemName(r.made))
+    if ah then GameTooltip:AddDoubleLine("Auction price of the result", GF.FarmMoney(ah * (r.n or 1)), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6) end
+  end
+  if skill then
+    local ch = GF.ProfChance(r, skill)
+    if ch > 0 then GameTooltip:AddLine(("At %d: %d%% a point, %s a point"):format(skill, math.floor(ch * 100 + 0.5), GF.FarmMoney(net / ch)), 0.6, 1, 0.6) end
+  end
+  if missing > 0 then GameTooltip:AddLine("Scan the auction house with Auctionator for the missing prices.", 1, 0.6, 0.2, true) end
+  GameTooltip:AddLine((GF.ProfSource(r)), 0.6, 0.6, 0.6, true)
+  GameTooltip:Show()
+end
+
+-- ===== Step done, trainer needed: one chat line; the farm bar's step line =====
+local last = {}
+function GF.ProfSkillCheck()
+  local skills = GF.ProfSkills()
+  for key, s in pairs(skills) do
+    local was = last[key]
+    last[key] = s[1]
+    if was and s[1] > was and Opt().chat and key ~= "fishing" then
+      local idx = GF.ProfIndex(key)
+      local _, _, name = GF.ProfInfo(idx)
+      local path = GF.ProfPath(idx, was, s[2])
+      local i = GF.ProfStepAt(path, was)
+      local st = i and path[i]
+      if s[1] >= s[2] and s[2] < 300 then
+        local tr
+        for _, p in ipairs(path) do if p.kind == "train" then tr = p; break end end
+        GF.Print(("%s %d: you can't go higher yet. %s."):format(name, s[1], tr and GF.ProfTrainerText(tr) or "Train the next rank"))
+      elseif st and st.kind == "craft" and s[1] >= st.to then
+        local nxt = GF.ProfPath(idx, s[1], s[2])
+        local n1 = nxt[GF.ProfStepAt(nxt, s[1]) or 0]
+        if n1 and n1.spell then
+          GF.Print(("%s %d. Next: |cff1eff00%s|r to %d (about %d, %s). /gfc prof"):format(name, s[1], GF.ProfRecipeName(n1.spell), n1.to,
+            math.ceil(n1.crafts), GF.FarmMoney(n1.cost)))
+        end
+      end
+      if GF.FarmBarRefresh then GF.FarmBarRefresh() end
+      if GF.MenuFrame and GF.MenuFrame() and GF.MenuPage() == "profs" and GF.MenuFrame():IsShown() then GF.MenuFrame().Refresh() end
+    end
+  end
+end
+
+function GF.ProfBarText()
+  local o = Opt()
+  if not o.bar or not o.barKey then return nil end
+  local idx = GF.ProfIndex(o.barKey)
+  if not idx or idx == "fishing" then return nil end
+  local s = GF.ProfSkills()[o.barKey]
+  if not s then return nil end
+  local path = GF.ProfPath(idx, s[1], s[2])
+  local st = path[GF.ProfStepAt(path, s[1]) or 0]
+  local _, _, name = GF.ProfInfo(idx)
+  if not (st and st.spell) then return ("|cffffd100%s %d|r"):format(name, s[1]) end
+  return ("|cffffd100%s %d|r %s |cff9d9d9dto %d|r"):format(name, s[1], GF.FarmShort and GF.FarmShort(GF.ProfRecipeName(st.spell), 18) or GF.ProfRecipeName(st.spell), st.to)
+end
+
+function GF.ProfCommand(rest)
+  rest = (rest or ""):lower()
+  if rest == "bench" then
+    local o = Opt(); o.bench = not o.bench
+    GF.Print("Cheapest skill-up beside the profession window: " .. (o.bench and "on." or "off."))
+    GF.BenchRefresh(); return
+  end
+  GF.MenuToggle("profs")
+  local idx = rest ~= "" and GF.ProfIndex(rest)
+  if idx then Opt().sel = idx == "fishing" and "fishing" or D().PROF[idx][1]; if GF.MenuFrame() then GF.MenuFrame().Refresh() end end
+end
+
+local ev = CreateFrame("Frame")
+ev:SetScript("OnEvent", function(_, e)
+  if e == "TRADE_SKILL_SHOW" or e == "CRAFT_SHOW" then if bench then bench.dismissed = nil end; GF.BenchRefresh()
+  elseif e == "TRADE_SKILL_UPDATE" or e == "CRAFT_UPDATE" or e == "BAG_UPDATE_DELAYED" then if bench and bench:IsShown() then GF.BenchRefresh() end
+  elseif e == "TRADE_SKILL_CLOSE" or e == "CRAFT_CLOSE" then
+    if bench then bench:Hide() end
+    if (TradeSkillFrame and TradeSkillFrame.IsShown and TradeSkillFrame:IsShown()) or (CraftFrame and CraftFrame.IsShown and CraftFrame:IsShown()) then GF.BenchRefresh() end
+  elseif e == "SKILL_LINES_CHANGED" or e == "CHAT_MSG_SKILL" then GF.ProfSkillCheck()
+  elseif e == "PLAYER_LOGIN" then for k, s in pairs(GF.ProfSkills()) do last[k] = s[1] end
+  end
+end)
+for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
+  "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "PLAYER_LOGIN", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end

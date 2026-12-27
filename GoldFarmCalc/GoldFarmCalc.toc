@@ -1,8 +1,8 @@
 ## Interface: 16001
 ## Title: Gold Farm & Calculator
-## Notes: RouteLite's Farm and gold window (gold per hour, loot, instance lockouts) with Auctionator prices, where to farm any item (spawn pins on the map and minimap), price charts of everything Auctionator priced, its calculator, and favourite names at the mailbox.
+## Notes: RouteLite's Farm and gold window (gold per hour, loot, instance lockouts) with Auctionator prices, where to farm any item (spawn pins on the map and minimap), price charts of everything Auctionator priced, its calculator, favourite names at the mailbox, and profession guides (the cheapest path to 300, shopping lists, the cheapest skill-up at the bench).
 ## Author: Mortfine
-## Version: 1.7.1
+## Version: 1.8.0
 ## OptionalDeps: Auctionator
 ## SavedVariables: GoldFarmCalcHistory, GoldFarmCalcCharts, GoldFarmCalcMail
 ## SavedVariablesPerCharacter: GoldFarmCalcDB
@@ -12,6 +12,7 @@ Data\Spawns.lua
 Data\Drops.lua
 Data\Nodes.lua
 Data\Fish.lua
+Data\Professions.lua
 UI.lua
 Prices.lua
 History.lua
@@ -21,6 +22,7 @@ XPBar.lua
 Where.lua
 Routes.lua
 Mail.lua
+Professions.lua
 Charts\Source.lua
 Charts\Chart.lua
 Menu.lua
