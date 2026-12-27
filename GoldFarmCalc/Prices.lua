@@ -72,6 +72,7 @@ function GF.AuctionatorHook()
     if GF.FarmRevalue then GF.FarmRevalue() end
     if GF.FarmRefresh then GF.FarmRefresh() end
     if GF.RouteCacheClear then GF.RouteCacheClear() end   -- routes' gold an hour use the new prices
+    if GF.ProfCacheClear then GF.ProfCacheClear() end     -- the profession paths too
   end)
   registered = ok and true or false
   return registered

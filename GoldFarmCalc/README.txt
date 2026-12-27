@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.7.1
+Gold Farm & Calculator 1.8.0
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -108,6 +108,34 @@ Mailbox favourites (Menu > Settings > Mailbox, or /gfc mail)
   Settings > Mailbox: turn the list or its parts off, move favourites up or down, add or remove them anywhere.
   /gfc mail add Name | remove Name | list | on | off. Kept for the whole account, one list per realm.
 
+Professions (Menu > Professions, or /gfc prof tailoring)
+  The cheapest way from your skill to 300, at today's Auctionator prices, for Alchemy, Blacksmithing, Enchanting,
+  Engineering, Leatherworking, Tailoring, Cooking and First Aid, from every Forever recipe (AtlasLoot Forever 1.60.1).
+  Your professions are the tabs; More shows the others (from skill 1).
+    Path       each step: the skill range, what to make, how many (crafts with a skill-up chance counted) and the cost.
+               Your step is lit, done steps are grey. Blue lines say what to train and where (Artisan: the trainer
+               near you; Cooking, First Aid and Fishing: the Expert book and the Artisan quest).
+               Hover a step: the recipe's colours (orange yellow green grey), its reagents with prices, what the result
+               sells back for, and where the recipe comes from.
+    Shopping   what the next 3 steps take, less what is in your bags and bank: need, have, what it costs to buy
+               (V a vendor, ~ a guess when Auctionator has no price). Click a reagent: Where to farm opens on it, and
+               "Farm N" starts a targeted farm for what you still need.
+    Send to Auctionator   the missing reagents as an Auctionator shopping list "Gold Farm: Tailoring 142" (exact
+               names, how many; vendor reagents left out). Search it in Auctionator's Shopping tab. Without
+               Auctionator the list goes to chat.
+  The path uses the trainer's recipes, patterns a vendor near you always has (marked "pattern") and every recipe you
+  know: open your profession window once and the patterns you learned count too. Specialization recipes (Dragonscale,
+  Armorsmith, Goblin...) and cooldowns (transmutes, Mooncloth) count only once you know them, or never.
+  A recipe gives a point every time while orange, with the chance (grey - skill) / (grey - yellow) while yellow or
+  green, never grey. Forever's new recipes only say when they are learned: their colours are estimates ("about" in
+  the tooltip) until your profession window shows them, then they are corrected.
+  Fishing: the zones at your skill, how many fish get away there, what a catch is worth, the fish you catch most, and
+  how many catches a point takes; Fishing routes opens the pool loops.
+  At the profession window: "Cheapest skill-up" sits beside it, the recipes you know that still give a point, cheapest
+  a point first, with the chance. Select it picks the recipe in the game's window (craft with the game's own button).
+  Options (on the page): that panel, a chat line when a step is done or a trainer is needed, and the step on the farm
+  bar in place of the time. /gfc prof bench turns the panel on or off.
+
 Look
   /gfc skin auto | gold | alliance | blue | minimal | undead | moonwood | magma   (auto follows your side)
   Drag the grip in a window's corner to resize it (double-click: normal size), or /gfc size farm|calc 60-160,
@@ -118,6 +146,9 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.8.0
+    Profession guides: Menu > Professions (/gfc prof). The cheapest path to 300 at today's prices, a shopping list
+    you can send to Auctionator, the cheapest skill-up beside your profession window, and where to fish at your skill.
   New in 1.7.1
     Mailbox: + Add now takes a name with a space in it (it said "Type a name" instead). The empty list's hint and
     the + Add tooltip no longer run off the panel or the screen.

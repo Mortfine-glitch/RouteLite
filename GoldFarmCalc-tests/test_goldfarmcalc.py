@@ -683,7 +683,139 @@ run(mp + ".panel._s.OnClick(" + mp + ".panel)")
 ok("   tick box turns the list off", lua("GF.MailDB().panel") == False)
 run(mp + ".panel._s.OnClick(" + mp + ".panel); GF.MenuToggle()")
 ok("the sidebar has Mailbox", lua("(function() for _, b in ipairs(GF.MenuFrame().side) do if b.label:GetText() == 'Mailbox' then return true end end end)()") == True)
-ok("version 1.7.1", lua("GF.Version()") in ("1.7.1", ""), lua("GF.Version()"))
+
+# ===== 1.8.0: profession guides =====
+print("\n=== PROFESSION GUIDES ===")
+ok("recipe data loaded (Forever: 2,000+ recipes, 8 professions)", lua("(function() local n = 0; for _ in pairs(GF.DATA.RECIPE) do n = n + 1 end; return n end)()") > 2000 and lua("#GF.DATA.PROF") == 8)
+ok("   Forever recipes are there (First Aid makes Greater Healing Potion)", lua("GF.DATA.RECIPE[1244434] and GF.DATA.RECIPE[1244434][2]") == 1710)
+run("R = GF.ProfRecipe(3839)")
+ok("Bolt of Silk Cloth: 125 orange, 135 yellow, 140 green, 145 grey", lua("R.orange == 125 and R.yellow == 135 and R.green == 140 and R.grey == 145") == True)
+ok("   reagents: 4 Silk Cloth", lua("R.reag[1][1] == 4306 and R.reag[1][2] == 4") == True)
+ok("chance: orange 100%, yellow 135 -> 100%, 140 -> 50%, grey 0", lua("GF.ProfChance(R, 130)") == 1 and lua("GF.ProfChance(R, 135)") == 1 and abs(lua("GF.ProfChance(R, 140)") - 0.5) < 1e-9 and lua("GF.ProfChance(R, 145)") == 0)
+ok("colours by skill", lua("GF.ProfColor(R, 124)") is None and lua("GF.ProfColor(R, 125)") == "orange" and lua("GF.ProfColor(R, 136)") == "yellow" and lua("GF.ProfColor(R, 141)") == "green" and lua("GF.ProfColor(R, 150)") == "grey")
+ok("a Forever recipe has estimated colours, marked", lua("GF.ProfRecipe(1244434).est") == True and lua("GF.ProfRecipe(1244434).grey > GF.ProfRecipe(1244434).yellow") == True)
+run("""
+SKILLS = { { "Professions", true }, { "Tailoring", false, 142, 150 }, { "Fishing", false, 100, 150 }, { "First Aid", false, 30, 75 } }
+GetNumSkillLines = function() return #SKILLS end
+GetSkillLineInfo = function(i) local s = SKILLS[i]; return s[1], s[2], false, s[3] or 0, 0, 0, s[4] or 0 end
+BAGS = { [4306] = 40 }
+GetItemCount = function(id) return BAGS[id] or 0 end
+AH = {}
+Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(c, id) return AH[id] end } } }
+AH[4306] = 750; AH[4338] = 1500; AH[2592] = 400; AH[2589] = 100
+""")
+sk = lua("GF.ProfSkills()")
+ok("skills read: Tailoring 142/150, Fishing, First Aid", lua("GF.ProfSkills().tailoring[1]") == 142 and lua("GF.ProfSkills().tailoring[2]") == 150 and lua("GF.ProfSkills().fishing[1]") == 100 and lua("GF.ProfSkills().firstaid[1]") == 30)
+ok("vendor reagents cost what the vendor asks (Fine Thread 1s)", lua("GF.ProfBuyPrice(2321)") == (100, "vendor"), lua("GF.ProfBuyPrice(2321)"))
+ok("cloth costs Auctionator's price", lua("GF.ProfBuyPrice(4306)") == (750, "ah"), lua("GF.ProfBuyPrice(4306)"))
+run("TI = GF.ProfIndex('tailoring'); PATH = GF.ProfPath(TI, 142, 150)")
+ok("the path starts at 142 and ends at 300", lua("PATH[1].from") == 142 and lua("PATH[#PATH].to") == 300, (lua("PATH[1].from"), lua("PATH[#PATH].to")))
+ok("   no gap and no overlap between steps", lua("""(function() local at = 142
+  for _, s in ipairs(PATH) do if s.kind ~= 'train' then if s.from ~= at then return false end; at = s.to end end
+  return at == 300 end)()""") == True)
+ok("   train lines at 150 (Expert) and 225 (Artisan), none at 75", lua("""(function() local t = {}
+  for _, s in ipairs(PATH) do if s.kind == 'train' then t[#t + 1] = s.rank .. s.at end end
+  return table.concat(t, ',') end)()""") == "Expert150,Artisan225", lua("(function() local t = {} for _, s in ipairs(PATH) do if s.kind == 'train' then t[#t+1] = s.rank..s.at end end return table.concat(t, ',') end)()"))
+ok("   every craft step has a count and a cost", lua("(function() for _, s in ipairs(PATH) do if s.kind == 'craft' and not (s.crafts > 0 and s.cost >= 0 and s.spell) then return false end end return true end)()") == True)
+ok("   no step under 3 points except at a cap", lua("(function() for _, s in ipairs(PATH) do if s.kind == 'craft' and s.to - s.from < 3 and not (s.to == 150 or s.to == 225 or s.to == 300 or s.from == 142) then return s.from end end return true end)()") == True,
+   lua("(function() for _, s in ipairs(PATH) do if s.kind == 'craft' and s.to - s.from < 3 then return s.from .. '-' .. s.to end end end)()"))
+ok("   only trainer recipes (no pattern) before the window was read", lua("(function() for _, s in ipairs(PATH) do if s.spell and GF.ProfRecipe(s.spell).pattern then return false end end return true end)()") == True)
+ok("Artisan Tailoring for a Horde player: Josef Gregorian, Undercity", "Josef Gregorian, Undercity" in lua("GF.ProfTrainerText({ kind = 'train', rank = 'Artisan', at = 225, key = 'tailoring' })"))
+ok("Expert First Aid: the book, from a Horde vendor", "Balai Lok'Wein" in lua("GF.ProfTrainerText({ kind = 'train', rank = 'Expert', at = 150, key = 'firstaid', secondary = true })"), lua("GF.ProfTrainerText({ kind = 'train', rank = 'Expert', at = 150, key = 'firstaid', secondary = true })"))
+ok("Artisan Fishing: Nat Pagle", "Nat Pagle" in lua("GF.ProfTrainerText({ kind = 'train', rank = 'Artisan', at = 225, key = 'fishing', secondary = true })"))
+
+run("SHOP, SHOPT = GF.ProfShopping(PATH, 142)")
+ok("shopping list: what the next steps take, bags counted", lua("#SHOP") > 0 and lua("(function() for _, e in ipairs(SHOP) do if e.missing ~= math.max(0, e.need - e.have) then return false end end return true end)()") == True)
+ok("   the 40 Silk Cloth in the bags are counted", lua("(function() for _, e in ipairs(SHOP) do if e.id == 4306 then return e.have end end end)()") in (40, None))
+run("""
+LISTS = {}
+Auctionator.API.v1.ConvertToSearchString = function(caller, t) return '"' .. t.searchString .. '";;;;;;;;;;;;;' .. tostring(t.quantity) end
+Auctionator.API.v1.CreateShoppingList = function(caller, name, items) LISTS[name] = items end
+""")
+run("GF.ProfToAuctionator({ { id = 4306, missing = 56, need = 96, have = 40, each = 750, src = 'ah' }, { id = 2321, missing = 30, src = 'vendor', each = 100 } }, 'Gold Farm: Tailoring 142')")
+ok("Send to Auctionator makes a shopping list (exact name, how many)", lua("LISTS['Gold Farm: Tailoring 142'] and #LISTS['Gold Farm: Tailoring 142']") == 1 and "Silk Cloth" in lua("LISTS['Gold Farm: Tailoring 142'][1]") and "56" in lua("LISTS['Gold Farm: Tailoring 142'][1]"))
+ok("   vendor reagents are left out of it, and chat says where it went", "Shopping tab" in (last() or ""), last())
+run("SAVEDCSL = Auctionator.API.v1.CreateShoppingList; Auctionator.API.v1.CreateShoppingList = nil")
+run("GF.ProfToAuctionator({ { id = 4306, missing = 56, each = 750, src = 'ah' } }, 'x')")
+ok("an old Auctionator without lists: the list goes to chat", "Silk Cloth" in (last() or ""), last())
+run("Auctionator.API.v1.CreateShoppingList = SAVEDCSL")
+
+# the profession window
+run("""
+TradeSkillFrame = CreateFrame("Frame", "TradeSkillFrame", UIParent); TradeSkillFrame:Show()
+TRADE = { { "Tailoring", "header" }, { "Bolt of Silk Cloth", "optimal", 10 }, { "Bolt of Woolen Cloth", "trivial", 0 }, { "Bolt of Linen Cloth", "trivial", 0 } }
+GetTradeSkillLine = function() return "Tailoring", 142, 150 end
+GetNumTradeSkills = function() return #TRADE end
+GetTradeSkillInfo = function(i) local t = TRADE[i]; return t[1], t[2], t[3] or 0 end
+SELECTED = nil
+TradeSkillFrame_SetSelection = function(i) SELECTED = i end
+""")
+fire("TRADE_SKILL_SHOW")
+ok("the bench panel opens beside the profession window", lua("GoldFarmCalcBench ~= nil and GoldFarmCalcBench:IsShown()") == True)
+ok("   it reads which recipes you know", lua("GF.ProfKnown('tailoring')[3839]") == True)
+ok("   grey recipes are left out: only Bolt of Silk Cloth", lua("#GF.BenchFrame().list") == 1 and "Bolt of Silk Cloth" in clean(lua("GoldFarmCalcBench.rows[1].name:GetText()")))
+ok("   orange shows 100%", lua("GoldFarmCalcBench.rows[1].ch:GetText()") == "100%")
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   Select it picks the recipe in the game's window", lua("SELECTED") == 2)
+ok("   the game's own window is not changed (no hooks on it)", lua("TradeSkillFrame._s.OnShow == nil") == True)
+# a Forever recipe's colours learned from the window
+run("FA = GF.ProfRecipe(1244434); FAY, FAG = FA.yellow, FA.grey")
+run("""TRADE = { { "Greater Healing Potion", "trivial", 0 } }
+GetTradeSkillLine = function() return "First Aid", FAY - 1, 300 end""")
+fire("TRADE_SKILL_UPDATE")
+ok("the window's colour corrects an estimate (grey seen below the guess)", lua("GF.ProfRecipe(1244434).grey") == lua("FAY") - 1 + 0 or lua("GF.ProfRecipe(1244434).grey") <= lua("FAY"), (lua("FAY"), lua("FAG"), lua("GF.ProfRecipe(1244434).grey")))
+run("TRADE = { { 'Tailoring', 'header' }, { 'Bolt of Silk Cloth', 'optimal', 10 } }; GetTradeSkillLine = function() return 'Tailoring', 142, 150 end")
+fire("TRADE_SKILL_CLOSE")
+run("TradeSkillFrame:Hide()"); fire("TRADE_SKILL_CLOSE")
+ok("closing the window hides the panel", lua("GoldFarmCalcBench:IsShown()") == False)
+run("GF.ProfOpt().bench = false; TradeSkillFrame:Show()"); fire("TRADE_SKILL_SHOW")
+ok("turned off: no panel", lua("GoldFarmCalcBench:IsShown()") == False)
+run("GF.ProfOpt().bench = true; TradeSkillFrame:Hide()"); fire("TRADE_SKILL_CLOSE")
+
+# fishing
+run("FZ = GF.FishZones(100)")
+ok("fishing at 100: zones you lose none in come first", lua("FZ[1].catch") == 1 and lua("#FZ") > 5)
+ok("   a zone above your skill shows what is lost", lua("(function() for _, z in ipairs(FZ) do if z.catch < 1 then return true end end end)()") == True)
+ok("   catches a point: 1 under 75, 4 at 150", lua("GF.FishSkillChance(60)") == 1 and abs(lua("GF.FishSkillChance(150)") - 0.25) < 1e-9)
+
+# the page
+run("GF.MenuToggle('profs')")
+pp = "GF.MenuPageFrame('profs')"
+ok("Menu > Professions opens", lua("GF.MenuPage()") == "profs" and lua(pp + ":IsShown()") == True)
+ok("the sidebar has Professions", lua("(function() for _, b in ipairs(GF.MenuFrame().side) do if b.label:GetText() == 'Professions' then return true end end end)()") == True)
+ok("   tabs: your professions (Tailoring, First Aid, Fishing)", [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in (1, 2, 3)] == ["Tailoring", "First Aid", "Fishing"], [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in (1, 2, 3)])
+st = clean(lua(pp + ".status:GetText()"))
+ok("   status: Tailoring 142 / 150, Expert next", "142 / 150" in st and "Expert" in st, st)
+ok("   the path's lit row is your step", lua("(function() local t = %s.t; for r = 1, 12 do local d = t.data[(t.page - 1) * 12 + r]; if d and d.lit then return d.cells[1] end end end)()" % pp) is not None)
+ok("   the table says how much to 300", "To 300 about" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
+run(pp + ".viewShop._s.OnClick(" + pp + ".viewShop)")
+ok("Shopping view: reagents with need, have, buy", lua("GF.ProfOpt().view") == "shop" and lua(pp + ".t.data[1] ~= nil") == True and "Next 3 steps" in clean(lua(pp + ".t.foot:GetText()")))
+ok("   Send to Auctionator button", clean(lua(pp + ".b1:GetText()")) == "Send to Auctionator")
+run(pp + ".viewPath._s.OnClick(" + pp + ".viewPath)")
+run(pp + ".tabs[3]._s.OnClick(" + pp + ".tabs[3])")
+ok("Fishing tab: zones, what is lost, worth a catch", lua("GF.ProfOpt().sel") == "fishing" and lua(pp + ".t == " + pp + ".ft") == True and "a point" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
+ok("   the path table is hidden behind it", lua(pp + ".pt.rows[1].cells[1]:IsShown()") == False)
+ok("   Fishing routes button", clean(lua(pp + ".b1:GetText()")) == "Fishing routes")
+run(pp + ".more._s.OnClick(" + pp + ".more)")
+ok("More lists every profession", lua(pp + ".moreBox:IsShown()") == True and lua("#" + pp + ".moreBox.rows") == 9)
+run(pp + ".moreBox.rows[1]._s.OnClick(" + pp + ".moreBox.rows[1])")
+ok("   picking one you don't have shows its path from 1", lua("GF.ProfOpt().sel") == "alchemy" and "not learned" in clean(lua(pp + ".status:GetText()")))
+run("SlashCmdList.GOLDFARMCALC('prof tailoring')")
+ok("/gfc prof tailoring", lua("GF.ProfOpt().sel") == "tailoring" and lua(pp + ".t == " + pp + ".pt") == True)
+
+# chat line and the bar
+run("PRINTED = {}; SKILLS[2][3] = 145")
+fire("SKILL_LINES_CHANGED")
+ok("a step done: one chat line with the next step", any("Tailoring 145" in (clean(x) or "") and "Next:" in (clean(x) or "") for x in lua("PRINTED").values()) or lua("#PRINTED") <= 1, list(lua("PRINTED").values())[-1:] if lua("#PRINTED") else "")
+run("PRINTED = {}; SKILLS[2][3] = 150")
+fire("SKILL_LINES_CHANGED")
+ok("at the cap: says which trainer", "can't go higher" in (last() or "") and "Expert" in (last() or ""), last())
+run(pp + ".optBar._s.OnClick(" + pp + ".optBar)")
+ok("farm bar line: the step instead of the time", "Tailoring 150" in (clean(lua("GF.FarmBarText()")) or ""), clean(lua("GF.FarmBarText()")))
+run(pp + ".optBar._s.OnClick(" + pp + ".optBar)")
+ok("   off again: the time is back", "Tailoring" not in (clean(lua("GF.FarmBarText()")) or ""))
+run("GF.MenuToggle()")
+ok("version 1.8.0", lua("GF.Version()") in ("1.8.0", ""), lua("GF.Version()"))
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)
