@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.9.0
+Gold Farm & Calculator 1.9.1
 ============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -157,6 +157,11 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.9.1
+    Professions: found on the Forever client too (it has no Skills-tab list: they are read from your professions,
+    and from the Professions window). /gfc prof skills says where they were read from.
+    The menu window is a little taller and wider: the sidebar no longer runs past the bottom, and long lines were
+    shortened so they fit.
   New in 1.9.0
     Professions: your professions are found even under a closed header (they showed as "not learned"). Mining,
     Herbalism and Skinning have guides that suggest a route or a beast for your skill; Mining also has Smelting.

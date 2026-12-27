@@ -864,6 +864,38 @@ run("""SKL = { { "Professions", true, true }, { "Blacksmithing", false, nil, 120
 GF.ProfForget('alchemy')""")
 ok("skills are read once a frame (Routes asks many times)", lua("(function() local n = 0; local f = GetNumSkillLines; GetNumSkillLines = function() n = n + 1; return f() end; GF.ProfSkills(); GF.ProfSkills(); GF.RouteSkill('m'); GetNumSkillLines = f; return n end)()") <= 1)
 
+# 1.9.1: the Forever client has no Skills-tab list: GetProfessions / GetProfessionInfo, and the Professions window
+run("""
+SAVED_GNSL, SAVED_GSLI = GetNumSkillLines, GetSkillLineInfo
+GetNumSkillLines, GetSkillLineInfo = nil, nil
+PROFS = { [3] = { "Blacksmithing", 164, 131, 150 }, [6] = { "Mining", 186, 112, 150 }, [9] = { "Cooking", 185, 40, 75 } }
+GetProfessions = function() return 3, 6, nil, nil, 9 end
+GetProfessionInfo = function(i) local p = PROFS[i]; return p[1], 0, p[3], p[4], 0, 0, p[2] end
+GF.ProfSkillsDirty()
+""")
+ok("newer client: professions read with GetProfessions (by skill line)", lua("GF.ProfSkills().blacksmithing[1]") == 131 and lua("GF.ProfSkills().mining[1]") == 112 and lua("GF.ProfSkills().cooking[2]") == 75)
+run("SlashCmdList.GOLDFARMCALC('prof skills')")
+ok("   /gfc prof skills says where they came from", "GetProfessions" in (last() or ""), last())
+run("""
+SAVED_GNTS = GetNumTradeSkills; GetNumTradeSkills = nil
+ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame", UIParent); ProfessionsFrame:Show()
+OPENED = nil
+C_TradeSkillUI = { GetAllRecipeIDs = function() return { 3839, 999999 } end,
+  GetRecipeInfo = function(id) if id == 3839 then return { name = "Bolt of Silk Cloth", learned = true, relativeDifficulty = 0, numAvailable = 3, recipeID = 3839 } end
+    return { name = "Unknown thing", learned = true, relativeDifficulty = 1, recipeID = id } end,
+  GetBaseProfessionInfo = function() return { professionName = "Tailoring", skillLevel = 133, maxSkillLevel = 150, professionID = 197 } end,
+  OpenRecipe = function(id) OPENED = id end }
+GF.ProfOpt().known.tailoring = nil
+""")
+fire("TRADE_SKILL_SHOW")
+ok("   the Professions window: skill kept, recipes known by their ID", lua("GF.ProfSkills().tailoring and GF.ProfSkills().tailoring[1]") == 133 and lua("GF.ProfKnown('tailoring')[3839]") == True)
+ok("   the bench panel sits beside it", lua("GoldFarmCalcBench:IsShown()") == True)
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   Select it opens the recipe", lua("OPENED") == 3839)
+run("""ProfessionsFrame:Hide(); C_TradeSkillUI = nil; GetNumTradeSkills = SAVED_GNTS
+GetNumSkillLines, GetSkillLineInfo = SAVED_GNSL, SAVED_GSLI; GetProfessions = nil; GF.ProfSkillsDirty()""")
+fire("TRADE_SKILL_CLOSE")
+
 print("\n=== 1.9.0: GATHERING ===")
 ok("a node: a point every time to green, less to grey, none at grey", lua("GF.GatherChance(65, 100)") == 1 and abs(lua("GF.GatherChance(65, 140)") - 0.5) < 1e-9
    and lua("GF.GatherChance(65, 165)") == 0 and lua("GF.GatherChance(65, 64)") == 0)
@@ -906,7 +938,7 @@ ok("   Farm: pins and Where to farm for that beast", lua("GF.WhereTarget() and G
 run("GF.WhereClear(); GF.MenuToggle('profs'); GF.ProfOpt().sel = 'blacksmithing'; " + pp + ".Refresh()")
 
 # nothing runs out of its box
-PW = 540 - 120 - 24
+PW = 580 - 120 - 24
 def right(f): return lua("(function() local f = %s; local p = f._pt; if not p then return nil end; return (p[#p - 1] or 0) + f:GetWidth() end)()" % f)
 def fits_label(b): return lua("(function() local b = %s; local fs = b:GetFontString(); return fs:GetStringWidth() <= b:GetWidth() - 4 end)()" % b) == True
 bad = []
@@ -930,7 +962,7 @@ ok("no text runs out of its box (tabs, buttons, skill bar, note, table cells)", 
 ok("buttons are flat (the game's red art hidden)", lua("(function() local b = %s.b1; return b._gfFlat ~= nil end)()" % pp) == True)
 run("GF.ProfOpt().sel = 'tailoring'; GF.ProfOpt().selOther = false")
 run("GF.MenuToggle()")
-ok("version 1.9.0", lua("GF.Version()") in ("1.9.0", ""), lua("GF.Version()"))
+ok("version 1.9.1", lua("GF.Version()") in ("1.9.1", ""), lua("GF.Version()"))
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

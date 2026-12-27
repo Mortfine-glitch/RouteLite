@@ -76,6 +76,10 @@ function GF.ProfIndex(key)
   for i, p in ipairs(D().PROF or {}) do if p[1] == k or p[2]:lower() == k then return i end end
   for g, d in pairs(OTHER) do if g == k or d[2]:lower() == k then return g end end
 end
+-- skill line ID -> key (Mining's line is Mining here, not Smelting)
+local BY_LINE = { [171] = "alchemy", [164] = "blacksmithing", [333] = "enchanting", [202] = "engineering", [165] = "leatherworking",
+  [197] = "tailoring", [185] = "cooking", [129] = "firstaid", [356] = "fishing", [186] = "mining", [182] = "herbalism", [393] = "skinning" }
+function GF.ProfKeyByLine(line) return BY_LINE[tonumber(line) or 0] end
 -- the key of a profession name or index
 function GF.ProfKey(x)
   local idx = GF.ProfIndex(x) or x
@@ -100,8 +104,8 @@ local function Saved()
   if type(o.prof.skills[me]) ~= "table" then o.prof.skills[me] = {} end
   return o.prof.skills[me]
 end
-function GF.ProfSkillSeen(name, rank, max)
-  local key = GF.ProfKey(name)
+function GF.ProfSkillSeen(name, rank, max, line)
+  local key = GF.ProfKeyByLine(line) or GF.ProfKey(name)
   rank, max = tonumber(rank), tonumber(max)
   if not (key and rank) then return nil end
   local s = Saved()
@@ -128,6 +132,25 @@ local function ReadLines(out)
   end
   return closed
 end
+-- Newer clients (the Forever client among them) have no Skills-tab list: GetProfessions gives the (up to 5) profession
+-- slots, GetProfessionInfo each one's name, rank, max and skill line ID.
+local function ReadProfessions(out)
+  if not (GetProfessions and GetProfessionInfo) then return false end
+  local ok, a, b, c, d, e = pcall(GetProfessions)
+  if not ok then return false end
+  for _, idx in pairs({ a, b, c, d, e }) do
+    idx = Readable(idx)
+    if idx then
+      local okI, name, _, rank, max, _, _, line = pcall(GetProfessionInfo, idx)
+      if okI then
+        local key = GF.ProfKeyByLine(Readable(line)) or GF.ProfKey(Readable(name))
+        if key then out[key] = { tonumber(Readable(rank)) or 0, tonumber(Readable(max)) or 0 } end
+      end
+    end
+  end
+  return true
+end
+GF.ProfSkillSource = "none"
 local function OpenClosed(out, closed)
   if not (ExpandSkillHeader and CollapseSkillHeader) or #closed == 0 then return end
   if InCombatLockdown and InCombatLockdown() then return end
@@ -163,7 +186,9 @@ function GF.ProfSkills()
   if GetNumSkillLines and GetSkillLineInfo then
     local closed = ReadLines(out)
     OpenClosed(out, closed)
+    GF.ProfSkillSource = "skill list"
   end
+  if not next(out) and ReadProfessions(out) then GF.ProfSkillSource = "professions" end
   local s = Saved()
   for k, v in pairs(out) do s[k] = { v[1], v[2] } end
   for k, v in pairs(s) do if not out[k] and type(v) == "table" then out[k] = { v[1], v[2] } end end
@@ -629,6 +654,30 @@ local function WindowAPI()
              select = function(i) if CraftFrame_SetSelection then CraftFrame_SetSelection(i) end; if CraftFrame_Update then CraftFrame_Update() end end,
              frame = CraftFrame }
   end
+  -- newer clients: the Professions window (C_TradeSkillUI), recipes by their ID (the spell that makes them)
+  if C_TradeSkillUI and C_TradeSkillUI.GetAllRecipeIDs and C_TradeSkillUI.GetRecipeInfo and not GetNumTradeSkills then
+    local ids
+    local DIFF = { [0] = "optimal", [1] = "medium", [2] = "easy", [3] = "trivial" }
+    local function IDs()
+      if not ids then local ok, t = pcall(C_TradeSkillUI.GetAllRecipeIDs); ids = ok and type(t) == "table" and t or {} end
+      return ids
+    end
+    return { n = function() return #IDs() end,
+             info = function(i)
+               local ok, r = pcall(C_TradeSkillUI.GetRecipeInfo, IDs()[i])
+               if not (ok and type(r) == "table") then return nil end
+               if r.learned == false then return nil end
+               local d = Readable(r.relativeDifficulty)
+               return r.name, DIFF[d] or (type(d) == "string" and d) or nil, r.numAvailable, r.recipeID or IDs()[i]
+             end,
+             line = function()
+               local f = C_TradeSkillUI.GetBaseProfessionInfo or C_TradeSkillUI.GetChildProfessionInfo
+               local ok, p = pcall(f)
+               if ok and type(p) == "table" then return p.professionName, p.skillLevel, p.maxSkillLevel, p.professionID end
+             end,
+             select = function(i) local id = IDs()[i]; if C_TradeSkillUI.OpenRecipe then pcall(C_TradeSkillUI.OpenRecipe, id) end end,
+             frame = (ProfessionsFrame and ProfessionsFrame.IsShown and ProfessionsFrame:IsShown() and ProfessionsFrame) or TradeSkillFrame }
+  end
   if GetNumTradeSkills then
     return { n = GetNumTradeSkills, info = function(i) local name, kind, avail = GetTradeSkillInfo(i); return name, kind, avail end,
              line = function() if GetTradeSkillLine then return GetTradeSkillLine() end end,
@@ -659,11 +708,12 @@ local KIND = { optimal = "orange", medium = "yellow", easy = "green", trivial = 
 function GF.ProfScan()
   local api = WindowAPI()
   if not api then return nil end
-  local okL, lname, rank, lmax = pcall(api.line)
+  local okL, lname, rank, lmax, lline = pcall(api.line)
   lname, rank = okL and Readable(lname), okL and tonumber(Readable(rank))
   -- the window shows your skill: kept, in case the Skills tab does not list it
-  if lname then GF.ProfSkillSeen(lname, rank, okL and tonumber(Readable(lmax))) end
+  if lname or lline then GF.ProfSkillSeen(lname, rank, okL and tonumber(Readable(lmax)), okL and Readable(lline)) end
   local idx = lname and GF.ProfIndex(lname)
+  if not idx and okL then idx = GF.ProfIndex(GF.ProfKeyByLine(Readable(lline)) or "") end
   if idx == "mining" then idx = GF.ProfIndex("smelting") end     -- Mining's window is Smelting
   if type(idx) ~= "number" then return nil end
   local _, key = GF.ProfInfo(idx)
@@ -672,10 +722,11 @@ function GF.ProfScan()
   local list = {}
   local okN, n = pcall(api.n)
   for i = 1, (okN and tonumber(n) or 0) do
-    local ok, name, kind, avail = pcall(api.info, i)
+    local ok, name, kind, avail, rid = pcall(api.info, i)
     name, kind = ok and Readable(name), ok and Readable(kind)
     if type(name) == "string" and kind ~= "header" then
-      local sp = SpellByName(idx, name)
+      rid = ok and tonumber(Readable(rid))
+      local sp = (rid and D().RECIPE and D().RECIPE[rid] and rid) or SpellByName(idx, name)
       if sp then
         if not o.known[key][sp] then o.known[key][sp] = true; pathCache = {} end
         local col = KIND[kind]
@@ -894,8 +945,9 @@ function GF.ProfCommand(rest)
     local t = {}
     for k, v in pairs(GF.ProfSkills()) do t[#t + 1] = ("%s %d/%d"):format(select(3, GF.ProfInfo(GF.ProfIndex(k))) or k, v[1], v[2]) end
     table.sort(t)
-    GF.Print(#t > 0 and ("Your professions: " .. table.concat(t, ", ") .. ".")
-      or "No profession found. Open one of your profession windows once, then try again.")
+    local api = (GetNumSkillLines and GetSkillLineInfo and "skill list") or (GetProfessions and "GetProfessions") or "no skill API"
+    GF.Print((#t > 0 and ("Your professions: " .. table.concat(t, ", ") .. ".")
+      or "No profession found. Open one of your profession windows once, then try again.") .. " (read from: " .. api .. ")")
     return
   end
   GF.MenuToggle("profs")
@@ -911,13 +963,14 @@ ev:SetScript("OnEvent", function(_, e)
     if bench then bench.dismissed = nil end
     if not Opt().bench then pcall(GF.ProfScan) end     -- the skill it shows is kept even with the panel off
     GF.BenchRefresh()
-  elseif e == "TRADE_SKILL_UPDATE" or e == "CRAFT_UPDATE" or e == "BAG_UPDATE_DELAYED" then if bench and bench:IsShown() then GF.BenchRefresh() end
+  elseif e == "TRADE_SKILL_UPDATE" or e == "TRADE_SKILL_LIST_UPDATE" or e == "CRAFT_UPDATE" or e == "BAG_UPDATE_DELAYED" then if bench and bench:IsShown() then GF.BenchRefresh() end
   elseif e == "TRADE_SKILL_CLOSE" or e == "CRAFT_CLOSE" then
     if bench then bench:Hide() end
-    if (TradeSkillFrame and TradeSkillFrame.IsShown and TradeSkillFrame:IsShown()) or (CraftFrame and CraftFrame.IsShown and CraftFrame:IsShown()) then GF.BenchRefresh() end
+    if (TradeSkillFrame and TradeSkillFrame.IsShown and TradeSkillFrame:IsShown()) or (CraftFrame and CraftFrame.IsShown and CraftFrame:IsShown())
+      or (ProfessionsFrame and ProfessionsFrame.IsShown and ProfessionsFrame:IsShown()) then GF.BenchRefresh() end
   elseif e == "SKILL_LINES_CHANGED" or e == "CHAT_MSG_SKILL" then GF.ProfSkillCheck()
   elseif e == "PLAYER_LOGIN" then for k, s in pairs(GF.ProfSkills()) do last[k] = s[1] end
   end
 end)
-for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
+for _, e in ipairs({ "TRADE_SKILL_SHOW", "TRADE_SKILL_UPDATE", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_CLOSE", "CRAFT_SHOW", "CRAFT_UPDATE", "CRAFT_CLOSE",
   "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "PLAYER_LOGIN", "BAG_UPDATE_DELAYED" }) do pcall(ev.RegisterEvent, ev, e) end

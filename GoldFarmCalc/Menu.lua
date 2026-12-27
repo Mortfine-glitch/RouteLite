@@ -6,7 +6,7 @@
 -- Opened by the Menu button under the farm bar, a right-click on the bar, a click on the minimap coin, or /gfc menu.
 local _, GF = ...
 
-local W, H, SIDE = 540, 348, 120
+local W, H, SIDE = 580, 384, 120     -- 1.9.1: taller, so the sidebar (Price charts) fits; wider, so texts have room
 local ROWS = 12
 local menu
 local pages, current = {}, nil
@@ -161,7 +161,7 @@ local function Table(parent, y, cols, width)
     row.btn:SetScript("OnLeave", function() if t.onEnter and GameTooltip then GameTooltip:Hide() end end)
     t.rows[r] = row
   end
-  t.foot = Text(parent, 0, y - 22 - ROWS * 15, math.min(300, TW - 52), "GameFontHighlightSmall")
+  t.foot = Text(parent, 0, y - 22 - ROWS * 15, TW - 52, "GameFontHighlightSmall")
   t.prev = Button(parent, "<", TW - 46, y - 20 - ROWS * 15, 22, 16, function() t.page = math.max(1, t.page - 1); t:Draw() end)
   t.next = Button(parent, ">", TW - 20, y - 20 - ROWS * 15, 22, 16, function() t.page = t.page + 1; t:Draw() end)
   -- data: list of { cells = {...}, lit = bool }
@@ -282,7 +282,7 @@ BUILD.chart = function(p)
   p.area:SetSize(CW, CH); p.area:SetPoint("TOPLEFT", 0, -40)
   p.base = p.area:CreateTexture(nil, "BORDER"); p.base:SetPoint("BOTTOMLEFT", 0, 0); p.base:SetSize(CW, 1)
   p.base:SetColorTexture(0.5, 0.5, 0.5, 1)
-  p.top = Text(p, 0, -26, 200); p.left = Text(p, 0, -40 - CH - 4, 120); p.right = Text(p, CW - 120, -40 - CH - 4, 120, nil, "RIGHT")
+  p.top = Text(p, 0, -26, CW - 140); p.left = Text(p, 0, -40 - CH - 4, 120); p.right = Text(p, CW - 120, -40 - CH - 4, 120, nil, "RIGHT")
   p.cols = {}
   local bw = CW / N
   for i = 1, N do
@@ -360,7 +360,7 @@ BUILD.loot = function(p)
       data[#data + 1] = { lit = l.now, id = tonumber(tostring(l.link or ""):match("item:(%d+)")), name = l.name, cells = { QName(l.name, l.q, l.n), GF.FarmShort(l.zone or "?", 17), GF.HistWhen(l.t, l.now),
         Money(l.v) .. (l.src == "ah" and " |cff66bbffAH|r" or " |cff9d9d9dV|r") } }
     end
-    p.t:Set(data, ("Click an item for its price chart. Kept: blue and better, or worth %s or more."):format(GF.FarmMoney(GF.NotableMin()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    p.t:Set(data, ("Click an item for its chart. Kept: blue and up, or worth %s+."):format(GF.FarmMoney(GF.NotableMin()):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
   end
 end
 
@@ -370,7 +370,7 @@ BUILD.prices = function(p)
     function() GF.FarmSetPrices("ah") end, "Auctionator's price from your last scans; what a vendor pays when it has none. Grey items always count at the vendor price.")
   p.vendor = Check(p, "Vendor only", 0, -44, function() return GF.FarmPriceMode() == "vendor" end,
     function() GF.FarmSetPrices("vendor") end, "What a vendor pays for each item.")
-  p.nlabel = Text(p, 0, -76, 240); p.nlabel:SetText("Notable loot: blue and better, or worth at least")
+  p.nlabel = Text(p, 0, -76, 240); p.nlabel:SetText("Notable loot: blue and up, or worth")
   p.nval = Text(p, 244, -76, 60)
   local function step(d) GF.NotableSet(math.max(0, GF.NotableMin() + d)); p.Refresh() end
   p.nminus = Button(p, "-", 304, -74, 20, 16, function() step(-10000) end)
@@ -539,8 +539,8 @@ BUILD.where = function(p)
     if p.item and GF.Charts and GF.Charts.Open then GF.Charts.Open(p.item) end end,
     { "Price chart", "The searched item's Auctionator prices, day by day." })
   p.info = Text(p, 248, -22, W - SIDE - 272, "GameFontHighlightSmall", "RIGHT")
-  p.t = Table(p, -44, { { "Mob", 0, 128 }, { "Lvl", 130, 34 }, { "Zone", 166, 88 }, { "Drop", 254, 34, "RIGHT" },
-    { "Spawns", 290, 34, "RIGHT" }, { "Est. /h", 326, 70, "RIGHT" } })
+  p.t = Table(p, -44, { { "Mob", 0, 166 }, { "Lvl", 168, 36 }, { "Zone", 206, 88 }, { "Drop", 294, 34, "RIGHT" },
+    { "Spawns", 330, 42, "RIGHT" }, { "Est. /h", 374, 62, "RIGHT" } })
   p.t.empty = "Type an item above: cloth, essences, patterns, leather..."
   local by = -44 - 22 - ROWS * 15 - 22
   local function Sel() return p.sel end
@@ -592,7 +592,7 @@ BUILD.where = function(p)
     local t = GF.WhereTarget()
     for _, r in ipairs(p.rows or {}) do
       local lvl = r.lo and ((r.lo == r.hi) and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or "?"
-      local name = GF.FarmShort(r.name, 22) .. (r.elite and " |cffff9933elite|r" or "") .. (r.skin and " |cff9d9d9d(skin)|r" or "")
+      local name = GF.FarmShort(r.name, (r.skin or r.elite) and 20 or 26) .. (r.elite and " |cffff9933elite|r" or "") .. (r.skin and " |cff9d9d9d(skin)|r" or "")
       if t and t.mob == r.mob and t.map == r.map then name = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:10|t " .. name end
       local est = r.per >= 0.5 and ("|cffffd100~%d|r |cff9d9d9d·|r %s"):format(math.floor(r.per + 0.5), GF.FarmMoneyShort(r.value)) or "|cff9d9d9dfew|r"
       data[#data + 1] = { row = r, lit = (r == p.sel), cells = { name, lvl, GF.FarmShort(r.zone, 16), "|cff40ff40" .. GF.WhereChance(r.p) .. "|r", tostring(r.n), est } }
@@ -606,7 +606,7 @@ BUILD.where = function(p)
       p.info:SetText("")
       p.t.empty = (p.edit:GetText() or "") ~= "" and "No mob drops an item by that name." or "Type an item above: cloth, essences, patterns, leather..."
     end
-    local foot = item and (("%d places · est. at up to 50 kills/h, fewer where spawns are few"):format(#data)
+    local foot = item and (("%d places · up to 50 kills an hour"):format(#data)
       .. ((p.hidden or 0) > 0 and (", %d more in dungeons"):format(p.hidden) or "")) or ""
     p.t:Set(data, foot)
     p.sort:SetText("Sort: " .. GF.WHERE_SORT_LABEL[GF.WhereOpt().sort])
@@ -806,7 +806,7 @@ BUILD.mail = function(p)
   p.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
   p.add = Button(p, "Add", 164, ay, 50, 18, AddTyped, { "Add a favourite", "Type a name on the left, then Add (or Enter)." })
   p.note = Text(p, 0, ay - 26, W - SIDE - 30)
-  p.note:SetText("|cff9d9d9dShared by all your characters. Also: /gfc mail add Name, /gfc mail remove Name.|r")
+  p.note:SetText("|cff9d9d9dShared by all your characters. Also: /gfc mail add Name.|r")
   p.Refresh = function()
     p.panel:Sync(); p.alts:Sync(); p.recent:Sync()
     local favs = GF.MailFavs()
