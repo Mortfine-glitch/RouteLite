@@ -29,4 +29,15 @@ Debris, Oil Spill, eel swarms...) and their spawn pools come from the VMaNGOS wo
 under the GPLv3. What a catch gives comes from the CMaNGOS Classic-DB (gameobject_loot_template, item_loot_template for
 the trunks), and the places on the maps from the same fit as Nodes.lua.
 
+Professions.lua (1.8.0) was built by GoldFarmCalc-tests/tools/professions.py. The recipes (what each makes, its reagents,
+the skill where it turns orange, yellow and grey, the pattern that teaches it, the specialization it needs) come from
+AtlasLoot Forever 1.60.1 (https://github.com/SonePjamith/AtlasLootOctoForever: AtlasLoot Classic by Hoizame and its
+authors, for the Forever client by sliccer; GPL v2): AtlasLootClassic/Data/Profession.lua, Recipe.lua and the crafting
+menus. Only these facts about the game were taken, no AtlasLoot code. Forever's new item names and the crafted item to
+pattern links come from the Forever Gear Database by Rothirr (https://github.com/Marantle/ForeverGearDatabase, MIT).
+Item names, vendor prices, the vendors of reagents and patterns, the Expert books, the fishing level of each zone and
+what you catch there come from the CMaNGOS Classic-DB (npc_vendor, item_template, skill_fishing_base_level,
+fishing_loot_template; GPLv3); where those NPCs stand and the Artisan trainers from RouteLite's Npcs.lua (QuestieDB,
+GPLv3).
+
 A copy of the GPLv3 is in gpl-3.0.md next to this file. These data files are under the GPLv3.
