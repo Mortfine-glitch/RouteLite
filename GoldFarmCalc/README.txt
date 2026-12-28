@@ -1,5 +1,5 @@
-Gold Farm & Calculator 1.9.1
-============================
+Gold Farm & Calculator 1.10.0
+=============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
 
@@ -149,14 +149,22 @@ Professions (Menu > Professions, or /gfc prof tailoring)
 
 Look
   /gfc skin auto | gold | alliance | blue | minimal | undead | moonwood | magma   (auto follows your side)
-  Drag the grip in a window's corner to resize it (double-click: normal size), or /gfc size farm|calc 60-160,
-  /gfc size reset. Windows remember where you put them. Escape closes them.
+  Every window has a grip in its bottom-right corner. On the menu, the price charts, the bench panel and the
+  mailbox list, dragging it makes the window really bigger: more rows, longer names, a bigger chart (it never goes
+  smaller than its normal size). On the farm window and the calculator it makes everything bigger (scale).
+  Shift + drag: scale on any window. Double-click the grip: that window back to normal. /gfc size reset, or
+  Menu > Bar & minimap > "All windows: normal size": all of them. /gfc size farm|calc|menu 60-160 sets a scale.
+  Windows remember where you put them and their size. Escape closes them.
 
 Settings and the running session are saved per character (GoldFarmCalcDB); the history for the whole account
 (GoldFarmCalcHistory), the mailbox names for the whole account (GoldFarmCalcMail).
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.10.0
+    Resizable windows: drag the corner of the menu, the price charts, the bench panel or the mailbox list and the
+    window grows: more rows, full names, a bigger chart. The farm window and the calculator scale. Shift + drag
+    scales any window. Sizes are kept; double-click a corner, /gfc size reset or Menu > Bar & minimap puts them back.
   New in 1.9.1
     Professions: found on the Forever client too (it has no Skills-tab list: they are read from your professions,
     and from the Professions window). /gfc prof skills says where they were read from.

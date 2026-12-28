@@ -345,11 +345,91 @@ function GF.SetWindowScale(key, s, keep)
   return true
 end
 
--- target: the frame the grip sizes (the window itself, or the bar its window hangs from)
-function GF.AddResizeGrip(win, key, target)
+-- ===== Real sizes (1.10.0): windows whose page grows with them (menu, price charts, bench, mailbox) =====
+-- opts = { w, h (normal size, also the smallest), apply = function(w, h) lays the page out again,
+--          widthOnly = true when the window's height follows what is in it (the mailbox list),
+--          keepAnchor = true when it hangs from its top-left corner on another window and must stay there }
+local sized = {}           -- key -> { frame, opts }
+
+local function Sizes()
+  local db = GF.DB()
+  if type(db.size) ~= "table" then db.size = {} end
+  return db.size
+end
+
+local function MaxSize(f)
+  local s = (f and f.GetScale and f:GetScale()) or 1
+  local mw = (UIParent.GetWidth and UIParent:GetWidth()) or 0
+  local mh = (UIParent.GetHeight and UIParent:GetHeight()) or 0
+  if mw <= 0 then mw = 4000 end
+  if mh <= 0 then mh = 4000 end
+  return mw / s, mh / s
+end
+
+-- the saved size of a window, never smaller than its normal size nor bigger than the screen
+function GF.WindowSize(key, w0, h0)
+  local v = Sizes()[key]
+  local w, h = w0, h0
+  if type(v) == "table" then w, h = tonumber(v[1]) or w0, tonumber(v[2]) or h0 end
+  local e = sized[key]
+  local mw, mh = MaxSize(e and e.frame)
+  w = math.floor(math.max(w0, math.min(mw, w)) + 0.5)
+  h = math.floor(math.max(h0, math.min(mh, h)) + 0.5)
+  return w, h
+end
+
+-- set a window's size: clamped, saved, and its page laid out again
+function GF.SetWindowSize(key, w, h)
+  local e = sized[key]
+  if not e then return false end
+  local o = e.opts
+  local mw, mh = MaxSize(e.frame)
+  w = math.floor(math.max(o.w, math.min(mw, tonumber(w) or o.w)) + 0.5)
+  h = math.floor(math.max(o.h, math.min(mh, tonumber(h) or o.h)) + 0.5)
+  if o.widthOnly then h = e.frame:GetHeight() end
+  if w == o.w and (o.widthOnly or h == o.h) then Sizes()[key] = nil              -- normal size: nothing kept
+  else Sizes()[key] = { w, (not o.widthOnly) and h or nil } end
+  e.frame:SetSize(w, h)
+  if o.apply then o.apply(w, h) end
+  return true
+end
+
+function GF.WindowResizable(key) return sized[key] ~= nil end
+
+-- every window back to normal: sizes and scales
+function GF.ResetWindowSizes()
+  for key in pairs(scaled) do GF.SetWindowScale(key, 1) end
+  for key, e in pairs(sized) do GF.SetWindowSize(key, e.opts.w, e.opts.h) end
+  local db = GF.DB(); db.scale = nil; db.size = nil
+end
+
+-- the new size from a drag: the top-left corner stays put, the bottom-right corner follows the mouse
+function GF.SizeFromDrag(w, h, dx, dy, s)
+  s = (s and s > 0) and s or 1
+  return math.floor(w + (dx or 0) / s + 0.5), math.floor(h - (dy or 0) / s + 0.5)
+end
+
+local function AnchorTopLeft(f)
+  local left, top = f.GetLeft and f:GetLeft(), f.GetTop and f:GetTop()
+  if not (left and top) or not f.ClearAllPoints then return end
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+-- win: the window the grip sits on. key: its saved name. target: the frame the grip scales (the window itself, or the
+-- bar its window hangs from). size: real-size options (see above), or nil for windows that only scale.
+-- Drag: real size where the window has it, else scale. Shift + drag: scale. Double-click: normal size and scale.
+function GF.AddResizeGrip(win, key, target, size)
   if not win or win._gfGrip then return end
   target = target or win
   scaled[key] = target
+  size = size or win._gfSize
+  if size then
+    sized[key] = { frame = win, opts = size }
+    local w, h = GF.WindowSize(key, size.w, size.h)
+    win:SetSize(w, h)
+    if (w ~= size.w or h ~= size.h) and size.apply then size.apply(w, h) end
+  end
   local g = CreateFrame("Button", nil, win)
   g:SetSize(14, 14)
   g:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -1, 1)
@@ -359,21 +439,63 @@ function GF.AddResizeGrip(win, key, target)
     pcall(g.SetHighlightTexture, g, GRIP .. "Highlight")
     pcall(g.SetPushedTexture, g, GRIP .. "Down")
   end
+  -- while dragging the size: a small box with the size in it
+  local box = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  box:SetPoint("BOTTOMRIGHT", g, "BOTTOMLEFT", -4, 2)
+  box:Hide()
+  g.sizeText = box
   local dragging
   g:SetScript("OnMouseDown", function(self)
     if not (GetCursorPosition and UIParent.GetEffectiveScale) then return end
-    local x = GetCursorPosition()
-    dragging = { x = x / UIParent:GetEffectiveScale(), start = GF.WindowScale(key), width = target:GetWidth() }
+    local x, y = GetCursorPosition()
+    local u = UIParent:GetEffectiveScale()
+    x, y = x / u, (y or 0) / u
+    local real = sized[key] and not (IsShiftKeyDown and IsShiftKeyDown())
+    if real then
+      if not sized[key].opts.keepAnchor then AnchorTopLeft(win) end     -- the mailbox list stays stuck to the mailbox
+      local s = ((win.GetEffectiveScale and win:GetEffectiveScale()) or 1) / u
+      dragging = { real = true, x = x, y = y, w = win:GetWidth(), h = win:GetHeight(), s = s }
+    else
+      dragging = { x = x, start = GF.WindowScale(key), width = target:GetWidth() }
+    end
     self:SetScript("OnUpdate", function()
       if not dragging then return end
-      local cx = GetCursorPosition() / UIParent:GetEffectiveScale()
-      local s = GF.ScaleFromDrag(dragging.start, dragging.width, cx - dragging.x)
-      if s ~= GF.WindowScale(key) then GF.SetWindowScale(key, s, true) end
+      local cx, cy = GetCursorPosition()
+      cx, cy = cx / u, (cy or 0) / u
+      if dragging.real then
+        local o = sized[key].opts
+        local mw, mh = MaxSize(win)
+        local w, h = GF.SizeFromDrag(dragging.w, dragging.h, cx - dragging.x, cy - dragging.y, dragging.s)
+        w = math.max(o.w, math.min(mw, w)); h = math.max(o.h, math.min(mh, h))
+        if o.widthOnly then h = dragging.h end
+        win:SetSize(w, h)                        -- the frame follows the mouse; the page is laid out on release
+        dragging.nw, dragging.nh = w, h
+        box:SetText(o.widthOnly and ("|cffffd100%d|r"):format(w) or ("|cffffd100%d x %d|r"):format(w, h)); box:Show()
+      else
+        local s = GF.ScaleFromDrag(dragging.start, dragging.width, cx - dragging.x)
+        if s ~= GF.WindowScale(key) then GF.SetWindowScale(key, s, true) end
+        box:SetText(("|cffffd100%d%%|r"):format(math.floor(GF.WindowScale(key) * 100 + 0.5))); box:Show()
+      end
     end)
   end)
-  g:SetScript("OnMouseUp", function(self) dragging = nil; self:SetScript("OnUpdate", nil) end)
-  g:SetScript("OnDoubleClick", function() GF.SetWindowScale(key, 1, true) end)
-  GF.AddTooltip(g, "Resize", "Drag to make this window bigger or smaller. Double-click: normal size.")
+  g:SetScript("OnMouseUp", function(self)
+    local d = dragging
+    dragging = nil; self:SetScript("OnUpdate", nil); box:Hide()
+    if d and d.real and d.nw then
+      GF.SetWindowSize(key, d.nw, d.nh)
+      if win._gfSavePos then win._gfSavePos(win) end
+    end
+  end)
+  g:SetScript("OnDoubleClick", function()
+    GF.SetWindowScale(key, 1, true)
+    if sized[key] then GF.SetWindowSize(key, sized[key].opts.w, sized[key].opts.h) end
+  end)
+  if sized[key] then
+    GF.AddTooltip(g, "Resize", "Drag: make this window bigger or smaller; the page shows more.\n" ..
+      "|cffffd100Shift + drag: make everything in it bigger (text and buttons).|r\n|cff9d9d9dDouble-click: back to normal.|r")
+  else
+    GF.AddTooltip(g, "Resize", "Drag to make this window bigger or smaller. Double-click: normal size.")
+  end
   win._gfGrip = g
   if target.SetScale then target:SetScale(GF.WindowScale(key)) end
   return g

@@ -6,8 +6,12 @@
 -- Opened by the Menu button under the farm bar, a right-click on the bar, a click on the minimap coin, or /gfc menu.
 local _, GF = ...
 
-local W, H, SIDE = 580, 384, 120     -- 1.9.1: taller, so the sidebar (Price charts) fits; wider, so texts have room
-local ROWS = 12
+local W0, H0, SIDE = 580, 384, 120   -- 1.9.1: taller, so the sidebar (Price charts) fits; wider, so texts have room
+-- 1.10.0: the window can be made bigger (corner grip); W, H are its size now, the pages are laid out again for it
+local W, H = W0, H0
+local ROWS0 = 12
+local ROWS = ROWS0
+local GROW = 0            -- letters more a name may have before it is cut, on a wider window
 local menu
 local pages, current = {}, nil
 local Money = function(c) return GF.FarmMoney(c) end
@@ -18,7 +22,7 @@ local function Hours(sec)
 end
 local QCOL = { [0] = "9d9d9d", [1] = "ffffff", [2] = "1eff00", [3] = "0070dd", [4] = "a335ee", [5] = "ff8000" }
 local function QName(name, q, n)
-  local s = ("|cff%s%s|r"):format(QCOL[q or 1] or "ffffff", GF.FarmShort(name or "?", 22))
+  local s = ("|cff%s%s|r"):format(QCOL[q or 1] or "ffffff", GF.FarmShort(name or "?", 22 + GROW))
   if n and n > 1 then s = s .. " x" .. n end
   return s
 end
@@ -132,6 +136,21 @@ end
 local function Table(parent, y, cols, width)
   local t = { cols = cols, rows = {}, page = 1 }
   local TW = width or (W - SIDE - 24)
+  -- 1.10.0: on a wider window the spare room goes to the name column (the first, or the one marked "grow"),
+  -- the columns after it move right
+  if not width then
+    local right, flex = 0, 1
+    for i, c in ipairs(cols) do right = math.max(right, c[2] + c[3]); if c[5] == "grow" then flex = i end end
+    local extra = TW - right
+    if extra > 0 and #cols > 1 then
+      local grown = {}
+      for i, c in ipairs(cols) do
+        grown[i] = { c[1], c[2] + (i > flex and extra or 0), c[3] + (i == flex and extra or 0), c[4] }
+      end
+      cols = grown
+    end
+  end
+  t.cols = cols
   t.head = {}
   for i, c in ipairs(cols) do
     local fs = Text(parent, c[2], y, c[3], "GameFontHighlightSmall", c[4])
@@ -228,7 +247,7 @@ BUILD.zones = function(p)
   CharFilter(p)
   p.sort = "gph"
   p.t = Table(p, -22, { { "Zone", 0, 120 }, { "Time", 122, 56, "RIGHT" }, { "Gold/h", 180, 52, "RIGHT" },
-    { "Total", 234, 56, "RIGHT" }, { "Best item", 294, W - SIDE - 318, "RIGHT" } })
+    { "Total", 234, 56, "RIGHT" }, { "Best item", 294, W0 - SIDE - 318, "RIGHT" } })
   p.t.empty = "No session saved yet: press New on the farm bar to save one."
   -- click a column title to sort by it
   local keys = { "zone", "dur", "gph", "total" }
@@ -242,7 +261,7 @@ BUILD.zones = function(p)
     local data, all = {}, 0
     for _, z in ipairs(GF.HistZones(p.sort)) do
       all = all + z.dur
-      data[#data + 1] = { lit = z.now, cells = { GF.FarmShort(z.zone, 20), Hours(z.dur), Money(z.gph), Money(z.total),
+      data[#data + 1] = { lit = z.now, cells = { GF.FarmShort(z.zone, 20 + GROW), Hours(z.dur), Money(z.gph), Money(z.total),
         z.best and QName(z.best.name, z.best.q) or "" } }
     end
     p.t:Set(data, ("%d zone%s, %s in all. Click a column title to sort."):format(#data, #data == 1 and "" or "s", Hours(all)))
@@ -252,8 +271,8 @@ end
 BUILD.sessions = function(p)
   Header(p, "History: sessions")
   CharFilter(p)
-  p.t = Table(p, -22, { { "When", 0, 76 }, { "Zone", 78, 110 }, { "Time", 190, 50, "RIGHT" }, { "Gold/h", 242, 52, "RIGHT" },
-    { "Total", 296, 52, "RIGHT" }, { "vs last", 350, W - SIDE - 374, "RIGHT" } })
+  p.t = Table(p, -22, { { "When", 0, 76 }, { "Zone", 78, 110, nil, "grow" }, { "Time", 190, 50, "RIGHT" }, { "Gold/h", 242, 52, "RIGHT" },
+    { "Total", 296, 52, "RIGHT" }, { "vs last", 350, W0 - SIDE - 374, "RIGHT" } })
   p.t.empty = "No session saved yet: press New on the farm bar to save one."
   p.Refresh = function()
     p:SyncWho()
@@ -265,7 +284,7 @@ BUILD.sessions = function(p)
         local d = gph - r.prevGph
         vs = (d >= 0 and "|cff40ff40+" or "|cffff5050-") .. GF.FarmMoney(math.abs(d)):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "") .. "|r"
       end
-      data[#data + 1] = { lit = r.now, cells = { GF.HistWhen(r.t, r.now), GF.FarmShort(r.zone, 17), r.now and Clock(r.dur) or Hours(r.dur),
+      data[#data + 1] = { lit = r.now, cells = { GF.HistWhen(r.t, r.now), GF.FarmShort(r.zone, 17 + GROW), r.now and Clock(r.dur) or Hours(r.dur),
         Money(gph), Money(r.total), vs } }
     end
     p.t:Set(data, "A session is saved when you start a new one.")
@@ -277,7 +296,7 @@ BUILD.chart = function(p)
   p.mode = "now"
   p.modeBtn = Button(p, "", W - SIDE - 170, 2, 146, 16, function() p.mode = (p.mode == "now") and "sessions" or "now"; p.Refresh() end,
     { "What the chart shows", "This session: gold earned minute by minute. By session: gold per hour of your last sessions." })
-  local CW, CH, N = W - SIDE - 30, 190, 40
+  local CW, CH, N = W - SIDE - 30, 190 + (H - H0), 40
   p.area = CreateFrame("Frame", nil, p)
   p.area:SetSize(CW, CH); p.area:SetPoint("TOPLEFT", 0, -40)
   p.base = p.area:CreateTexture(nil, "BORDER"); p.base:SetPoint("BOTTOMLEFT", 0, 0); p.base:SetSize(CW, 1)
@@ -346,7 +365,7 @@ end
 BUILD.loot = function(p)
   Header(p, "History: notable loot")
   CharFilter(p)
-  p.t = Table(p, -22, { { "Item", 0, 150 }, { "Zone", 152, 106 }, { "When", 260, 70 }, { "Value", 332, W - SIDE - 356, "RIGHT" } })
+  p.t = Table(p, -22, { { "Item", 0, 150 }, { "Zone", 152, 106 }, { "When", 260, 70 }, { "Value", 332, W0 - SIDE - 356, "RIGHT" } })
   p.t.empty = "Nothing notable looted yet."
   p.clear = Button(p, "Clear", W - SIDE - 124, -22 - 20 - ROWS * 15, 50, 16, function()
     GF.Confirm("Clear the notable loot list?", "Clear", function() GF.HistClearLoot(); menu.Refresh() end)
@@ -447,7 +466,11 @@ BUILD.bar = function(p)
     function() local o = GF.WhereOpt(); o.mapPins = not o.mapPins; GF.WherePinsRefresh() end)
   p.miniPins = Check(p, "Where to farm: spawn pins on the minimap", 0, -174, function() return GF.WhereOpt().miniPins end,
     function() local o = GF.WhereOpt(); o.miniPins = not o.miniPins; GF.WherePinsRefresh() end)
-  p.hint:SetText("|cff9d9d9dA window's size applies once it has been opened. You can also drag the grip in its corner.|r")
+  p.hint:SetText("|cff9d9d9dDrag a window's corner: a bigger window. Shift + drag: bigger text.|r")
+  p.hint:SetWordWrap(false)
+  p.resetSize = Button(p, "All windows: normal size", 0, -138, 150, 16, function()
+    GF.ResetWindowSizes(); GF.Print("Every Gold Farm window is back to its normal size."); menu.Refresh() end,
+    { "Normal size", "Every Gold Farm window back to its normal size and text size. Double-click a window's corner does it for that one." })
   p.ring = Slider(p, "Route spot size", 0, -200, 6, 20, function() return GF.RouteOpt().ring end,
     function(v) GF.RouteOpt().ring = v; GF.RouteDrawRefresh() end)
   local syncRing = p.ring.Sync
@@ -592,7 +615,7 @@ BUILD.where = function(p)
     local t = GF.WhereTarget()
     for _, r in ipairs(p.rows or {}) do
       local lvl = r.lo and ((r.lo == r.hi) and tostring(r.lo) or (r.lo .. "-" .. r.hi)) or "?"
-      local name = GF.FarmShort(r.name, (r.skin or r.elite) and 20 or 26) .. (r.elite and " |cffff9933elite|r" or "") .. (r.skin and " |cff9d9d9d(skin)|r" or "")
+      local name = GF.FarmShort(r.name, ((r.skin or r.elite) and 20 or 26) + GROW) .. (r.elite and " |cffff9933elite|r" or "") .. (r.skin and " |cff9d9d9d(skin)|r" or "")
       if t and t.mob == r.mob and t.map == r.map then name = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_8:10|t " .. name end
       local est = r.per >= 0.5 and ("|cffffd100~%d|r |cff9d9d9d·|r %s"):format(math.floor(r.per + 0.5), GF.FarmMoneyShort(r.value)) or "|cff9d9d9dfew|r"
       data[#data + 1] = { row = r, lit = (r == p.sel), cells = { name, lvl, GF.FarmShort(r.zone, 16), "|cff40ff40" .. GF.WhereChance(r.p) .. "|r", tostring(r.n), est } }
@@ -639,8 +662,9 @@ BUILD.routes = function(p)
     o.speed = GF.ROUTE_SPEEDS[i % #GF.ROUTE_SPEEDS + 1]
     p.Refresh() end, { "Your speed", "On foot, or with a 30, 40, 60 or 100% faster mount or boost. Loop times and gold an hour use it; hover a zone for all of them." })
   p.skill = Text(p, 236, -22, 160, "GameFontHighlightSmall")
-  local TW = 232
-  p.t = Table(p, -44, { { "Zone", 0, 100 }, { "Spots", 102, 36, "RIGHT" }, { "Loop", 140, 44, "RIGHT" }, { "/h", 186, 46, "RIGHT" } }, TW)
+  local X = W - W0                -- 1.10.0: a wider window gives the zone names the room, the map moves right
+  local TW = 232 + X
+  p.t = Table(p, -44, { { "Zone", 0, 100 + X }, { "Spots", 102 + X, 36, "RIGHT" }, { "Loop", 140 + X, 44, "RIGHT" }, { "/h", 186 + X, 46, "RIGHT" } }, TW)
   p.t.empty = "No spots you can gather at your skill (or none ticked)."
   p.map = CreateFrame("Frame", nil, p)
   p.map:SetPoint("TOPLEFT", TW + 10, -46); p.map:SetSize(150, 100)
@@ -734,7 +758,7 @@ BUILD.routes = function(p)
     local data = {}
     for _, z in ipairs(p.zones or {}) do
       local t = GF.RouteLapTime(z.len, z.nodes, o.speed)
-      data[#data + 1] = { z = z, lit = (p.sel == z), cells = { GF.FarmShort(z.zone, 16), tostring(z.count), GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, o.speed)) } }
+      data[#data + 1] = { z = z, lit = (p.sel == z), cells = { GF.FarmShort(z.zone, 16 + GROW), tostring(z.count), GF.RouteClock(t), GF.FarmMoneyShort(GF.RoutePerHour(z, o.speed)) } }
     end
     p.t:Set(data, (sm or sh) and "" or "No skill found: all spots count")
     local a = GF.RouteActive()
@@ -1350,7 +1374,22 @@ local SIDEBAR = {
 }
 local HISTORY = { zones = true, sessions = true, chart = true, loot = true }
 
-local function Show(key)
+local Show
+
+-- 1.10.0: the window got a new size: the pages are built again for it (each page is built when it is first shown)
+local function Relayout(w, h)
+  W, H = math.max(W0, w or W0), math.max(H0, h or H0)
+  ROWS = ROWS0 + math.floor((H - H0) / 15)
+  GROW = math.floor((W - W0) / 7)
+  if not menu then return end
+  menu.rule:SetSize(1, H - 30)
+  for _, p in pairs(pages) do p:Hide() end
+  pages = {}
+  if current and menu:IsShown() then Show(current) end
+end
+function GF.MenuSize() return W, H, ROWS end
+
+Show = function(key)
   if not BUILD[key] then return end
   if not pages[key] then
     local p = CreateFrame("Frame", nil, menu)
@@ -1397,6 +1436,7 @@ local function Build()
       y = y - (item.sub and 15 or 17)
     end
   end
+  menu._gfSize = { w = W0, h = H0, apply = Relayout }
   GF.PanelBind("menu", menu)
   function menu.Refresh() if current and pages[current] and pages[current].Refresh then pages[current].Refresh() end end
   local acc = 0

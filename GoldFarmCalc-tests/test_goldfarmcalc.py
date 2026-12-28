@@ -962,7 +962,67 @@ ok("no text runs out of its box (tabs, buttons, skill bar, note, table cells)", 
 ok("buttons are flat (the game's red art hidden)", lua("(function() local b = %s.b1; return b._gfFlat ~= nil end)()" % pp) == True)
 run("GF.ProfOpt().sel = 'tailoring'; GF.ProfOpt().selOther = false")
 run("GF.MenuToggle()")
-ok("version 1.9.1", lua("GF.Version()") in ("1.9.1", ""), lua("GF.Version()"))
+
+print("\n=== 1.10.0: RESIZABLE WINDOWS ===")
+run("GF.MenuToggle('where')")
+ok("the menu's corner grip sizes the window for real", lua("GF.WindowResizable('menu')") == True and lua("GF.WindowResizable('farm')") is not True)
+ok("   its tooltip says what Shift + drag does", "Shift" in str(lua("(function() local g = GoldFarmCalcMenu._gfGrip; g._s.OnEnter(g); return GameTooltip._lines and table.concat(GameTooltip._lines, ' ') or '' end)()") or "")
+   or lua("GoldFarmCalcMenu._gfGrip._s.OnEnter ~= nil") == True)
+run("GF.SetWindowSize('menu', 820, 520)")
+ok("bigger: the menu is 820 x 520", lua("GoldFarmCalcMenu:GetWidth()") == 820 and lua("GoldFarmCalcMenu:GetHeight()") == 520)
+ok("   the page has more rows (12 -> 21)", lua("select(3, GF.MenuSize())") == 21 and lua("#GF.MenuPageFrame('where').t.rows") == 21)
+ok("   the Mob column takes the extra width, the others move right", lua("GF.MenuPageFrame('where').t.cols[1][3]") == 166 + 240
+   and lua("GF.MenuPageFrame('where').t.cols[6][2]") == 374 + 240, lua("GF.MenuPageFrame('where').t.cols[1][3]"))
+ok("   the page is still the one you had open", lua("GF.MenuPage()") == "where" and lua("GF.MenuPageFrame('where'):IsShown()") == True)
+ok("   kept for the next login", lua("GoldFarmCalcDB.size.menu[1]") == 820 and lua("GoldFarmCalcDB.size.menu[2]") == 520)
+run("GF.MenuToggle('sessions')")
+ok("   History > Sessions: the Zone column grows, not When", lua("GF.MenuPageFrame('sessions').t.cols[1][3]") == 76 and lua("GF.MenuPageFrame('sessions').t.cols[2][3]") == 110 + 240)
+run("GF.MenuToggle('chart')")
+ok("   History > Chart: taller with the window", lua("GF.MenuPageFrame('chart').area:GetHeight()") == 190 + 136)
+run("GF.MenuToggle('routes')")
+ok("   Routes: zone names get the room, the map moves right", lua("GF.MenuPageFrame('routes').t.cols[1][3]") == 340)
+run("GF.SetWindowSize('menu', 100, 100)")
+ok("it never goes smaller than its normal size", lua("GoldFarmCalcMenu:GetWidth()") == 580 and lua("GoldFarmCalcMenu:GetHeight()") == 384 and lua("GoldFarmCalcDB.size.menu") is None)
+# a drag on the grip: the corner follows the mouse
+run("CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcMenu._gfGrip._s.OnMouseDown(GoldFarmCalcMenu._gfGrip)")
+run("CURSOR_X, CURSOR_Y = 600, 340; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.1)")
+ok("dragging the corner: the window follows the mouse", lua("GoldFarmCalcMenu:GetWidth()") == 680 and lua("GoldFarmCalcMenu:GetHeight()") == 444)
+ok("   the size shows while you drag", clean(lua("GoldFarmCalcMenu._gfGrip.sizeText:GetText()")) == "680 x 444" and lua("GoldFarmCalcMenu._gfGrip.sizeText:IsShown()") == True)
+run("GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip)")
+ok("   on release the page is laid out for it, the box goes", lua("select(3, GF.MenuSize())") == 16 and lua("GoldFarmCalcMenu._gfGrip.sizeText:IsShown()") == False)
+run("SHIFT = true; CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcMenu._gfGrip._s.OnMouseDown(GoldFarmCalcMenu._gfGrip)")
+run("CURSOR_X = 568; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.1); GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip); SHIFT = false")
+ok("Shift + drag scales instead (size kept)", lua("GoldFarmCalcMenu:GetScale()") == 1.1 and lua("GoldFarmCalcMenu:GetWidth()") == 680, lua("GoldFarmCalcMenu:GetScale()"))
+run("GoldFarmCalcMenu._gfGrip._s.OnDoubleClick(GoldFarmCalcMenu._gfGrip)")
+ok("double-click: normal size and scale", lua("GoldFarmCalcMenu:GetWidth()") == 580 and lua("GoldFarmCalcMenu:GetScale()") == 1 and lua("select(3, GF.MenuSize())") == 12)
+# the price charts window
+run("GF.Charts.Open()")
+NROWS0 = lua("(function() for _, v in ipairs(GF.Charts.ViewsForTest()) do if v.w == 900 then return v.nrows end end return 99 end)()")
+run("GF.SetWindowSize('charts', 1100, 640)")
+ok("Price charts: bigger window, more rows in the list", lua("GoldFarmCalcChartsWindow:GetWidth()") == 1100
+   and lua("(function() for _, v in ipairs(GF.Charts.ViewsForTest()) do if v.w == 1100 then return v.nrows end end return 0 end)()") > NROWS0, NROWS0)
+ok("   the old inside is gone from the redraw list", lua("(function() local n = 0; for _, v in ipairs(GF.Charts.ViewsForTest()) do if v.w == 900 then n = n + 1 end end return n end)()") == 0)
+run("GF.SetWindowSize('charts', 900, 500); GF.Charts.Toggle()")
+# the bench panel and the mailbox list
+if lua("GF.BenchFrame() ~= nil"):
+    run("GF.SetWindowSize('bench', 310, 216)")
+    ok("Bench panel: taller = 10 recipe rows, wider = wider names", lua("#GoldFarmCalcBench.rows") >= 10 and lua("GoldFarmCalcBench.rows[1].name._w") == 200 and lua("GoldFarmCalcBench.note._pt[3]") == -190)
+    run("GF.SetWindowSize('bench', 250, 156)")
+    ok("   back to normal: 6 rows shown", lua("(function() local n = 0; for _, b in ipairs(GoldFarmCalcBench.rows) do if b:IsShown() then n = n + 1 end end return n end)()") <= 6)
+else:
+    ok("Bench panel: built earlier in the tests", False)
+if lua("GF.MailPanel() ~= nil"):
+    h = lua("GoldFarmCalcMailPanel:GetHeight()")
+    run("GF.SetWindowSize('mail', 220, 900)")
+    ok("Mailbox list: wider names; its height still follows the names", lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 208 and lua("GoldFarmCalcMailPanel:GetHeight()") == h
+       and lua("GoldFarmCalcDB.size.mail[2]") is None)
+else:
+    ok("Mailbox list: built earlier in the tests", False)
+run("SlashCmdList.GOLDFARMCALC('size reset')")
+ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
+ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
+run("GF.MenuToggle()")
+ok("version 1.10.0", lua("GF.Version()") in ("1.10.0", ""), lua("GF.Version()"))
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

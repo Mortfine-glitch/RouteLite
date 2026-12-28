@@ -773,32 +773,59 @@ end
 
 -- ===== The bench panel (beside the game's profession window, which it never changes) =====
 local bench
-local BROWS = 6
+local BROWS0, BW0 = 6, 250
+local BROWS = BROWS0
+local BH0 = 40 + BROWS0 * 15 + 26
+local BGROW = 0           -- letters more a recipe name may have on a wider panel (1.10.0)
+-- lays the rows out for the panel's size: taller = more recipes, wider = longer names (corner grip, 1.10.0)
+local function BenchLayout(w, h)
+  w, h = math.max(BW0, w or BW0), math.max(BH0, h or BH0)
+  BROWS = BROWS0 + math.floor((h - BH0) / 15)
+  BGROW = math.floor((w - BW0) / 6)
+  bench.head:SetWidth(w - 110); bench.headCh:SetPoint("TOPLEFT", w - 106, -24); bench.headPp:SetPoint("TOPLEFT", w - 68, -24)
+  for i = 1, math.max(BROWS, #bench.rows) do
+    local b = bench.rows[i]
+    if not b and i <= BROWS then
+      b = CreateFrame("Button", nil, bench)
+      b.hl = b:CreateTexture(nil, "BACKGROUND"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.12); b.hl:Hide()
+      b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
+      b.ch = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.ch:SetWidth(36); b.ch:SetJustifyH("RIGHT")
+      b.pp = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.pp:SetWidth(54); b.pp:SetJustifyH("RIGHT")
+      b:SetScript("OnClick", function(self) if self.e then bench.sel = self.e.spell; GF.BenchRefresh() end end)
+      b:SetScript("OnEnter", function(self) if self.e and GF.ProfRecipeTip then GF.ProfRecipeTip(self, self.e.spell, bench.scan and bench.scan.skill) end end)
+      b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+      bench.rows[i] = b
+    end
+    if b then
+      b:SetSize(w - 12, 15); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 6, -38 - (i - 1) * 15)
+      b.name:ClearAllPoints(); b.name:SetPoint("LEFT", 2, 0); b.name:SetWidth(w - 110)
+      b.ch:ClearAllPoints(); b.ch:SetPoint("LEFT", w - 106, 0)
+      b.pp:ClearAllPoints(); b.pp:SetPoint("LEFT", w - 68, 0)
+      if i > BROWS then b:Hide(); b.e = nil end
+    end
+  end
+  bench.note:ClearAllPoints(); bench.note:SetPoint("TOPLEFT", 8, -40 - BROWS * 15); bench.note:SetWidth(w - 16)
+  if bench.list then GF.BenchRefresh() end
+end
 local function BenchBuild()
   bench = CreateFrame("Frame", "GoldFarmCalcBench", UIParent, "BackdropTemplate")
-  bench:SetSize(250, 40 + BROWS * 15 + 26)
+  bench:SetSize(BW0, BH0)
   bench:SetFrameStrata("HIGH")
   GF.Style(bench, 0.95)
   bench.title = bench:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   bench.title:SetPoint("TOPLEFT", 8, -7); bench.title:SetText("Cheapest skill-up")
-  bench.head = bench:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  bench.head:SetPoint("TOPLEFT", 8, -24); bench.head:SetWidth(234); bench.head:SetJustifyH("LEFT")
-  bench.head:SetText("|cff9d9d9dRecipe                                Chance   Per point|r")
-  bench.rows = {}
-  for i = 1, BROWS do
-    local b = CreateFrame("Button", nil, bench)
-    b:SetSize(238, 15); b:SetPoint("TOPLEFT", 6, -38 - (i - 1) * 15)
-    b.hl = b:CreateTexture(nil, "BACKGROUND"); b.hl:SetAllPoints(); b.hl:SetColorTexture(1, 0.82, 0, 0.12); b.hl:Hide()
-    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.name:SetPoint("LEFT", 2, 0); b.name:SetWidth(140); b.name:SetJustifyH("LEFT"); b.name:SetWordWrap(false)
-    b.ch = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.ch:SetPoint("LEFT", 144, 0); b.ch:SetWidth(36); b.ch:SetJustifyH("RIGHT")
-    b.pp = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.pp:SetPoint("LEFT", 182, 0); b.pp:SetWidth(54); b.pp:SetJustifyH("RIGHT")
-    b:SetScript("OnClick", function(self) if self.e then bench.sel = self.e.spell; GF.BenchRefresh() end end)
-    b:SetScript("OnEnter", function(self) if self.e and GF.ProfRecipeTip then GF.ProfRecipeTip(self, self.e.spell, bench.scan and bench.scan.skill) end end)
-    b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    bench.rows[i] = b
+  local function Head(x, w, text, justify)
+    local fs = bench:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetPoint("TOPLEFT", x, -24); fs:SetWidth(w); fs:SetJustifyH(justify); fs:SetText("|cff9d9d9d" .. text .. "|r")
+    return fs
   end
+  bench.head = Head(8, 140, "Recipe", "LEFT")
+  bench.headCh = Head(144, 42, "Chance", "RIGHT")
+  bench.headPp = Head(182, 60, "Per point", "RIGHT")
+  bench.rows = {}
   bench.note = bench:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  bench.note:SetPoint("TOPLEFT", 8, -40 - BROWS * 15); bench.note:SetWidth(234); bench.note:SetJustifyH("LEFT"); bench.note:SetWordWrap(false)
+  bench.note:SetJustifyH("LEFT"); bench.note:SetWordWrap(false)
+  BenchLayout(BW0, BH0)
   bench.selBtn = CreateFrame("Button", nil, bench, "UIPanelButtonTemplate")
   bench.selBtn:SetSize(90, 18); bench.selBtn:SetPoint("BOTTOMLEFT", 6, 6); bench.selBtn:SetText("Select it")
   bench.selBtn:SetScript("OnClick", function() GF.BenchSelect() end)
@@ -807,6 +834,7 @@ local function BenchBuild()
   bench.close:SetSize(18, 18); bench.close:SetPoint("TOPRIGHT", -4, -4); bench.close:SetText("x")
   bench.close:SetScript("OnClick", function() bench.dismissed = true; bench:Hide() end)
   GF.AddTooltip(bench.close, "Close", "Until the profession window opens again. Menu > Professions > Options turns it off.")
+  GF.AddResizeGrip(bench, "bench", nil, { w = BW0, h = BH0, apply = BenchLayout })
   bench:Hide()
 end
 function GF.BenchFrame() return bench end
@@ -824,10 +852,10 @@ function GF.BenchRefresh()
     bench.sel = rows[1] and rows[1].spell
   end
   for i, b in ipairs(bench.rows) do
-    local e = rows[i]
+    local e = i <= BROWS and rows[i] or nil
     b.e = e
     if e then
-      b.name:SetText(("|cff%s%s|r"):format(GF.PROF_COL[e.color] or "ffffff", GF.FarmShort and GF.FarmShort(e.name, 24) or e.name))
+      b.name:SetText(("|cff%s%s|r"):format(GF.PROF_COL[e.color] or "ffffff", GF.FarmShort and GF.FarmShort(e.name, 24 + BGROW) or e.name))
       b.ch:SetText(e.color == "orange" and "100%" or ("~%d%%"):format(math.floor(e.chance * 100 + 0.5)))
       b.pp:SetText(e.missing > 0 and "|cff9d9d9d?|r" or GF.FarmMoney(e.perPoint))
       b.hl:SetShown(e.spell == bench.sel); b:Show()
@@ -840,7 +868,7 @@ function GF.BenchRefresh()
     local st = path[GF.ProfStepAt(path, scan.skill) or 0]
     if st and st.spell then
       local same = st.spell == rows[1].spell
-      note = ("|cff9d9d9dThe path says|r %s%s"):format(GF.FarmShort and GF.FarmShort(GF.ProfRecipeName(st.spell), 22) or GF.ProfRecipeName(st.spell),
+      note = ("|cff9d9d9dThe path says|r %s%s"):format(GF.FarmShort and GF.FarmShort(GF.ProfRecipeName(st.spell), 22 + BGROW) or GF.ProfRecipeName(st.spell),
         same and "|cff9d9d9d: also the cheapest.|r" or "")
     end
   end

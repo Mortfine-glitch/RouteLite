@@ -787,11 +787,28 @@ function NS.Open(id, search)
     win.title:SetPoint("TOPLEFT", 10, -8); win.title:SetText("Charts: Auctionator prices")
     NS.CloseX(win, function() win:Hide() end)
     if UISpecialFrames then table.insert(UISpecialFrames, "GoldFarmCalcChartsWindow") end      -- Escape closes it
-    local inner = CreateFrame("Frame", nil, win)
-    inner:SetPoint("TOPLEFT", 0, -22); inner:SetSize(WIN_W, WIN_H - 22)
-    inner.bg = inner:CreateTexture(nil, "BACKGROUND"); inner.bg:SetPoint("TOPLEFT", 4, 0); inner.bg:SetPoint("BOTTOMRIGHT", -4, 4)
-    if inner.bg.SetColorTexture then inner.bg:SetColorTexture(0, 0, 0, 1) end
-    winView = BuildView(inner, WIN_W, WIN_H - 22)
+    -- the inside (list + chart) is built for a size; on a new size (corner grip, 1.10.0) it is built again
+    local inner
+    local function Inside(w, h)
+      local old = winView
+      if inner then inner:Hide() end
+      if old then for i = #views, 1, -1 do if views[i] == old then table.remove(views, i) end end end
+      inner = CreateFrame("Frame", nil, win)
+      inner:SetPoint("TOPLEFT", 0, -22); inner:SetSize(w, h - 22)
+      inner.bg = inner:CreateTexture(nil, "BACKGROUND"); inner.bg:SetPoint("TOPLEFT", 4, 0); inner.bg:SetPoint("BOTTOMRIGHT", -4, 4)
+      if inner.bg.SetColorTexture then inner.bg:SetColorTexture(0, 0, 0, 1) end
+      winView = BuildView(inner, w, h - 22)
+      if old then
+        winView.sel, winView.sort, winView.catSel, winView.offset = old.sel, old.sort, old.catSel, old.offset
+        if old.search and old.search ~= "" then winView.edit:SetText(old.search); winView.search = old.search end
+        NS.dirty = true
+        NS.Draw(winView)
+      end
+    end
+    Inside(WIN_W, WIN_H)
+    if GF and GF.AddResizeGrip then
+      GF.AddResizeGrip(win, "charts", nil, { w = WIN_W, h = WIN_H, apply = Inside })
+    end
   end
   if id then winView.sel = tonumber(id) or id end
   if search then winView.edit:SetText(search); winView.search = search end

@@ -34,15 +34,15 @@ end
 local function SizeCommand(arg)
   if arg == "reset" then
     GF.SetWindowScale("farm", 1); GF.SetWindowScale("calc", 1); GF.SetWindowScale("menu", 1)
-    GF.DB().scale = nil
-    GF.Print("Both windows are back to their normal size.")
+    GF.ResetWindowSizes()
+    GF.Print("Every Gold Farm window is back to its normal size.")
     return
   end
   local key, n = arg:match("^(%a+)%s+(%d+)$")
   if key and GF.SetWindowScale(key, tonumber(n) / 100) then
     GF.Print(("Size of %s: %d%%."):format(key, math.floor(GF.WindowScale(key) * 100 + 0.5)))
   else
-    GF.Print("Drag the corner grip of a window to resize it (open it first), or: /gfc size farm|calc N (60-160), /gfc size reset.")
+    GF.Print("Drag the corner of a window to resize it (Shift + drag: bigger text), or: /gfc size farm|calc|menu N (60-160), /gfc size reset.")
   end
 end
 
