@@ -676,6 +676,7 @@ local function WindowAPI()
                if ok and type(p) == "table" then return p.professionName, p.skillLevel, p.maxSkillLevel, p.professionID end
              end,
              select = function(i) local id = IDs()[i]; if C_TradeSkillUI.OpenRecipe then pcall(C_TradeSkillUI.OpenRecipe, id) end end,
+             id = function(i) return IDs()[i] end,
              frame = (ProfessionsFrame and ProfessionsFrame.IsShown and ProfessionsFrame:IsShown() and ProfessionsFrame) or TradeSkillFrame }
   end
   if GetNumTradeSkills then
@@ -775,7 +776,7 @@ end
 local bench
 local BROWS0, BW0 = 6, 250
 local BROWS = BROWS0
-local BH0 = 40 + BROWS0 * 15 + 26
+local BH0 = 40 + BROWS0 * 15 + 42      -- 1.10.1: room for the note line above "Select it"
 local BGROW = 0           -- letters more a recipe name may have on a wider panel (1.10.0)
 -- lays the rows out for the panel's size: taller = more recipes, wider = longer names (corner grip, 1.10.0)
 local function BenchLayout(w, h)
@@ -880,11 +881,71 @@ function GF.BenchRefresh()
   bench:Show()
 end
 
+-- the recipe shown in the game's window now (by spell ID when it can be read, else by list index)
+local function ShownRecipe()
+  local cp = ProfessionsFrame and ProfessionsFrame.CraftingPage
+  local sf = cp and cp.SchematicForm
+  if sf and sf.GetRecipeInfo then
+    local ok, r = pcall(sf.GetRecipeInfo, sf)
+    if ok then return "id", type(r) == "table" and r.recipeID or nil end
+  end
+  if GetTradeSkillSelectionIndex then local ok, i = pcall(GetTradeSkillSelectionIndex); if ok and i then return "index", i end end
+  if GetCraftSelectionIndex then local ok, i = pcall(GetCraftSelectionIndex); if ok and i then return "index", i end end
+end
+local function Picked(e, spellID)
+  local how, v = ShownRecipe()
+  if how == "id" then return v == spellID or v == e.spell end
+  if how == "index" then return v == e.index end
+  return nil                                 -- cannot tell
+end
+-- the search box of the game's profession window (whichever the client has)
+local function SearchBox()
+  local cp = ProfessionsFrame and ProfessionsFrame.CraftingPage
+  local rl = cp and cp.RecipeList
+  return (rl and rl.SearchBox) or rawget(_G, "TradeSkillFrameSearchBox") or (TradeSkillFrame and TradeSkillFrame.SearchBox)
+    or rawget(_G, "TradeSearchInputBox")
+end
+
+-- 1.10.1: "Select it" did nothing on Forever's profession window. Now every way the clients have is tried in turn,
+-- the result is checked, and when nothing worked the recipe's name goes in the window's search box (with a chat line).
 function GF.BenchSelect()
   if not (bench and bench.scan and bench.sel) then return end
-  for _, e in ipairs(bench.list or {}) do
-    if e.spell == bench.sel then pcall(bench.scan.api.select, e.index); return true end
+  local e
+  for _, x in ipairs(bench.list or {}) do if x.spell == bench.sel then e = x end end
+  if not e then return end
+  local api = bench.scan.api or {}
+  local id = api.id and api.id(e.index) or e.spell
+  local tries = {
+    function() if api.select then api.select(e.index) end end,
+    function()                                -- the newer Professions window: its list selects a recipe itself
+      local rl = ProfessionsFrame and ProfessionsFrame.CraftingPage and ProfessionsFrame.CraftingPage.RecipeList
+      if rl and rl.SelectRecipe and C_TradeSkillUI and C_TradeSkillUI.GetRecipeInfo then
+        local r = C_TradeSkillUI.GetRecipeInfo(id)
+        if r then rl:SelectRecipe(r, true) end
+      end
+    end,
+    function() if C_TradeSkillUI and C_TradeSkillUI.OpenRecipe then C_TradeSkillUI.OpenRecipe(id) end end,
+    function()
+      if TradeSkillFrame_SetSelection then TradeSkillFrame_SetSelection(e.index) end
+      if TradeSkillFrame_Update then TradeSkillFrame_Update() end
+    end,
+  }
+  for _, t in ipairs(tries) do
+    pcall(t)
+    local ok = Picked(e, id)
+    if ok == true then return true end
+    if ok == nil then return true end         -- the client does not say which is shown: trust the first way
   end
+  -- nothing picked it: search for it in the window instead
+  local box = SearchBox()
+  if box and box.SetText then
+    box:SetText(e.name or "")
+    if box.GetScript and box:GetScript("OnTextChanged") then pcall(box:GetScript("OnTextChanged"), box, true) end
+    GF.Print(("Could not pick %s in the profession window, so it is searched there: click it in the list."):format(e.name or "the recipe"))
+  else
+    GF.Print(("Could not pick %s in the profession window: look for it in the list."):format(e.name or "the recipe"))
+  end
+  return false
 end
 
 -- ===== A recipe's tooltip =====

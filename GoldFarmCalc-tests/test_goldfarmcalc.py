@@ -892,6 +892,17 @@ ok("   the Professions window: skill kept, recipes known by their ID", lua("GF.P
 ok("   the bench panel sits beside it", lua("GoldFarmCalcBench:IsShown()") == True)
 run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
 ok("   Select it opens the recipe", lua("OPENED") == 3839)
+# 1.10.1: Jacob's Forever window: the first way did not pick it. The window's own list picks it; else the search box
+run("""SHOWN = nil
+ProfessionsFrame.CraftingPage = { SchematicForm = { GetRecipeInfo = function() return SHOWN and { recipeID = SHOWN } end },
+  RecipeList = { SearchBox = CreateFrame("EditBox"), SelectRecipe = function(self, r) LISTPICK = r.recipeID; SHOWN = r.recipeID end } }""")
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   Select it: when opening it did not pick it, the window's list picks it", lua("LISTPICK") == 3839 and lua("SHOWN") == 3839)
+run("ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function() end; SHOWN = 1")
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   nothing picks it: its name goes in the window's search box, and chat says so",
+   lua("ProfessionsFrame.CraftingPage.RecipeList.SearchBox:GetText()") == "Bolt of Silk Cloth" and "search" in (last() or ""), last())
+run("ProfessionsFrame.CraftingPage = nil")
 run("""ProfessionsFrame:Hide(); C_TradeSkillUI = nil; GetNumTradeSkills = SAVED_GNTS
 GetNumSkillLines, GetSkillLineInfo = SAVED_GNSL, SAVED_GSLI; GetProfessions = nil; GF.ProfSkillsDirty()""")
 fire("TRADE_SKILL_CLOSE")
@@ -1005,9 +1016,9 @@ ok("   the old inside is gone from the redraw list", lua("(function() local n = 
 run("GF.SetWindowSize('charts', 900, 500); GF.Charts.Toggle()")
 # the bench panel and the mailbox list
 if lua("GF.BenchFrame() ~= nil"):
-    run("GF.SetWindowSize('bench', 310, 216)")
+    run("GF.SetWindowSize('bench', 310, 232)")
     ok("Bench panel: taller = 10 recipe rows, wider = wider names", lua("#GoldFarmCalcBench.rows") >= 10 and lua("GoldFarmCalcBench.rows[1].name._w") == 200 and lua("GoldFarmCalcBench.note._pt[3]") == -190)
-    run("GF.SetWindowSize('bench', 250, 156)")
+    run("GF.SetWindowSize('bench', 250, 172)")
     ok("   back to normal: 6 rows shown", lua("(function() local n = 0; for _, b in ipairs(GoldFarmCalcBench.rows) do if b:IsShown() then n = n + 1 end end return n end)()") <= 6)
 else:
     ok("Bench panel: built earlier in the tests", False)
@@ -1022,7 +1033,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.10.0", lua("GF.Version()") in ("1.10.0", ""), lua("GF.Version()"))
+ok("version 1.10.1", lua("GF.Version()") in ("1.10.1", ""), lua("GF.Version()"))
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

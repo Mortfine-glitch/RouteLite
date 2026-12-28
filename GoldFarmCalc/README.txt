@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.10.0
+Gold Farm & Calculator 1.10.1
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -161,6 +161,10 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.10.1
+    Bench panel: "Select it" picks the recipe in the profession window again (it did nothing on Forever's window).
+    If the window will not pick it, the recipe's name goes in its search box and a chat line says so.
+    The panel's last line is no longer under the "Select it" button.
   New in 1.10.0
     Resizable windows: drag the corner of the menu, the price charts, the bench panel or the mailbox list and the
     window grows: more rows, full names, a bigger chart. The farm window and the calculator scale. Shift + drag
