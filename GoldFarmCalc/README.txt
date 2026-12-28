@@ -33,8 +33,7 @@ Where to farm (Menu > Where to farm, or /gfc where Mageweave Cloth)
   vendor). The hour counts up to 50 kills, fewer where a mob has few spawns, a third for elites. Sort: per hour,
   drop chance, level, or your zone first. Mobs found only in dungeons are not listed.
   Show spawns: skull pins on the world map and the minimap for the picked mob (click again to take them off).
-  Set waypoint: the game's map pin on the nearest spawn when you are in that zone, else on the busiest spot.
-  Start targeted farm: pins, waypoint, the farm session running, and the bar shows the item in your bags against
+  Start targeted farm: pins, the farm session running, and the bar shows the item in your bags against
   the goal (Goal - / +, 5 to 200) in place of the time, e.g. 23/40; it turns gold and says so in chat when done.
   Built for Leatrix Maps (the pins sit on the map's own canvas, so its moved, scaled or zoomed map carries them)
   and with a square minimap (Leatrix Plus and others): pins reach its corners. Pins can be turned off in
@@ -50,7 +49,7 @@ Routes (Menu > Routes, or /gfc route): herb, ore and fishing pool loops
   really has a node up (the game's spawn pools) and all a node gives (stone and gems too).
   Click a zone to see its loop. Start route: the loop is drawn on the world map and the minimap (cut to its edge,
   spots as hollow rings so the game's Find Minerals / Find Herbs dot shows inside when a node is really there;
-  round or square), the game's waypoint points at the next spot, it moves on when you get there, and the farm bar
+  round or square), the next spot has a green ring, it moves on when you get there, and the farm bar
   shows Node 7/47 (tick boxes on the Routes page: route on the world map, route on the minimap; the Ores / Herbs
   button picks which ones count). /gfc route skip
   goes to the next one, /gfc route stop ends it. Spots: every herb and ore node of
@@ -142,7 +141,7 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   Mining, Herbalism, Skinning: what to gather at each skill and the best place for it (most skill points an hour),
   with the gold an hour. Your step is lit, with another choice under it; click a step to pick it.
     Route      (Mining, Herbalism) starts the loop through that zone's nodes, like Routes: dots on the minimap.
-    Farm       (Skinning) the beast's camps on the map and the minimap, a waypoint, and Where to farm for its skin.
+    Farm       (Skinning) the beast's camps on the map and the minimap, and Where to farm for its skin.
     Smelting   (Mining's second view) the cheapest bars for points, as a path.
   A node or a beast turns yellow 25 points above the skill it needs, green 50 above, grey 100 above; orange and
   yellow always give a point. A beast needs its level x 5 (from level 21) or (level - 10) x 10. Rare veins (Silver,
@@ -174,6 +173,13 @@ What's new
     Shopping became Materials: pick the range (this step, to the next trainer, to 300); each material says how to
     get it. What you mine, smelt, pick or skin yourself counts as free (Options). The skill bar shows the trainers
     and plans on the road to 300. "To Auctionator" on the panel next to the profession window.
+  New in 1.10.5
+    No more game map pin (waypoint): Where to farm, routes and the gathering steps used to set one; the addon's own
+    pins and rings show the way. The Set waypoint button is gone.
+    Faster: a route is worked out about five times faster (the same loop; the Barrens took most of a second on a
+    click). Resizing the menu or the price charts builds the page again only every 20 pixels or row, not on every
+    move (each build made frames the game never frees). Routes and spawn pins on the world map and minimap are not
+    drawn again while nothing moved. The farm window and bar refresh once a second instead of twice.
   New in 1.10.4
     A click anywhere on a Gold Farm window (its buttons and lists too) brings it in front of the others.
   New in 1.10.3

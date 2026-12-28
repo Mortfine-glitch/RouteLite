@@ -1,5 +1,5 @@
 -- Where to farm: type an item, get every mob that drops it, ranked by how many you'd get an hour, with their spawn
--- points as pins on the world map and the minimap, a waypoint on the nearest one, and a targeted farm with a goal
+-- points as pins on the world map and the minimap, and a targeted farm with a goal
 -- ("40 Mageweave Cloth") counted on the farm bar.
 -- Data: Data/Drops.lua (every mob drop, from the CMaNGOS Classic-DB), Data/Mobs.lua (levels, from RouteLite) and
 -- Data/Spawns.lua (QuestieDB, through RouteLite), all GPLv3.
@@ -226,7 +226,6 @@ function GF.WhereShow(row)
 end
 function GF.WhereClear()
   Opt().target = nil
-  if not GF.RouteActive or not GF.RouteActive() then GF.ClearWaypoint() end
   GF.WherePinsRefresh(true)
   if GF.FarmBarRefresh then GF.FarmBarRefresh() end
 end
@@ -261,14 +260,6 @@ function GF.WhereBestSpawn(mob, map)
   return best
 end
 
-function GF.WhereWaypoint(row)
-  if not row then return nil end
-  local s = GF.WhereBestSpawn(row.mob, row.map)
-  if not s then return nil end
-  GF.SetWaypoint(row.map, s.x / 100, s.y / 100)
-  if GF.Print then GF.Print(("Waypoint: %s, %s (%d, %d)."):format(GF.WhereMobName(row.mob), GF.WhereZoneName(row.map), math.floor(s.x), math.floor(s.y))) end
-  return s
-end
 
 local function Count(id)
   if C_Item and C_Item.GetItemCount then local ok, n = pcall(C_Item.GetItemCount, id); if ok then return tonumber(Readable(n)) or 0 end end
@@ -287,12 +278,11 @@ function GF.WhereNeedStep(d)
   return o.need
 end
 
--- a targeted farm: pins, the waypoint, the goal on the bar, and the farm session running
+-- a targeted farm: pins, the goal on the bar, and the farm session running
 function GF.WhereStart(row, need)
   if not row then return end
   need = tonumber(need) or Opt().need
   Opt().target = { item = row.item, mob = row.mob, map = row.map, need = need, at = Count(row.item), done = nil }
-  GF.WhereWaypoint(row)
   if GF.FarmRunning and not GF.FarmRunning() and GF.FarmStart then GF.FarmStart() end
   local b = GF.FarmBar and GF.FarmBar()
   if b and not b:IsShown() and GF.FarmToggle then GF.FarmToggle() end
@@ -393,6 +383,8 @@ end
 
 local mini, miniPins = nil, {}
 local world, worldPins = nil, {}
+local drawn = {}          -- what the world map pins were last placed for
+local miniDrawn = {}      -- and the minimap pins
 local cached = { key = nil, pts = {}, row = nil }
 
 local function TargetPoints()
@@ -419,7 +411,6 @@ local function MiniRefresh(t, pts, row)
   local px, py = nil, nil
   if t and Opt().miniPins then px, py = PlayerXY(t.map) end
   if px then
-    mini:Show()
     local w, h = GF.WhereMapYards(t.map)
     local zoom = (mm.GetZoom and mm:GetZoom()) or 0
     local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
@@ -428,6 +419,12 @@ local function MiniRefresh(t, pts, row)
     if type(facing) ~= "number" or (issecretvalue and select(2, pcall(issecretvalue, facing)) == true) then facing = nil end
     local shape = rawget(_G, "GetMinimapShape")
     local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
+    -- 1.10.5: standing still, the pins stay where they are: not placed again
+    local m = miniDrawn
+    if mini:IsShown() and m.pts == pts and m.row == row and m.px == px and m.py == py and m.zoom == zoom and m.yards == yards
+      and m.radius == radius and m.facing == facing and m.square == square then return end
+    m.pts, m.row, m.px, m.py, m.zoom, m.yards, m.radius, m.facing, m.square = pts, row, px, py, zoom, yards, radius, facing, square
+    mini:Show()
     for _, s in ipairs(pts) do
       if n >= MAX_MINI then break end
       local sx, sy, r = GF.WhereMiniPlace(px, py, s.x, s.y, w, h, yards, radius, facing, square)
@@ -441,7 +438,7 @@ local function MiniRefresh(t, pts, row)
       end
     end
   else
-    mini:Hide()
+    mini:Hide(); miniDrawn.pts = nil
   end
   for i = n + 1, #miniPins do miniPins[i]:Hide() end
 end
@@ -458,13 +455,16 @@ local function WorldRefresh(t, pts, row)
     if canvas and shown == t.map then
       if not world or world:GetParent() ~= canvas then
         world = world or CreateFrame("Frame", "GoldFarmCalcMapPins", canvas)
-        world:SetParent(canvas); world:SetAllPoints(canvas)
+        world:SetParent(canvas); world:SetAllPoints(canvas); drawn.pts = nil
         GF.MapLayerTop(world, canvas, true)
       end
       GF.MapLayerTop(world, canvas)
-      world:Show()
       local cw, ch = canvas:GetWidth() or 0, canvas:GetHeight() or 0
       local size = 16 / ((canvas.GetScale and canvas:GetScale()) or 1)
+      -- 1.10.5: the same pins on the same map are not placed again 20 times a second
+      if world:IsShown() and drawn.pts == pts and drawn.cw == cw and drawn.ch == ch and drawn.size == size and drawn.row == row then return end
+      drawn.pts, drawn.cw, drawn.ch, drawn.size, drawn.row = pts, cw, ch, size, row
+      world:Show()
       for _, s in ipairs(pts) do
         if n >= MAX_MAP then break end
         n = n + 1
@@ -476,12 +476,14 @@ local function WorldRefresh(t, pts, row)
       end
     end
   end
-  if world and n == 0 then world:Hide() end
+  if world and n == 0 then world:Hide(); drawn.pts = nil end
   for i = n + 1, #worldPins do worldPins[i]:Hide() end
 end
 
 -- a refresh that fails half way takes its pins off rather than leaving them frozen
 local function WipePins(layer, pins)
+  if layer == world then drawn.pts = nil end
+  if layer == mini then miniDrawn.pts = nil end
   if layer then layer:Hide() end
   for _, p in ipairs(pins) do p:Hide() end
 end
