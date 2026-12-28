@@ -573,16 +573,15 @@ BUILD.where = function(p)
     if t and t.mob == r.mob and t.map == r.map then GF.WhereClear() else GF.WhereShow(r); GF.WhereOpenMap(r) end
     p.Refresh() end,
     { "Spawn points", "Skull pins on the world map and the minimap for the picked mob. Click again to take them off." })
-  p.way = Button(p, "Set waypoint", 96, by, 86, 20, function() local r = Sel(); if r then GF.WhereShow(r); GF.WhereWaypoint(r) end; p.Refresh() end,
-    { "Waypoint", "On the nearest spawn when you are in that zone, else on the busiest spot." })
-  p.start = Button(p, "Start targeted farm", 186, by, 118, 20, function()
+  -- 1.10.5: no "Set waypoint" button any more (Jacob: the game's map pin is not used, there is no arrow)
+  p.start = Button(p, "Start targeted farm", 96, by, 118, 20, function()
     local t = GF.WhereTarget()
     if t and t.need then GF.WhereStop() else local r = Sel(); if r then GF.WhereStart(r) end end
     p.Refresh() end,
-    { "Targeted farm", "Pins, a waypoint, the farm session running, and the bar counts the item in your bags up to the goal." })
-  p.minus = Button(p, "-", 308, by + 1, 18, 18, function() GF.WhereNeedStep(-1); p.Refresh() end)
-  p.need = Text(p, 328, by - 4, 40, "GameFontHighlightSmall", "CENTER")
-  p.plus = Button(p, "+", 370, by + 1, 18, 18, function() GF.WhereNeedStep(1); p.Refresh() end)
+    { "Targeted farm", "Pins, the farm session running, and the bar counts the item in your bags up to the goal." })
+  p.minus = Button(p, "-", 218, by + 1, 18, 18, function() GF.WhereNeedStep(-1); p.Refresh() end)
+  p.need = Text(p, 238, by - 4, 40, "GameFontHighlightSmall", "CENTER")
+  p.plus = Button(p, "+", 280, by + 1, 18, 18, function() GF.WhereNeedStep(1); p.Refresh() end)
   p.t.onClick = function(d) p.sel = d.row; p.Draw() end
   -- shift-click an item (bags, loot, chat) while the box has the cursor: its name goes in the box
   if hooksecurefunc and rawget(_G, "ChatEdit_InsertLink") then
@@ -720,7 +719,7 @@ BUILD.routes = function(p)
   local by = -44 - 22 - ROWS * 15 - 22
   p.start = Button(p, "Start route", 0, by, 96, 20, function()
     if GF.RouteActive() then GF.RouteStop() elseif p.sel then GF.RouteStart(p.sel.map) end
-    p.Refresh() end, { "Route", "Draws the loop on the world map and the minimap, sets the waypoint on the next spot, and the bar counts the spots." })
+    p.Refresh() end, { "Route", "Draws the loop on the world map and the minimap, the next spot has a green ring, and the bar counts the spots." })
   p.show = Button(p, "Show on map", 100, by, 96, 20, function()
     local a = GF.RouteActive()
     GF.RouteShowMap((a and a.map) or (p.sel and p.sel.map), GF.RouteOpt().kind) end)
@@ -1212,7 +1211,7 @@ BUILD.profs = function(p)
     end, { "Where to farm", "Opens Where to farm for the picked reagent." })
     if farm and e.missing > 0 then
       Btn(p.b3, "Farm " .. e.missing, function() GF.WhereStart(farm, math.max(1, math.min(200, e.missing))) end,
-        { "Targeted farm", "Pins, a waypoint and the farm session for the best mob, and the bar counts the reagent up to what you need." })
+        { "Targeted farm", "Pins and the farm session for the best mob, and the bar counts the reagent up to what you need." })
     else Btn(p.b3, nil) end
     if p.b2.SetEnabled then p.b2:SetEnabled(e and GF.WhereDrops and GF.WhereDrops(e.id) and true or false) end
   end
@@ -1250,7 +1249,7 @@ BUILD.profs = function(p)
           ("|cffff8040%d|r |cffffff00%d|r |cff40c040%d|r |cff808080%d|r: a point every time to %d, then less and less."):format(o1, y1, g1, gr1, g1 - 1),
           ("About %d skill points an hour from %d, %s an hour (%s)."):format(math.floor(st.ph + 0.5), st.from, GF.FarmMoney(st.gold),
             kind == "s" and "skins only, Auctionator prices" or "everything you gather there, Auctionator prices"),
-          kind == "s" and "Click to pick it, then Farm: its camps on the map and the minimap, and a waypoint." or "Click to pick it, then Route: the loop through the zone's nodes, with dots on the minimap." }
+          kind == "s" and "Click to pick it, then Farm: its camps on the map and the minimap." or "Click to pick it, then Route: the loop through the zone's nodes, with dots on the minimap." }
         data[#data + 1] = d
         if st.alt and isCur then          -- another choice, only for the step you are on (the rest stays quiet)
           local a = st.alt
@@ -1290,8 +1289,8 @@ BUILD.profs = function(p)
     if shownRow and p.pick and p.pick.map then
       Relabel(p.go, kind == "s" and "Farm" or "Route", 12)
       p.go:ClearAllPoints(); p.go:SetPoint("TOPRIGHT", p, "TOPLEFT", PW, TY - 16 - (shownRow - 1) * 15)
-      p.go.tip = kind == "s" and { "Farm", "Its camps on the map and the minimap, a waypoint, and Where to farm with its skin." }
-        or { "Route", "Start the loop through this zone's nodes: dots on the minimap, the next one as a waypoint." }
+      p.go.tip = kind == "s" and { "Farm", "Its camps on the map and the minimap, and Where to farm with its skin." }
+        or { "Route", "Start the loop through this zone's nodes: dots on the minimap, the next one with a green ring." }
       p.go:Show()
     else p.go:Hide() end
     if kind == "s" then

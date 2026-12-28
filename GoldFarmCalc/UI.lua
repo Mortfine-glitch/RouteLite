@@ -456,6 +456,8 @@ function GF.AddResizeGrip(win, key, target, size)
       if not sized[key].opts.keepAnchor then AnchorTopLeft(win) end     -- the mailbox list stays stuck to the mailbox
       local s = ((win.GetEffectiveScale and win:GetEffectiveScale()) or 1) / u
       dragging = { real = true, x = x, y = y, w = win:GetWidth(), h = win:GetHeight(), s = s }
+      local o = sized[key].opts
+      dragging.lc = math.floor((dragging.w - o.w) / 20) * 100000 + math.floor((dragging.h - o.h) / 15)   -- laid out already
     else
       dragging = { x = x, start = GF.WindowScale(key), width = target:GetWidth() }
     end
@@ -473,9 +475,12 @@ function GF.AddResizeGrip(win, key, target, size)
         dragging.nw, dragging.nh = w, h
         -- 1.10.3: the page is laid out again while you drag (Jacob: it only changed once you let go). Panels that
         -- reuse their rows do it at once; the menu and the charts, which build their page again, ten times a second
+        -- 1.10.5: those two build their page only when the size has moved on by a step (20 wide, one row of 15 high):
+        -- a page built again makes new frames, and the game never frees a frame. Letting go lays it out exactly.
         local now = (GetTime and GetTime()) or 0
-        if o.apply and (w ~= dragging.lw or h ~= dragging.lh) and (o.cheap or now - (dragging.lt or -1) >= 0.1) then
-          dragging.lw, dragging.lh, dragging.lt = w, h, now
+        local cell = math.floor((w - o.w) / 20) * 100000 + math.floor((h - o.h) / 15)
+        if o.apply and (w ~= dragging.lw or h ~= dragging.lh) and (o.cheap or (cell ~= dragging.lc and now - (dragging.lt or -1) >= 0.1)) then
+          dragging.lw, dragging.lh, dragging.lt, dragging.lc = w, h, now, cell
           o.apply(w, h)
         end
         box:SetText(o.widthOnly and ("|cffffd100%d|r"):format(w) or ("|cffffd100%d x %d|r"):format(w, h)); box:Show()
@@ -573,32 +578,5 @@ function GF.MapLayerTop(layer, canvas, force)
   if (layer:GetFrameLevel() or 0) < want - 10 or (layer:GetFrameLevel() or 0) > want then layer:SetFrameLevel(want) end
 end
 
--- The game's map pin (user waypoint) that routes and Where to farm set. It stays on the map and the minimap until it
--- is cleared, so we remember the one we put and take it off when the route stops or the pins are cleared, but only
--- if it is still ours (the player may have set their own since).
-local ourPin
-function GF.SetWaypoint(map, x, y)
-  if not (C_Map and C_Map.SetUserWaypoint and UiMapPoint and map and x and y) then return false end
-  if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map) then return false end
-  local ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(map, x, y))
-  if not ok then return false end
-  ourPin = { map = map, x = x, y = y }
-  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
-  return true
-end
-function GF.ClearWaypoint()
-  if not ourPin then return end
-  local pin = ourPin
-  ourPin = nil
-  if not (C_Map and C_Map.ClearUserWaypoint) then return end
-  local cur = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
-  if cur and cur.position then
-    local okX, cx, cy = pcall(function()
-      if cur.position.GetXY then return cur.position:GetXY() end
-      return cur.position.x, cur.position.y
-    end)
-    if cur.uiMapID ~= pin.map or not okX or type(cx) ~= "number" or math.abs(cx - pin.x) > 0.001 or math.abs(cy - pin.y) > 0.001 then return end
-  elseif C_Map.HasUserWaypoint and not C_Map.HasUserWaypoint() then return end
-  pcall(C_Map.ClearUserWaypoint)
-  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, false) end
-end
+-- 1.10.5: the game's map pin (user waypoint) is no longer set by routes or Where to farm: the addon's own pins and
+-- rings on the map and the minimap show the way.

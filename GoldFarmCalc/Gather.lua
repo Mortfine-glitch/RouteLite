@@ -226,14 +226,13 @@ function GF.GatherPath(key, skill, maxRank)
   return out
 end
 
--- start the step's farm: the route through the zone (herbs, ores) or the beast's pins and waypoint (Skinning)
+-- start the step's farm: the route through the zone (herbs, ores) or the beast's pins (Skinning)
 function GF.GatherGo(st)
   if not (st and st.map) then return nil end
   if st.gkind == "s" then
     if not st.mob then return nil end
     local row = { item = st.item, mob = st.mob, map = st.map }
     GF.WhereShow(row)
-    GF.WhereWaypoint(row)
     return "where"
   end
   local o = GF.RouteOpt()
