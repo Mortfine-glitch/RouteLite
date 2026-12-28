@@ -1042,7 +1042,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.10.3", lua("GF.Version()") in ("1.10.3", ""), lua("GF.Version()"))
+ok("version 1.10.4", lua("GF.Version()") in ("1.10.4", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")

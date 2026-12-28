@@ -779,6 +779,7 @@ function NS.Open(id, search)
   if not win then
     win = CreateFrame("Frame", "GoldFarmCalcChartsWindow", UIParent, "BackdropTemplate")
     win:SetSize(WIN_W, WIN_H); win:SetPoint("CENTER", UIParent, "CENTER", 0, 40); win:SetFrameStrata("DIALOG")
+    if win.SetToplevel then win:SetToplevel(true) end             -- a click on it brings it in front (1.10.4)
     NS.Style(win)
     win:SetMovable(true); win:EnableMouse(true); win:SetClampedToScreen(true); win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", win.StartMoving)

@@ -525,6 +525,8 @@ function GF.PanelBind(name, frame)
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
   frame:SetScript("OnMouseDown", function(self) if self.Raise then self:Raise() end end)
+  -- 1.10.4: a click anywhere on it (buttons and lists too) brings it in front of the other Gold Farm windows
+  if frame.SetToplevel then frame:SetToplevel(true) end
   local function onShow()
     local db = GF.DB()
     local p = type(db.winPos) == "table" and db.winPos[name]
