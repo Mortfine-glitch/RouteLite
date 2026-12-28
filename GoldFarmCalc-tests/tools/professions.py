@@ -21,8 +21,8 @@ DST = "GoldFarmCalc/Data/Professions.lua"
 # AtlasLoot profession index -> key, the game's name, skill line
 PROFS = {1: ("firstaid", "First Aid", 129), 2: ("blacksmithing", "Blacksmithing", 164), 3: ("leatherworking", "Leatherworking", 165),
          4: ("alchemy", "Alchemy", 171), 6: ("cooking", "Cooking", 185), 8: ("tailoring", "Tailoring", 197),
-         9: ("engineering", "Engineering", 202), 10: ("enchanting", "Enchanting", 333)}
-ORDER = [4, 2, 10, 9, 3, 8, 6, 1]
+         9: ("engineering", "Engineering", 202), 10: ("enchanting", "Enchanting", 333), 7: ("smelting", "Smelting", 186)}
+ORDER = [4, 2, 10, 9, 3, 8, 6, 1, 7]   # 1.9.0: Smelting (Mining) last, so the older indices stay
 
 def read(p): return open(p, encoding="utf-8", errors="replace").read()
 

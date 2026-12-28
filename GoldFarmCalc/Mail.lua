@@ -9,7 +9,8 @@
 -- Also: Menu > Settings > Mailbox, and /gfc mail add|remove Name, /gfc mail list, /gfc mail on|off.
 local _, GF = ...
 
-local MAX_RECENT, ROWS, ROW_H, PANEL_W = 5, 18, 15, 150
+local MAX_RECENT, ROWS, ROW_H, PANEL_W0 = 5, 18, 15, 150
+local PANEL_W = PANEL_W0        -- 1.10.0: wider with the corner grip (the height follows the names)
 GF.MAIL_STAR = "|TInterface\\TargetingFrame\\UI-RaidTargetingIcon_1:11:11|t"   -- the game's yellow star
 local panel
 
@@ -248,7 +249,7 @@ local function Build()
     panel.rows[i] = b
   end
   panel.add = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-  panel.add:SetSize(PANEL_W - 12, 18); panel.add:SetText("+ Add")
+  panel.add:SetSize(PANEL_W - 28, 18); panel.add:SetText("+ Add")
   panel.add:SetScript("OnClick", function() GF.MailAddCurrent() end)
   GF.AddTooltip(panel.add, "Add a favourite", "Stars the name typed in \"To:\" (or your target, if a player).")
   panel.add:SetScript("OnEnter", function(self)
@@ -259,6 +260,11 @@ local function Build()
     GameTooltip:Show()
   end)
   GF.Style(panel, 0.95)    -- again, so the new buttons take the skin
+  GF.AddResizeGrip(panel, "mail", nil, { w = PANEL_W0, h = 60, widthOnly = true, keepAnchor = true, cheap = true, apply = function(w)
+    PANEL_W = w
+    for _, b in ipairs(panel.rows) do b:SetWidth(PANEL_W - 12); b.label:SetWidth(PANEL_W - 20) end
+    panel.add:SetWidth(PANEL_W - 28)
+  end })
   return panel
 end
 

@@ -1,6 +1,6 @@
 -- Routes: herb and ore loops. Pick Mining, Herbs or both; the zones you can gather at your skill are ranked by gold an
 -- hour (Auctionator, else vendor), each with the shortest loop through its spots. Start a route and it is drawn on the
--- world map and the minimap, the game's waypoint points at the next spot, and the farm bar shows "Node 7/47".
+-- world map and the minimap, the next spot has a green ring, and the farm bar shows "Node 7/47".
 -- Data: Data/Nodes.lua (every herb and ore spot of the open world, from the CMaNGOS Classic-DB, placed with QuestieDB).
 local _, GF = ...
 
@@ -35,6 +35,11 @@ function GF.RouteSkill(kind)
   local o = Opt()
   if o.skill and o.skill[kind] then return o.skill[kind] end
   local want = kind == "m" and "mining" or kind == "f" and "fishing" or "herbalism"
+  -- the Professions page's reading: it also finds skills under a closed header, or seen in a profession window
+  if GF.ProfSkills then
+    local s = GF.ProfSkills()[want]
+    return s and s[1] or nil
+  end
   if GetNumSkillLines and GetSkillLineInfo then
     local ok, n = pcall(GetNumSkillLines)
     for i = 1, (ok and tonumber(n) or 0) do
@@ -178,28 +183,124 @@ end
 -- ===== The loop =====
 local function Dist(a, b, w, h) local dx, dy = (a.x - b.x) / 100 * w, (a.y - b.y) / 100 * h; return math.sqrt(dx * dx + dy * dy) end
 -- nearest neighbour from the first spot, then (when polish) 2-opt until nothing gets shorter
+-- 1.10.5: the same loop, worked out faster (a big zone took most of a second): the distances are written out in place
+-- of a call each, the nearest spot is compared on the square of its distance (the same spot wins), and the spots
+-- already taken are marked instead of being removed from a list. The route it gives is the same as before.
+-- the nearest spot not taken yet, for the nearest-neighbour start. Spots are put in a grid so only the cells near the
+-- last spot are looked at; the nearest is the same one the full search finds (on a tie, the spot listed first).
+local function Nearest(pts, n, w, h)
+  local route = { pts[1] }
+  local m = math.min(w, h) / 100
+  if n < 48 or not (m > 0) then
+    local used, last = {}, pts[1]
+    for k = 2, n do
+      local lx, ly = last.x, last.y
+      local bi, bd = nil, math.huge
+      for i = 2, n do
+        if not used[i] then
+          local p = pts[i]
+          local dx, dy = (lx - p.x) / 100 * w, (ly - p.y) / 100 * h
+          local d = dx * dx + dy * dy
+          if d < bd or not bi then bi, bd = i, d end
+        end
+      end
+      used[bi] = true
+      last = pts[bi]
+      route[k] = last
+    end
+    return route
+  end
+  local floor = math.floor
+  local cs = 100 / math.ceil(math.sqrt(n / 2))          -- about two spots a cell
+  local cells, cx0, cx1, cy0, cy1 = {}, math.huge, -math.huge, math.huge, -math.huge
+  for i = 2, n do
+    local p = pts[i]
+    local cx, cy = floor(p.x / cs), floor(p.y / cs)
+    local key = cx * 65536 + cy
+    local c = cells[key]
+    if not c then c = {}; cells[key] = c end
+    c[#c + 1] = i
+    if cx < cx0 then cx0 = cx end; if cx > cx1 then cx1 = cx end
+    if cy < cy0 then cy0 = cy end; if cy > cy1 then cy1 = cy end
+  end
+  local last = pts[1]
+  local lx, ly, bi, bd, bc, bj
+  local function look(cx, cy)
+      local c = cells[cx * 65536 + cy]
+      if not c then return end
+      for j = 1, #c do
+        local i = c[j]
+        local p = pts[i]
+        local dx, dy = (lx - p.x) / 100 * w, (ly - p.y) / 100 * h
+        local d = dx * dx + dy * dy
+      if not bi or d < bd or (d == bd and i < bi) then bi, bd, bc, bj = i, d, c, j end
+    end
+  end
+  for k = 2, n do
+    lx, ly = last.x, last.y
+    local qx, qy = floor(lx / cs), floor(ly / cs)
+    bi, bd, bc, bj = nil, math.huge, nil, nil
+    local r = 0
+    local far = math.max(qx - cx0, cx1 - qx, qy - cy0, cy1 - qy)
+    while true do
+      if r == 0 then look(qx, qy)
+      else
+        for x = qx - r, qx + r do look(x, qy - r); look(x, qy + r) end
+        for y = qy - r + 1, qy + r - 1 do look(qx - r, y); look(qx + r, y) end
+      end
+      -- every spot in the next ring is more than r cells away: stop once that is farther than the best found
+      if r >= far then break end
+      if bi then local lb = r * cs * m; if lb * lb > bd * 1.000001 + 1e-9 then break end end
+      r = r + 1
+    end
+    bc[bj] = bc[#bc]; bc[#bc] = nil
+    last = pts[bi]
+    route[k] = last
+  end
+  return route
+end
+
 function GF.RouteLoop(pts, w, h, polish)
   local n = #pts
   if n < 2 then return pts, 0 end
-  local left, route = {}, { pts[1] }
-  for i = 2, n do left[#left + 1] = pts[i] end
-  while #left > 0 do
-    local last, bi, bd = route[#route], 1, math.huge
-    for i, p in ipairs(left) do local d = Dist(last, p, w, h); if d < bd then bi, bd = i, d end end
-    route[#route + 1] = table.remove(left, bi)
-  end
+  local route = Nearest(pts, n, w, h)
   if polish then
+    local sqrt = math.sqrt
+    local function D(p, q) local dx, dy = (p.x - q.x) / 100 * w, (p.y - q.y) / 100 * h; return sqrt(dx * dx + dy * dy) end
+    -- E[k]: the length of the edge from route[k] to the spot after it, kept up to date as the loop changes
+    local E = {}
+    for k = 1, n do E[k] = D(route[k], route[(k % n) + 1]) end
     local improved, passes = true, 0
     local maxPasses = (n > 400 and 3) or (n > 200 and 8) or 25   -- big zones: a few passes keep a click quick
     while improved and passes < maxPasses do
       improved, passes = false, passes + 1
       for i = 2, n - 1 do
+        local a = route[i - 1]
+        local ax, ay = a.x, a.y
         for j = i + 1, n do
-          local a, b, c, d = route[i - 1], route[i], route[j], route[(j % n) + 1]
-          if Dist(a, c, w, h) + Dist(b, d, w, h) < Dist(a, b, w, h) + Dist(c, d, w, h) - 0.01 then
-            local lo, hi = i, j
-            while lo < hi do route[lo], route[hi] = route[hi], route[lo]; lo, hi = lo + 1, hi - 1 end
-            improved = true
+          -- swap the edges a-b and c-d for a-c and b-d when that is shorter. A pair whose a-c alone is already too
+          -- long is passed over before the other square roots (it could never be shorter).
+          local rhs = E[i - 1] + E[j] - 0.01
+          if rhs > 0 then
+            local c = route[j]
+            local dx, dy = (ax - c.x) / 100 * w, (ay - c.y) / 100 * h
+            local ac2 = dx * dx + dy * dy
+            if ac2 <= rhs * rhs * 1.000001 then
+              local ac = sqrt(ac2)
+              if ac < rhs then
+                local b, d = route[i], route[(j % n) + 1]
+                local bd = D(b, d)
+                if ac + bd < rhs then
+                  local lo, hi = i, j
+                  while lo < hi do route[lo], route[hi] = route[hi], route[lo]; lo, hi = lo + 1, hi - 1 end
+                  -- the edges inside the reversed part keep their lengths, in the other order
+                  lo, hi = i, j - 1
+                  while lo < hi do E[lo], E[hi] = E[hi], E[lo]; lo, hi = lo + 1, hi - 1 end
+                  E[i - 1], E[j] = ac, bd
+                  improved = true
+                end
+              end
+            end
           end
         end
       end
@@ -305,11 +406,6 @@ local function PlayerXY(map)
   return x * 100, y * 100
 end
 
-local function Waypoint(a)
-  local p = a and a.pts[a.at]
-  if p then GF.SetWaypoint(a.map, p[1] / 100, p[2] / 100) end
-end
-
 function GF.RouteStart(map, kind)
   local z = GF.RouteZone(map, kind, true)
   if not z or z.count == 0 then return nil end
@@ -328,7 +424,6 @@ function GF.RouteStart(map, kind)
   end
   a.first = a.at
   Opt().active = a
-  Waypoint(a)
   if GF.FarmRunning and not GF.FarmRunning() and GF.FarmStart then GF.FarmStart() end
   local b = GF.FarmBar and GF.FarmBar()
   if b and not b:IsShown() and GF.FarmToggle then GF.FarmToggle() end
@@ -340,7 +435,6 @@ function GF.RouteStart(map, kind)
 end
 function GF.RouteStop()
   Opt().active = nil
-  GF.ClearWaypoint()
   GF.RouteDrawRefresh()
   if GF.FarmBarRefresh then GF.FarmBarRefresh() end
 end
@@ -349,7 +443,6 @@ function GF.RouteNext()
   if not a then return end
   a.at = a.at % #a.pts + 1
   if a.at == a.first then a.lap = (a.lap or 1) + 1 end
-  Waypoint(a)
   if GF.FarmBarRefresh then GF.FarmBarRefresh() end
 end
 -- close to the next spot: on to the one after
@@ -431,13 +524,19 @@ local function WorldRefresh(a)
     if canvas and wm.GetMapID and wm:GetMapID() == a.map then
       if not world.f or world.f:GetParent() ~= canvas then
         world.f = world.f or CreateFrame("Frame", "GoldFarmCalcRouteMap", canvas)
-        world.f:SetParent(canvas); world.f:SetAllPoints(canvas)
+        world.f:SetParent(canvas); world.f:SetAllPoints(canvas); world.pts = nil
         GF.MapLayerTop(world.f, canvas, true)
       end
       GF.MapLayerTop(world.f, canvas)
-      world.f:Show()
       local cw, ch = canvas:GetWidth() or 0, canvas:GetHeight() or 0
       local sc = (canvas.GetScale and canvas:GetScale()) or 1
+      -- 1.10.5: the map does not move under the drawing 20 times a second: draw it again only when something changed
+      local w = world
+      if w.f:IsShown() and w.pts == a.pts and w.at == a.at and w.cw == cw and w.ch == ch and w.sc == sc and w.n == #a.pts then
+        return
+      end
+      w.pts, w.at, w.cw, w.ch, w.sc, w.n = a.pts, a.at, cw, ch, sc, #a.pts
+      world.f:Show()
       local n = math.min(#a.pts, MAX_MAP)
       for i = 1, n do
         local p, q = a.pts[i], a.pts[(i % #a.pts) + 1]
@@ -456,7 +555,7 @@ local function WorldRefresh(a)
       end
     end
   end
-  if world.f and nl == 0 and nd == 0 then world.f:Hide() end
+  if world.f and nl == 0 and nd == 0 then world.f:Hide(); world.pts = nil end
   for i = nl + 1, #world.lines do world.lines[i]:Hide() end
   for i = nd + 1, #world.dots do world.dots[i]:Hide() end
 end
@@ -505,7 +604,6 @@ local function MiniRefresh(a)
   local px, py
   if a and Opt().onMini then px, py = PlayerXY(a.map) end
   if px then
-    mini.f:Show()
     local w, h = GF.RouteZoneYards(a.map)
     local zoom = (mm.GetZoom and mm:GetZoom()) or 0
     local yards = ((IsIndoors and IsIndoors()) and IN_YARDS or OUT_YARDS)[zoom] or OUT_YARDS[0]
@@ -514,6 +612,12 @@ local function MiniRefresh(a)
     if type(facing) ~= "number" or (issecretvalue and select(2, pcall(issecretvalue, facing)) == true) then facing = nil end
     local shape = rawget(_G, "GetMinimapShape")
     local square = type(shape) == "function" and select(2, pcall(shape)) == "SQUARE"
+    -- 1.10.5: standing still (gathering, fighting), nothing on the minimap moves: it is not drawn again
+    local m, ring = mini, Opt().ring
+    if mini.f:IsShown() and m.pts == a.pts and m.at == a.at and m.px == px and m.py == py and m.zoom == zoom and m.yards == yards
+      and m.radius == radius and m.facing == facing and m.square == square and m.ring == ring and m.n == #a.pts then return end
+    m.pts, m.at, m.px, m.py, m.zoom, m.yards, m.radius, m.facing, m.square, m.ring, m.n = a.pts, a.at, px, py, zoom, yards, radius, facing, square, ring, #a.pts
+    mini.f:Show()
     local k = (radius * 2) / yards
     local c, s = 1, 0
     if facing then c, s = math.cos(facing), math.sin(facing) end
@@ -550,7 +654,7 @@ local function MiniRefresh(a)
       if not ok then GF.RouteNoteError(err) end
     end
   else
-    mini.f:Hide()
+    mini.f:Hide(); mini.pts = nil
   end
   for i = nl + 1, #mini.lines do mini.lines[i]:Hide() end
   for i = nd + 1, #mini.dots do mini.dots[i]:Hide() end
@@ -598,6 +702,7 @@ end
 
 -- a drawing that failed half way must not stay frozen where it was: take the whole layer off instead
 local function Wipe(layer)
+  layer.pts = nil
   if layer.f then layer.f:Hide() end
   for _, l in ipairs(layer.lines) do l:Hide() end
   for _, d in ipairs(layer.dots) do d:Hide() end

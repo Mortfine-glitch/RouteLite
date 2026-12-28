@@ -18,14 +18,15 @@ local function Help()
   local P = GF.Print
   P("Gold Farm & Calculator " .. GF.Version() .. ". " .. (GF.Auctionator() and "Auctionator found: auction prices are on."
     or "Auctionator not found: items are valued at vendor prices."))
-  print("  Minimap coin: left-click farm and gold, right-click calculator.   /gfc minimap  hide or show it")
+  print("  Minimap coin: click menu and settings, right-click farm, Shift-click calculator.   /gfc minimap  hide or show it")
   print("  /gfc farm  the farm bar (click it to drop the window down)   /gfc farm full  bar and window")
   print("  /gfc farm start | pause | new | report | prices ah | prices vendor")
   print("  /gfc calc  the calculator   /calc 12*(3+4)  a sum in chat")
   print("  /gfc menu  history and settings   /gfc xp move | lock | reset | bg 0-100 | on | off")
   print("  /gfc where Mageweave Cloth  where to farm it, with spawn pins   /gfc where clear  pins off   /gfc where debug")
   print("  /gfc route  herb and ore loops   /gfc route stop | skip | skill mining|herbalism N")
-  print("  /gfc prof [tailoring|fishing...]  profession guides   /gfc prof bench  cheapest skill-up at the bench on/off")
+  print("  /gfc prof [tailoring|mining|skinning...]  profession guides   /gfc prof skills  which ones were found")
+  print("  /gfc prof bench  cheapest skill-up at the bench on/off")
   print("  /gfc mail add Name | remove Name | list | on | off  favourites beside the mailbox")
   print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
 end
@@ -33,15 +34,15 @@ end
 local function SizeCommand(arg)
   if arg == "reset" then
     GF.SetWindowScale("farm", 1); GF.SetWindowScale("calc", 1); GF.SetWindowScale("menu", 1)
-    GF.DB().scale = nil
-    GF.Print("Both windows are back to their normal size.")
+    GF.ResetWindowSizes()
+    GF.Print("Every Gold Farm window is back to its normal size.")
     return
   end
   local key, n = arg:match("^(%a+)%s+(%d+)$")
   if key and GF.SetWindowScale(key, tonumber(n) / 100) then
     GF.Print(("Size of %s: %d%%."):format(key, math.floor(GF.WindowScale(key) * 100 + 0.5)))
   else
-    GF.Print("Drag the corner grip of a window to resize it (open it first), or: /gfc size farm|calc N (60-160), /gfc size reset.")
+    GF.Print("Drag the corner of a window to resize it (Shift + drag: bigger text), or: /gfc size farm|calc|menu N (60-160), /gfc size reset.")
   end
 end
 

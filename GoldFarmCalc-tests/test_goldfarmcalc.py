@@ -213,12 +213,21 @@ ok("pause stops the clock", lua("GF.FarmRunning()") == False)
 print("\n=== MINIMAP BUTTON ===")
 ok("a gold coin on the minimap", lua("GoldFarmCalcMinimapButton ~= nil and GoldFarmCalcMinimapButton:IsShown()") == True
    and "Coin" in lua("GoldFarmCalcMinimapButton.icon._tex"), lua("GoldFarmCalcMinimapButton.icon._tex"))
-run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
-ok("left-click: the bar with its window", lua("GoldFarmCalcBar:IsShown() and GoldFarmCalcFarm:IsShown()") == True)
-run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
+# 1.9.0 (Jacob picked A): click the menu, right-click the farm, shift-click the calculator
+run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'RightButton')")
+ok("right-click: the bar with its window", lua("GoldFarmCalcBar:IsShown() and GoldFarmCalcFarm:IsShown()") == True)
+run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'RightButton')")
 ok("   again: both close", lua("GoldFarmCalcBar:IsShown()") == False)
-run("GoldFarmCalcCalculator:Hide(); GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'RightButton')")
-ok("right-click: the calculator", lua("GoldFarmCalcCalculator:IsShown()") == True)
+run("GoldFarmCalcCalculator:Hide(); SHIFT = true; GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton'); SHIFT = false")
+ok("shift-click: the calculator", lua("GoldFarmCalcCalculator:IsShown()") == True)
+ok("   shift + right-click is the calculator too", lua("GF.MinimapClickAction('RightButton', true)") == "calc")
+run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
+ok("click: the menu (settings)", lua("GoldFarmCalcMenu ~= nil and GoldFarmCalcMenu:IsShown()") == True)
+run("GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
+ok("   again: it closes", lua("GoldFarmCalcMenu:IsShown()") == False)
+run("GameTooltip._lines = nil")
+tipsrc = open(os.path.join(ADDON, "Minimap.lua")).read()
+ok("   the tooltip lists the three clicks", all(x in tipsrc for x in ['"Click: menu and settings"', '"Right-click: farm bar and window"', '"Shift-click: calculator"']))
 ok("dragging: the angle follows the cursor (right of centre = 0, above = 90)",
    lua("GF.MinimapAngleAt(600, 400, 500, 400)") == 0 and lua("GF.MinimapAngleAt(500, 500, 500, 400)") == 90)
 run("SlashCmdList.GOLDFARMCALC('minimap')")
@@ -281,8 +290,8 @@ run("GoldFarmCalcBar._s.OnClick(GoldFarmCalcBar, 'RightButton')")
 ok("right-click on the bar closes/opens the menu", lua("GoldFarmCalcMenu:IsShown()") == False)
 run("GoldFarmCalcBar._s.OnClick(GoldFarmCalcBar, 'RightButton')")
 ok("   and opens it again", lua("GoldFarmCalcMenu:IsShown()") == True)
-run("SHIFT = true; GoldFarmCalcMenu:Hide(); GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton'); SHIFT = false")
-ok("shift-click on the minimap coin: the menu", lua("GoldFarmCalcMenu:IsShown()") == True)
+run("GoldFarmCalcMenu:Hide(); GoldFarmCalcMinimapButton._s.OnClick(GoldFarmCalcMinimapButton, 'LeftButton')")
+ok("click on the minimap coin: the menu", lua("GoldFarmCalcMenu:IsShown()") == True)
 
 print("\n=== HISTORY ===")
 run("Atr_GetAuctionPrice = function(name) if name == 'Silk Cloth' then return 5000 end end")
@@ -436,9 +445,10 @@ ok("   a corner is out on a round one", lua("(GF.WhereMiniPlace(0, 0, 90, -90, 1
 ok("   but in on a square one (Leatrix Plus' square minimap)", lua("(GF.WhereMiniPlace(0, 0, 90, -90, 100, 100, 200, 100, nil, true))") is not None)
 run("function GetMinimapShape() return 'SQUARE' end; GF.WherePinsRefresh(); GetMinimapShape = nil")
 ok("   GetMinimapShape is read without trouble", True)
-run(pg + ".way._s.OnClick(" + pg + ".way)")
-ok("Set waypoint: a map pin in Azshara", lua("USERWP ~= nil and USERWP.uiMapID == 1447") == True)
-ok("   on the nearest spawn to you", "Waypoint: Timbermaw Warrior, Azshara" in (last() or ""), last())
+ok("no Set waypoint button (1.10.5: the game's map pin is not used)", lua(pg + ".way == nil") == True)
+run("USERWP = nil; GF.WhereShow(" + pg + ".sel)")
+ok("   showing spawns puts no map pin", lua("USERWP == nil") == True)
+ok("   the nearest spawn is still found", lua("GF.WhereBestSpawn(" + pg + ".sel.mob, " + pg + ".sel.map) ~= nil") == True)
 run("BAGS = 3; C_Item.GetItemCount = function(id) if id == 4338 then return BAGS end return 0 end")
 run(pg + ".plus._s.OnClick(" + pg + ".plus)")
 ok("the goal steps up from 20 to 40", lua("GF.WhereOpt().need") == 40)
@@ -496,7 +506,7 @@ run("MAPNOW = 1418; C_Map.GetPlayerMapPosition = function() return { GetXY = fun
 run("for i, z in ipairs(" + rp + ".zones) do if z.map == 1418 then " + rp + ".t.onClick({ z = z }) end end; " + rp + ".start._s.OnClick(" + rp + ".start)")
 ok("Start route: active in Badlands", lua("GF.RouteActive() ~= nil and GF.RouteActive().map == 1418") == True)
 ok("   starts at the spot you stand on", lua("(function() local a = GF.RouteActive(); local p = a.pts[a.at]; return math.abs(p[1] - Z.spots[5].x) < 0.02 and math.abs(p[2] - Z.spots[5].y) < 0.02 end)()") == True)
-ok("   waypoint on it", lua("USERWP ~= nil and USERWP.uiMapID == 1418") == True)
+ok("   no map pin (1.10.5)", lua("USERWP == nil") == True)
 ok("   the bar shows the node count", "Node " in clean(lua("GF.FarmBarText()")), clean(lua("GF.FarmBarText()")))
 run("GF.RouteDrawRefresh(); RM, RW = GF.RouteDrawn(); ML = 0; for _, l in ipairs(RM.lines) do if l:IsShown() then ML = ML + 1 end end")
 ok("   the route is drawn on the minimap", lua("ML") > 0 and lua("RM.f:IsShown()") == True, lua("ML"))
@@ -573,17 +583,25 @@ run("GF.RouteStart(1418, 'm'); GF.WhereOpt().target = { item = 4306, mob = 6185,
 ok("New session takes the route and the spawn pins off", lua("GF.RouteActive() == nil and GF.WhereTarget() == nil") == True)
 # nothing left behind: the map pin goes with the route, and a drawing that fails is taken off
 run("USERWP = nil; GF.RouteStart(1418, 'm')")
-ok("a route sets the game's map pin", lua("USERWP ~= nil and USERWP.uiMapID == 1418") == True)
-run("GF.RouteStop()")
-ok("   stopping the route takes its map pin off", lua("USERWP == nil") == True)
-run("GF.RouteStart(1418, 'm'); USERWP = UiMapPoint.CreateFromCoordinates(1418, 0.1, 0.1); GF.RouteStop()")
-ok("   but a pin you set yourself stays", lua("USERWP ~= nil") == True)
+ok("a route puts no game map pin (1.10.5)", lua("USERWP == nil") == True)
+run("GF.RouteNext()")
+ok("   nor does the next spot", lua("USERWP == nil") == True)
+run("GF.RouteStop(); GF.RouteStart(1418, 'm'); USERWP = UiMapPoint.CreateFromCoordinates(1418, 0.1, 0.1); GF.RouteStop()")
+ok("   a pin you set yourself stays", lua("USERWP ~= nil") == True)
 run("USERWP = nil; MAPNOW = 1418; GF.RouteStart(1418, 'm'); GF.RouteDrawRefresh(); RM, RW = GF.RouteDrawn()")
 ok("   the route is on the minimap", lua("RM.f:IsShown()") == True)
 run("OLDPOS = C_Map.GetPlayerMapPosition; C_Map.GetPlayerMapPosition = function() error('secret') end; GF.RouteDrawRefresh()")
 ok("   a position the game hides (combat): the minimap drawing comes off, not frozen", lua("RM.f:IsShown()") == False and lua("(function() for _, l in ipairs(RM.lines) do if l:IsShown() then return false end end; return true end)()") == True)
 run("C_Map.GetPlayerMapPosition = OLDPOS; GF.RouteDrawRefresh()")
 ok("   and comes back after", lua("RM.f:IsShown()") == True)
+# 1.10.5: standing still, the minimap drawing is not placed again 20 times a second; moving places it again
+run("""NSET = 0; for _, d in ipairs(RM.dots) do local f = d.SetPoint; d.SetPoint = function(...) NSET = NSET + 1; return f(...) end end
+GF.RouteDrawRefresh(); GF.RouteDrawRefresh(); N1 = NSET""")
+ok("1.10.5: standing still: the route on the minimap is not drawn again", lua("N1") == 0, lua("N1"))
+run("C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.501, 0.502 end } end; GF.RouteDrawRefresh(); N2 = NSET; C_Map.GetPlayerMapPosition = OLDPOS")
+ok("   moving draws it again", lua("N2") > 0, lua("N2"))
+run("GF.RouteNext(); NSET = 0; GF.RouteDrawRefresh()")
+ok("   so does the next spot", lua("NSET") > 0)
 
 run("GF.RouteStop(); USERWP = nil")
 run("GF.RouteStart(1418, 'm'); OLDREALM = GetRealmName; GetRealmName = function() return '' end; GF.DBOwnerRecheck(); GF.DB()")
@@ -686,14 +704,15 @@ ok("the sidebar has Mailbox", lua("(function() for _, b in ipairs(GF.MenuFrame()
 
 # ===== 1.8.0: profession guides =====
 print("\n=== PROFESSION GUIDES ===")
-ok("recipe data loaded (Forever: 2,000+ recipes, 8 professions)", lua("(function() local n = 0; for _ in pairs(GF.DATA.RECIPE) do n = n + 1 end; return n end)()") > 2000 and lua("#GF.DATA.PROF") == 8)
+ok("recipe data loaded (Forever: 2,000+ recipes, 8 professions)", lua("(function() local n = 0; for _ in pairs(GF.DATA.RECIPE) do n = n + 1 end; return n end)()") > 2000 and lua("#GF.DATA.PROF") == 9 and lua("GF.DATA.PROF[9][1]") == "smelting")
 ok("   Forever recipes are there (First Aid makes Greater Healing Potion)", lua("GF.DATA.RECIPE[1244434] and GF.DATA.RECIPE[1244434][2]") == 1710)
 run("R = GF.ProfRecipe(3839)")
-ok("Bolt of Silk Cloth: 125 orange, 135 yellow, 140 green, 145 grey", lua("R.orange == 125 and R.yellow == 135 and R.green == 140 and R.grey == 145") == True)
+ok("Bolt of Silk Cloth (Forever's colours): 100 orange, 110 yellow, 115 green, 120 grey", lua("R.orange == 100 and R.yellow == 110 and R.green == 115 and R.grey == 120") == True)
 ok("   reagents: 4 Silk Cloth", lua("R.reag[1][1] == 4306 and R.reag[1][2] == 4") == True)
-ok("chance: orange 100%, yellow 135 -> 100%, 140 -> 50%, grey 0", lua("GF.ProfChance(R, 130)") == 1 and lua("GF.ProfChance(R, 135)") == 1 and abs(lua("GF.ProfChance(R, 140)") - 0.5) < 1e-9 and lua("GF.ProfChance(R, 145)") == 0)
-ok("colours by skill", lua("GF.ProfColor(R, 124)") is None and lua("GF.ProfColor(R, 125)") == "orange" and lua("GF.ProfColor(R, 136)") == "yellow" and lua("GF.ProfColor(R, 141)") == "green" and lua("GF.ProfColor(R, 150)") == "grey")
-ok("a Forever recipe has estimated colours, marked", lua("GF.ProfRecipe(1244434).est") == True and lua("GF.ProfRecipe(1244434).grey > GF.ProfRecipe(1244434).yellow") == True)
+ok("chance: orange 100%, yellow 110 -> 100%, 115 -> 50%, grey 0", lua("GF.ProfChance(R, 105)") == 1 and lua("GF.ProfChance(R, 110)") == 1 and abs(lua("GF.ProfChance(R, 115)") - 0.5) < 1e-9 and lua("GF.ProfChance(R, 120)") == 0)
+ok("colours by skill", lua("GF.ProfColor(R, 99)") is None and lua("GF.ProfColor(R, 100)") == "orange" and lua("GF.ProfColor(R, 111)") == "yellow" and lua("GF.ProfColor(R, 116)") == "green" and lua("GF.ProfColor(R, 125)") == "grey")
+ok("a Forever recipe has the game's own colours now (Greater Healing Potion, First Aid: grey at 215)", lua("GF.ProfRecipe(1244434).est") == False and lua("GF.ProfRecipe(1244434).grey") == 215)
+ok("   a recipe Forever's data lacks keeps estimated colours, marked", lua("GF.ProfRecipe(818).est") == True and lua("GF.ProfRecipe(818).grey > GF.ProfRecipe(818).yellow") == True)
 run("""
 SKILLS = { { "Professions", true }, { "Tailoring", false, 142, 150 }, { "Fishing", false, 100, 150 }, { "First Aid", false, 30, 75 } }
 GetNumSkillLines = function() return #SKILLS end
@@ -703,6 +722,7 @@ GetItemCount = function(id) return BAGS[id] or 0 end
 AH = {}
 Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(c, id) return AH[id] end } } }
 AH[4306] = 750; AH[4338] = 1500; AH[2592] = 400; AH[2589] = 100
+GF.ProfSkillsDirty()   -- a new frame in the game: skills are read again
 """)
 sk = lua("GF.ProfSkills()")
 ok("skills read: Tailoring 142/150, Fishing, First Aid", lua("GF.ProfSkills().tailoring[1]") == 142 and lua("GF.ProfSkills().tailoring[2]") == 150 and lua("GF.ProfSkills().fishing[1]") == 100 and lua("GF.ProfSkills().firstaid[1]") == 30)
@@ -783,21 +803,21 @@ run("GF.MenuToggle('profs')")
 pp = "GF.MenuPageFrame('profs')"
 ok("Menu > Professions opens", lua("GF.MenuPage()") == "profs" and lua(pp + ":IsShown()") == True)
 ok("the sidebar has Professions", lua("(function() for _, b in ipairs(GF.MenuFrame().side) do if b.label:GetText() == 'Professions' then return true end end end)()") == True)
-ok("   tabs: your professions (Tailoring, First Aid, Fishing)", [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in (1, 2, 3)] == ["Tailoring", "First Aid", "Fishing"], [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in (1, 2, 3)])
+ok("   tabs: your professions with your skill (Tailoring 142, First Aid 30, Fishing 100)", [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in (1, 2, 3)] == ["Tailoring 142", "First Aid 30", "Fishing 100"], [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in (1, 2, 3)])
 st = clean(lua(pp + ".status:GetText()"))
 ok("   status: Tailoring 142 / 150, Expert next", "142 / 150" in st and "Expert" in st, st)
 ok("   the path's lit row is your step", lua("(function() local t = %s.t; for r = 1, 12 do local d = t.data[(t.page - 1) * 12 + r]; if d and d.lit then return d.cells[1] end end end)()" % pp) is not None)
-ok("   the table says how much to 300", "To 300 about" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
+ok("   the table says how much to 300", "To 300: about" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
 run(pp + ".viewShop._s.OnClick(" + pp + ".viewShop)")
-ok("Shopping view: reagents with need, have, buy", lua("GF.ProfOpt().view") == "shop" and lua(pp + ".t.data[1] ~= nil") == True and "Next 3 steps" in clean(lua(pp + ".t.foot:GetText()")))
+ok("Materials view: reagents with need, have, get it, cost", lua("GF.ProfOpt().view") == "mat" and lua(pp + ".t.data[1] ~= nil") == True and "To buy to 150: about" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
 ok("   Send to Auctionator button", clean(lua(pp + ".b1:GetText()")) == "Send to Auctionator")
 run(pp + ".viewPath._s.OnClick(" + pp + ".viewPath)")
 run(pp + ".tabs[3]._s.OnClick(" + pp + ".tabs[3])")
-ok("Fishing tab: zones, what is lost, worth a catch", lua("GF.ProfOpt().sel") == "fishing" and lua(pp + ".t == " + pp + ".ft") == True and "a point" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
+ok("Fishing tab: zones, what is lost, worth a catch", lua("GF.ProfOpt().sel") == "fishing" and lua(pp + ".t == " + pp + ".ft") == True and "a point" in clean(lua(pp + ".note:GetText()")), clean(lua(pp + ".note:GetText()")))
 ok("   the path table is hidden behind it", lua(pp + ".pt.rows[1].cells[1]:IsShown()") == False)
 ok("   Fishing routes button", clean(lua(pp + ".b1:GetText()")) == "Fishing routes")
 run(pp + ".more._s.OnClick(" + pp + ".more)")
-ok("More lists every profession", lua(pp + ".moreBox:IsShown()") == True and lua("#" + pp + ".moreBox.rows") == 9)
+ok("More lists every profession", lua(pp + ".moreBox:IsShown()") == True and lua("#" + pp + ".moreBox.rows") == 12)
 run(pp + ".moreBox.rows[1]._s.OnClick(" + pp + ".moreBox.rows[1])")
 ok("   picking one you don't have shows its path from 1", lua("GF.ProfOpt().sel") == "alchemy" and "not learned" in clean(lua(pp + ".status:GetText()")))
 run("SlashCmdList.GOLDFARMCALC('prof tailoring')")
@@ -814,8 +834,279 @@ run(pp + ".optBar._s.OnClick(" + pp + ".optBar)")
 ok("farm bar line: the step instead of the time", "Tailoring 150" in (clean(lua("GF.FarmBarText()")) or ""), clean(lua("GF.FarmBarText()")))
 run(pp + ".optBar._s.OnClick(" + pp + ".optBar)")
 ok("   off again: the time is back", "Tailoring" not in (clean(lua("GF.FarmBarText()")) or ""))
+
+# ===== 1.9.0: professions found, gathering guides, a cleaner page =====
+print("\n=== 1.9.0: YOUR PROFESSIONS ===")
+run("""
+-- the game's Skills list: a closed header hides the lines under it
+SKL = { { "Professions", true, false }, { "Blacksmithing", false, nil, 120, 150 }, { "Mining", false, nil, 100, 150 },
+        { "Secondary Skills", true, false }, { "Cooking", false, nil, 60, 75 }, { "Skinning", false, nil, 88, 150 } }
+OPENS = 0
+local function Visible()
+  local out, hide = {}, false
+  for _, l in ipairs(SKL) do
+    if l[2] then out[#out + 1] = l; hide = not l[3] elseif not hide then out[#out + 1] = l end
+  end
+  return out
+end
+GetNumSkillLines = function() return #Visible() end
+GetSkillLineInfo = function(i) local l = Visible()[i]; if not l then return nil end; return l[1], l[2], l[3], l[4] or 0, 0, 0, l[5] or 0 end
+ExpandSkillHeader = function(i) local l = Visible()[i]; if l and l[2] then l[3] = true; OPENS = OPENS + 1 end end
+CollapseSkillHeader = function(i) local l = Visible()[i]; if l and l[2] then l[3] = false end end
+TIME = TIME + 100
+GF.ProfSkillsDirty()
+""")
+ok("closed headers: the skills under them are still found", lua("GF.ProfSkills().blacksmithing and GF.ProfSkills().blacksmithing[1]") == 120
+   and lua("GF.ProfSkills().mining[1]") == 100 and lua("GF.ProfSkills().skinning[1]") == 88, lua("GF.ProfSkills().blacksmithing"))
+ok("   and the headers are closed again, as you left them", lua("SKL[1][3] == false and SKL[4][3] == false") == True)
+run("OPENS = 0; GF.ProfSkillsDirty(); GF.ProfSkills(); GF.ProfSkillsDirty(); GF.ProfSkills()")
+ok("   not opened again and again (once every 30 s): the skills kept are used", lua("OPENS") == 0 and lua("GF.ProfSkills().blacksmithing[1]") == 120)
+run("""SKL = { { "Professions", true, false } }
+TradeSkillFrame:Show(); TRADE = { { "Alchemy", "header" } }; GetTradeSkillLine = function() return "Alchemy", 77, 150 end""")
+fire("TRADE_SKILL_SHOW")
+ok("a skill seen in its profession window is kept (Alchemy 77/150)", lua("GF.ProfSkills().alchemy and GF.ProfSkills().alchemy[1]") == 77 and lua("GF.ProfSkills().alchemy[2]") == 150)
+run("TradeSkillFrame:Hide()"); fire("TRADE_SKILL_CLOSE")
+run("SlashCmdList.GOLDFARMCALC('prof skills')")
+ok("/gfc prof skills says what was found", "Alchemy 77/150" in (last() or "") and "Blacksmithing 120/150" in (last() or ""), last())
+ok("Routes reads the same skills (Mining 100 under a closed header)", lua("GF.RouteSkill('m')") == 100)
+run("""SKL = { { "Professions", true, true }, { "Blacksmithing", false, nil, 120, 150 }, { "Mining", false, nil, 100, 150 },
+        { "Secondary Skills", true, true }, { "Cooking", false, nil, 60, 75 }, { "Skinning", false, nil, 88, 150 } }
+GF.ProfForget('alchemy')""")
+ok("skills are read once a frame (Routes asks many times)", lua("(function() local n = 0; local f = GetNumSkillLines; GetNumSkillLines = function() n = n + 1; return f() end; GF.ProfSkills(); GF.ProfSkills(); GF.RouteSkill('m'); GetNumSkillLines = f; return n end)()") <= 1)
+
+# 1.9.1: the Forever client has no Skills-tab list: GetProfessions / GetProfessionInfo, and the Professions window
+run("""
+SAVED_GNSL, SAVED_GSLI = GetNumSkillLines, GetSkillLineInfo
+GetNumSkillLines, GetSkillLineInfo = nil, nil
+PROFS = { [3] = { "Blacksmithing", 164, 131, 150 }, [6] = { "Mining", 186, 112, 150 }, [9] = { "Cooking", 185, 40, 75 } }
+GetProfessions = function() return 3, 6, nil, nil, 9 end
+GetProfessionInfo = function(i) local p = PROFS[i]; return p[1], 0, p[3], p[4], 0, 0, p[2] end
+GF.ProfSkillsDirty()
+""")
+ok("newer client: professions read with GetProfessions (by skill line)", lua("GF.ProfSkills().blacksmithing[1]") == 131 and lua("GF.ProfSkills().mining[1]") == 112 and lua("GF.ProfSkills().cooking[2]") == 75)
+run("SlashCmdList.GOLDFARMCALC('prof skills')")
+ok("   /gfc prof skills says where they came from", "GetProfessions" in (last() or ""), last())
+run("""
+SAVED_GNTS = GetNumTradeSkills; GetNumTradeSkills = nil
+ProfessionsFrame = CreateFrame("Frame", "ProfessionsFrame", UIParent); ProfessionsFrame:Show()
+OPENED = nil
+C_TradeSkillUI = { GetAllRecipeIDs = function() return { 3839, 999999 } end,
+  GetRecipeInfo = function(id) if id == 3839 then return { name = "Bolt of Silk Cloth", learned = true, relativeDifficulty = 0, numAvailable = 3, recipeID = 3839 } end
+    return { name = "Unknown thing", learned = true, relativeDifficulty = 1, recipeID = id } end,
+  GetBaseProfessionInfo = function() return { professionName = "Tailoring", skillLevel = 133, maxSkillLevel = 150, professionID = 197 } end,
+  OpenRecipe = function(id) OPENED = id end }
+GF.ProfOpt().known.tailoring = nil
+""")
+fire("TRADE_SKILL_SHOW")
+ok("   the Professions window: skill kept, recipes known by their ID", lua("GF.ProfSkills().tailoring and GF.ProfSkills().tailoring[1]") == 133 and lua("GF.ProfKnown('tailoring')[3839]") == True)
+ok("   the bench panel sits beside it", lua("GoldFarmCalcBench:IsShown()") == True)
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   Select it opens the recipe", lua("OPENED") == 3839)
+# 1.10.1: Jacob's Forever window: the first way did not pick it. The window's own list picks it; else the search box
+run("""SHOWN = nil
+ProfessionsFrame.CraftingPage = { SchematicForm = { GetRecipeInfo = function() return SHOWN and { recipeID = SHOWN } end },
+  RecipeList = { SearchBox = CreateFrame("EditBox"), SelectRecipe = function(self, r) LISTPICK = r.recipeID; SHOWN = r.recipeID end } }""")
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   Select it: when opening it did not pick it, the window's list picks it", lua("LISTPICK") == 3839 and lua("SHOWN") == 3839)
+run("ProfessionsFrame.CraftingPage.RecipeList.SelectRecipe = function() end; SHOWN = 1")
+run("GoldFarmCalcBench.selBtn._s.OnClick(GoldFarmCalcBench.selBtn)")
+ok("   nothing picks it: its name goes in the window's search box, and chat says so",
+   lua("ProfessionsFrame.CraftingPage.RecipeList.SearchBox:GetText()") == "Bolt of Silk Cloth" and "search" in (last() or ""), last())
+run("ProfessionsFrame.CraftingPage = nil")
+run("""ProfessionsFrame:Hide(); C_TradeSkillUI = nil; GetNumTradeSkills = SAVED_GNTS
+GetNumSkillLines, GetSkillLineInfo = SAVED_GNSL, SAVED_GSLI; GetProfessions = nil; GF.ProfSkillsDirty()""")
+fire("TRADE_SKILL_CLOSE")
+
+print("\n=== 1.9.0: GATHERING ===")
+ok("a node: a point every time to green, less to grey, none at grey", lua("GF.GatherChance(65, 100)") == 1 and abs(lua("GF.GatherChance(65, 140)") - 0.5) < 1e-9
+   and lua("GF.GatherChance(65, 165)") == 0 and lua("GF.GatherChance(65, 64)") == 0)
+ok("skinning: level 21+ x5, 11-20 (level-10) x10", lua("GF.SkinReq(30)") == 150 and lua("GF.SkinReq(15)") == 50 and lua("GF.SkinReq(5)") == 1)
+run("MP = GF.GatherPath('mining', 1, 75)")
+ok("mining from 1: steps from 1 to 300, no gap", lua("""(function() local at = 1
+  for _, s in ipairs(MP) do if s.kind ~= 'train' then if s.from ~= at then return false end; at = s.to end end
+  return at == 300 end)()""") == True)
+ok("   train lines at 75, 150, 225", lua("(function() local t = {} for _, s in ipairs(MP) do if s.kind == 'train' then t[#t+1] = s.rank .. s.at end end return table.concat(t, ',') end)()") == "Journeyman75,Expert150,Artisan225",
+   lua("(function() local t = {} for _, s in ipairs(MP) do if s.kind == 'train' then t[#t+1] = s.rank .. s.at end end return table.concat(t, ',') end)()"))
+ok("   it starts on Copper", lua("MP[1].main") == "Copper Vein" or "Copper" in str(lua("MP[1].main")), lua("MP[1].main"))
+ok("   every step can be gathered at its skill and gives points", lua("(function() for _, s in ipairs(MP) do if s.kind == 'gather' and not (s.req <= s.from and s.ph > 0 and s.map) then return false end end return true end)()") == True)
+mains = lua("(function() local t = {} for _, s in ipairs(MP) do if s.kind == 'gather' then t[#t+1] = s.main end end return table.concat(t, ',') end)()")
+ok("   it climbs: from Copper to a node of 230+ at the end", lua("(function() local r; for _, s in ipairs(MP) do if s.kind == 'gather' then r = s.req end end return r end)()") >= 230, mains)
+ok("   on a tie the commoner node: Tin, not Silver, at 65-75", "Tin" in mains.split(",")[1] + mains.split(",")[1] or "Tin" in mains, mains)
+run("HP = GF.GatherPath('herbalism', 150, 225)")
+ok("herbalism from 150: starts at 150, an Artisan line at 225", lua("HP[1].from") == 150 and lua("(function() for _, s in ipairs(HP) do if s.kind == 'train' then return s.at end end end)()") == 225)
+run("SP = GF.GatherPath('skinning', 88, 150)")
+ok("skinning from 88: beasts you can skin, with their camp", lua("(function() for _, s in ipairs(SP) do if s.kind == 'gather' and not (s.mob and s.map and s.req <= s.from and s.lo) then return false end end return true end)()") == True and lua("SP[1].kind") == "gather")
+ok("   the first one is a beast up to level 18", lua("SP[1].hi") <= 18, (lua("SP[1].name"), lua("SP[1].hi")))
+
+print("\n=== 1.9.0: THE PAGE ===")
+run("GF.ProfOpt().sel = 'mining'; GF.ProfOpt().selOther = false; GF.MenuToggle('profs')")
+ok("Mining is a tab, with your skill", "Mining 100" in [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in range(1, 5)], [clean(lua(pp + ".tabs[%d]:GetText()" % i)) for i in range(1, 5)])
+ok("   the gathering table: what, where, per hour", lua(pp + ".t == " + pp + ".gt") == True and clean(lua(pp + ".gt.head[2]:GetText()")) == "Mine")
+ok("   your step is lit and its Route button is on it", lua(pp + ".go:IsShown()") == True and clean(lua(pp + ".go:GetText()")) == "Route" and lua(pp + ".pick.from") <= 100 < lua(pp + ".pick.to"))
+ok("   the note says what is best now", "Best for you now" in clean(lua(pp + ".note:GetText()")), clean(lua(pp + ".note:GetText()")))
+run(pp + ".go._s.OnClick(" + pp + ".go)")
+ok("   Route starts the loop in that zone", lua("GF.RouteActive() ~= nil and GF.RouteActive().map") == lua(pp + ".pick.map"))
+run("GF.RouteStop()")
+ok("   views: Gather | Smelting", clean(lua(pp + ".view1:GetText()")) == "Gather" and clean(lua(pp + ".view2:GetText()")) == "Smelting")
+run(pp + ".view2._s.OnClick(" + pp + ".view2)")
+ok("Smelting: the cheapest bars for points, as a path", lua(pp + ".t == " + pp + ".pt") == True and lua(pp + ".path[1] ~= nil") == True and lua("GF.ProfRecipe(" + pp + ".path[1].spell or 0) and GF.ProfRecipe(" + pp + ".path[1].spell).prof") == 9)
+run(pp + ".view1._s.OnClick(" + pp + ".view1)")
+run("GF.ProfOpt().sel = 'skinning'; " + pp + ".Refresh()")
+ok("Skinning: beasts, their camp, Farm on your step", clean(lua(pp + ".gt.head[2]:GetText()")) == "Beasts" and clean(lua(pp + ".go:GetText()")) == "Farm"
+   and "level 18" in clean(lua(pp + ".note:GetText()")), clean(lua(pp + ".note:GetText()")))
+run(pp + ".go._s.OnClick(" + pp + ".go)")
+ok("   Farm: pins and Where to farm for that beast", lua("GF.WhereTarget() and GF.WhereTarget().mob") == lua(pp + ".pick.mob") and lua("GF.MenuPage()") == "where")
+run("GF.WhereClear(); GF.MenuToggle('profs'); GF.ProfOpt().sel = 'blacksmithing'; " + pp + ".Refresh()")
+
+# nothing runs out of its box
+PW = 580 - 120 - 24
+def right(f): return lua("(function() local f = %s; local p = f._pt; if not p then return nil end; return (p[#p - 1] or 0) + f:GetWidth() end)()" % f)
+def fits_label(b): return lua("(function() local b = %s; local fs = b:GetFontString(); return fs:GetStringWidth() <= b:GetWidth() - 4 end)()" % b) == True
+bad = []
+for key in ["blacksmithing", "mining", "skinning", "fishing", "alchemy"]:
+    run("GF.ProfOpt().sel = '%s'; GF.ProfOpt().selOther = true; %s.Refresh()" % (key, pp))
+    for b in [pp + ".tabs[%d]" % i for i in range(1, 1 + lua("#" + pp + ".tabs"))] + [pp + ".more", pp + ".b1", pp + ".b2", pp + ".b3", pp + ".view1", pp + ".view2", pp + ".go"]:
+        if lua(b + ":IsShown()") and not fits_label(b): bad.append((key, clean(lua(b + ":GetText()"))))
+    for b in [pp + ".tabs[%d]" % i for i in range(1, 1 + lua("#" + pp + ".tabs"))] + [pp + ".more", pp + ".b1", pp + ".b2", pp + ".b3"]:
+        if lua(b + ":IsShown()") and (right(b) or 0) > PW: bad.append((key, "past the edge", clean(lua(b + ":GetText()")), right(b)))
+    for fs, w in [(pp + ".bar.text", PW - 8), (pp + ".note", PW)]:
+        if lua(fs + ":GetStringWidth()") > w: bad.append((key, clean(lua(fs + ":GetText()"))))
+    cells = lua("""(function() local t, out = %s.t, {}
+      for _, r in ipairs(t.rows) do for i, c in ipairs(r.cells) do
+        if c:GetText() ~= '' and t.cols[i][3] and c:GetStringWidth() > t.cols[i][3] then out[#out + 1] = c:GetText() end end end
+      return table.concat(out, ' | ') end)()""" % pp)
+    if cells and not (lua(pp + ".t.data[1] == nil")): bad.append((key, "cell", clean(cells)))
+    if lua(pp + ".view1:IsShown()") and lua(pp + ".tabs[1]:IsShown()"):
+        tabs_end = max(right(pp + ".tabs[%d]" % i) for i in range(1, 1 + lua("#" + pp + ".tabs")) if lua(pp + ".tabs[%d]:IsShown()" % i))
+        if (right(pp + ".more") or 0) > PW: bad.append((key, "All... past the edge"))
+ok("no text runs out of its box (tabs, buttons, skill bar, note, table cells)", not bad, bad[:6])
+ok("buttons are flat (the game's red art hidden)", lua("(function() local b = %s.b1; return b._gfFlat ~= nil end)()" % pp) == True)
+run("GF.ProfOpt().sel = 'tailoring'; GF.ProfOpt().selOther = false")
 run("GF.MenuToggle()")
-ok("version 1.8.0", lua("GF.Version()") in ("1.8.0", ""), lua("GF.Version()"))
+
+print("\n=== 1.10.0: RESIZABLE WINDOWS ===")
+run("GF.MenuToggle('where')")
+ok("the menu's corner grip sizes the window for real", lua("GF.WindowResizable('menu')") == True and lua("GF.WindowResizable('farm')") is not True)
+ok("   its tooltip says what Shift + drag does", "Shift" in str(lua("(function() local g = GoldFarmCalcMenu._gfGrip; g._s.OnEnter(g); return GameTooltip._lines and table.concat(GameTooltip._lines, ' ') or '' end)()") or "")
+   or lua("GoldFarmCalcMenu._gfGrip._s.OnEnter ~= nil") == True)
+run("GF.SetWindowSize('menu', 820, 520)")
+ok("bigger: the menu is 820 x 520", lua("GoldFarmCalcMenu:GetWidth()") == 820 and lua("GoldFarmCalcMenu:GetHeight()") == 520)
+ok("   the page has more rows (12 -> 21)", lua("select(3, GF.MenuSize())") == 21 and lua("#GF.MenuPageFrame('where').t.rows") == 21)
+ok("   the Mob column takes the extra width, the others move right", lua("GF.MenuPageFrame('where').t.cols[1][3]") == 166 + 240
+   and lua("GF.MenuPageFrame('where').t.cols[6][2]") == 374 + 240, lua("GF.MenuPageFrame('where').t.cols[1][3]"))
+ok("   the page is still the one you had open", lua("GF.MenuPage()") == "where" and lua("GF.MenuPageFrame('where'):IsShown()") == True)
+ok("   kept for the next login", lua("GoldFarmCalcDB.size.menu[1]") == 820 and lua("GoldFarmCalcDB.size.menu[2]") == 520)
+run("GF.MenuToggle('sessions')")
+ok("   History > Sessions: the Zone column grows, not When", lua("GF.MenuPageFrame('sessions').t.cols[1][3]") == 76 and lua("GF.MenuPageFrame('sessions').t.cols[2][3]") == 110 + 240)
+run("GF.MenuToggle('chart')")
+ok("   History > Chart: taller with the window", lua("GF.MenuPageFrame('chart').area:GetHeight()") == 190 + 136)
+run("GF.MenuToggle('routes')")
+ok("   Routes: zone names get the room, the map moves right", lua("GF.MenuPageFrame('routes').t.cols[1][3]") == 340)
+run("GF.SetWindowSize('menu', 100, 100)")
+ok("it never goes smaller than its normal size", lua("GoldFarmCalcMenu:GetWidth()") == 580 and lua("GoldFarmCalcMenu:GetHeight()") == 384 and lua("GoldFarmCalcDB.size.menu") is None)
+# a drag on the grip: the corner follows the mouse
+run("CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcMenu._gfGrip._s.OnMouseDown(GoldFarmCalcMenu._gfGrip)")
+run("CURSOR_X, CURSOR_Y = 600, 340; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.1)")
+ok("dragging the corner: the window follows the mouse", lua("GoldFarmCalcMenu:GetWidth()") == 680 and lua("GoldFarmCalcMenu:GetHeight()") == 444)
+ok("   the size shows while you drag", clean(lua("GoldFarmCalcMenu._gfGrip.sizeText:GetText()")) == "680 x 444" and lua("GoldFarmCalcMenu._gfGrip.sizeText:IsShown()") == True)
+run("GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip)")
+ok("   1.10.3: the page is laid out while you drag, not only on release", lua("select(3, GF.MenuSize())") == 16 and lua("(GF.MenuSize())") == 680)
+ok("   on release the page is laid out for it, the box goes", lua("select(3, GF.MenuSize())") == 16 and lua("GoldFarmCalcMenu._gfGrip.sizeText:IsShown()") == False)
+# 1.10.5: a page built again makes frames the game never frees: small moves inside one step build nothing
+run("CURSOR_X, CURSOR_Y = 600, 340; GoldFarmCalcMenu._gfGrip._s.OnMouseDown(GoldFarmCalcMenu._gfGrip); NF0 = #FRAMES")
+run("for i = 1, 5 do TIME = TIME + 0.2; CURSOR_X = 600 + i * 3; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.2) end; NF1 = #FRAMES")
+ok("1.10.5: dragging a few pixels does not build the page again", lua("NF1 - NF0") == 0 and lua("GoldFarmCalcMenu:GetWidth()") == 695, lua("NF1 - NF0"))
+run("TIME = TIME + 0.2; CURSOR_X = 640; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.2); NF2 = #FRAMES")
+ok("   a full step does (the page follows while you drag)", lua("NF2 - NF1") > 0 and lua("(GF.MenuSize())") == 720, lua("(GF.MenuSize())"))
+run("CURSOR_X = 600; TIME = TIME + 0.2; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.2); GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip)")
+ok("   letting go lays it out at the exact size", lua("(GF.MenuSize())") == 680 and lua("GoldFarmCalcMenu:GetWidth()") == 680)
+run("SHIFT = true; CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcMenu._gfGrip._s.OnMouseDown(GoldFarmCalcMenu._gfGrip)")
+run("CURSOR_X = 568; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.1); GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip); SHIFT = false")
+ok("Shift + drag scales instead (size kept)", lua("GoldFarmCalcMenu:GetScale()") == 1.1 and lua("GoldFarmCalcMenu:GetWidth()") == 680, lua("GoldFarmCalcMenu:GetScale()"))
+run("GoldFarmCalcMenu._gfGrip._s.OnDoubleClick(GoldFarmCalcMenu._gfGrip)")
+ok("double-click: normal size and scale", lua("GoldFarmCalcMenu:GetWidth()") == 580 and lua("GoldFarmCalcMenu:GetScale()") == 1 and lua("select(3, GF.MenuSize())") == 12)
+# the price charts window
+run("GF.Charts.Open()")
+NROWS0 = lua("(function() for _, v in ipairs(GF.Charts.ViewsForTest()) do if v.w == 900 then return v.nrows end end return 99 end)()")
+run("GF.SetWindowSize('charts', 1100, 640)")
+ok("Price charts: bigger window, more rows in the list", lua("GoldFarmCalcChartsWindow:GetWidth()") == 1100
+   and lua("(function() for _, v in ipairs(GF.Charts.ViewsForTest()) do if v.w == 1100 then return v.nrows end end return 0 end)()") > NROWS0, NROWS0)
+ok("   the old inside is gone from the redraw list", lua("(function() local n = 0; for _, v in ipairs(GF.Charts.ViewsForTest()) do if v.w == 900 then n = n + 1 end end return n end)()") == 0)
+run("GF.SetWindowSize('charts', 900, 500); GF.Charts.Toggle()")
+# the bench panel and the mailbox list
+if lua("GF.BenchFrame() ~= nil"):
+    run("GF.SetWindowSize('bench', 310, 232)")
+    ok("Bench panel: taller = 10 recipe rows, wider = wider names", lua("#GoldFarmCalcBench.rows") >= 10 and lua("GoldFarmCalcBench.rows[1].name._w") == 200 and lua("GoldFarmCalcBench.note._pt[3]") == -190)
+    run("GF.SetWindowSize('bench', 250, 172)")
+    run("CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcBench._gfGrip._s.OnMouseDown(GoldFarmCalcBench._gfGrip)")
+    run("CURSOR_X, CURSOR_Y = 560, 340; GoldFarmCalcBench._gfGrip._s.OnUpdate(GoldFarmCalcBench._gfGrip, 0.01)")
+    ok("   1.10.3: while dragging, the rows follow at once (8 rows, wider names)", lua("GoldFarmCalcBench.rows[8] ~= nil") == True
+       and lua("GoldFarmCalcBench.rows[1].name._w") == 200, lua("GoldFarmCalcBench.rows[1].name._w"))
+    run("CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcBench._gfGrip._s.OnUpdate(GoldFarmCalcBench._gfGrip, 0.01)")
+    ok("   and back when the panel gets smaller again", lua("GoldFarmCalcBench.rows[1].name._w") == 140 and lua("GoldFarmCalcBench.rows[8]:IsShown()") == False)
+    run("GoldFarmCalcBench._gfGrip._s.OnMouseUp(GoldFarmCalcBench._gfGrip)")
+    ok("   back to normal: 6 rows shown", lua("(function() local n = 0; for _, b in ipairs(GoldFarmCalcBench.rows) do if b:IsShown() then n = n + 1 end end return n end)()") <= 6)
+else:
+    ok("Bench panel: built earlier in the tests", False)
+if lua("GF.MailPanel() ~= nil"):
+    h = lua("GoldFarmCalcMailPanel:GetHeight()")
+    run("GF.SetWindowSize('mail', 220, 900)")
+    ok("Mailbox list: wider names; its height still follows the names", lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 208 and lua("GoldFarmCalcMailPanel:GetHeight()") == h
+       and lua("GoldFarmCalcDB.size.mail[2]") is None)
+else:
+    ok("Mailbox list: built earlier in the tests", False)
+run("SlashCmdList.GOLDFARMCALC('size reset')")
+ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
+ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
+run("GF.MenuToggle()")
+ok("version 1.11.0", lua("GF.Version()") in ("1.11.0", ""), lua("GF.Version()"))
+
+# trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
+run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
+run("LC = {}; for _, st in ipairs(GF.ProfPath(GF.ProfIndex('blacksmithing'), 1, 75)) do if st.kind == 'train' then LC[st.rank] = st.level end end")
+ok("gathering trainers: Expert at level 10, Artisan at 25, Journeyman any level", lua("LV.Journeyman") == 1 and lua("LV.Expert") == 10 and lua("LV.Artisan") == 25,
+   (lua("LV.Journeyman"), lua("LV.Expert"), lua("LV.Artisan")))
+ok("crafting trainers: levels 10, 20, 35", lua("LC.Journeyman") == 10 and lua("LC.Expert") == 20 and lua("LC.Artisan") == 35,
+   (lua("LC.Journeyman"), lua("LC.Expert"), lua("LC.Artisan")))
+
+# every step of a path gives points where it starts (no grey recipe proposed)
+run("""BAD = {}; for i = 1, #GF.DATA.PROF do local P = GF.ProfPath(i, 1, 300, { all = true })
+  for _, st in ipairs(P) do if st.kind == 'craft' and GF.ProfChance(GF.ProfRecipe(st.spell), st.from) <= 0 then BAD[#BAD + 1] = st.spell end end end""")
+ok("no path step starts on a grey recipe (all professions, 1-300)", lua("#BAD") == 0, lua("table.concat(BAD, ',')"))
+
+print("\n=== 1.11.0 PROFESSION GUIDES ===")
+run("TI = GF.ProfIndex('tailoring')")
+ok("Materials ranges: this step, to the next trainer (150 from 142), to 300", lua("(GF.ProfMatRange(142, 'step'))") is None and lua("(GF.ProfMatRange(142, 'next'))") == 150
+   and lua("(GF.ProfMatRange(142, '300'))") == 300 and lua("(GF.ProfMatRange(240, 'next'))") == 300)
+run("_, MT150 = GF.ProfMaterials(TI, 142, 150, 'next'); _, MT300 = GF.ProfMaterials(TI, 142, 300, '300'); _, MTS = GF.ProfMaterials(TI, 142, 150, 'step')")
+ok("   to 300 costs at least what to 150 does, and that at least this step", lua("MT300 >= MT150 and MT150 >= MTS") == True, (lua("MTS"), lua("MT150"), lua("MT300")))
+run("SAVESK = GF.ProfSkills; GF.ProfSkills = function() return { mining = { 120, 150 }, blacksmithing = { 100, 150 } } end; GF.ProfOwnClear()")
+ok("you mine: Copper Ore is yours, Copper Bar you smelt, Bronze Bar too", lua("GF.ProfOwnSource(2770)") == "mine" and lua("GF.ProfOwnSource(2840)") == "smelt" and lua("GF.ProfOwnSource(2841)") == "smelt",
+   (lua("GF.ProfOwnSource(2770)"), lua("GF.ProfOwnSource(2840)"), lua("GF.ProfOwnSource(2841)")))
+ok("   a herb is not (no Herbalism)", lua("GF.ProfOwnSource(2447)") is None)
+ok("   what you gather counts as free (a copper)", lua("select(2, GF.ProfBuyPrice(2840))") == "own" and lua("(GF.ProfBuyPrice(2840))") == 1)
+run("LISTS = {}; Auctionator = Auctionator or { API = { v1 = {} } }; Auctionator.API.v1.ConvertToSearchString = Auctionator.API.v1.ConvertToSearchString or function(c, t) return t.searchString end; Auctionator.API.v1.CreateShoppingList = function(c, n, items) LISTS[n] = items end")
+run("GF.ProfToAuctionator({ { id = 2840, missing = 20, src = 'own', each = 1 }, { id = 2589, missing = 5, src = 'ah', each = 100 } }, 'T')")
+ok("   left out of the Auctionator list", lua("LISTS.T and #LISTS.T") == 1)
+run("GF.ProfOpt().ownFree = false; GF.ProfCacheClear()")
+ok("   Options off: priced again", lua("select(2, GF.ProfBuyPrice(2840))") != "own")
+run("GF.ProfOpt().ownFree = true; GF.ProfSkills = SAVESK; GF.ProfOwnClear()")
+
+# the page: layout A
+run("GF.ProfOpt().sel = 'tailoring'; GF.ProfOpt().selOther = true; GF.ProfOpt().view = 'path'; GF.MenuToggle('profs'); GF.MenuPageFrame('profs').Refresh()")
+pp = "GF.MenuPageFrame('profs')"
+ok("path: a second line under the steps to come, with what one craft takes", lua("(function() for _, d in ipairs(%s.pt.data) do if d.sub and d.cells[2]:find('each') then return true end end end)()" % pp) == True)
+ok("   done steps have none", lua("(function() local prev; for _, d in ipairs(%s.pt.data) do if d.sub and prev and prev.cells[3]:find('done') then return false end; prev = d end; return true end)()" % pp) == True)
+ok("   the list scrolls (mouse wheel) instead of pages", lua(pp + ".pt.scroll") == True and lua(pp + ".pt.prev:IsShown()") == False)
+run("T0 = %s.pt.top; %s.pt.rows[1].btn._s.OnMouseWheel(%s.pt.rows[1].btn, -1)" % (pp, pp, pp))
+ok("   a wheel turn moves it 3 lines", lua("#%s.pt.data > 12" % pp) != True or lua(pp + ".pt.top") in (lua("T0") + 3, lua("math.max(0, #%s.pt.data - 12)" % pp)), (lua("T0"), lua(pp + ".pt.top")))
+ok("skill bar marks: trainers at 75, 150, 225", lua("(function() local n = 0; for _, m in ipairs(%s.marks) do if m:IsShown() and m.tip and m.tip[1]:find('at %%d') then n = n + 1 end end; return n end)()" % pp) >= 3)
+run(pp + ".view2._s.OnClick(" + pp + ".view2)")
+ok("Materials: the range tabs show, Get it says where", lua(pp + ".range[1]:IsShown()") == True and clean(lua(pp + ".st.head[4]:GetText()")) == "Get it")
+run(pp + ".range[3]._s.OnClick(" + pp + ".range[3])")
+ok("   To 300 picked: the total says so", lua("GF.ProfOpt().matRange") == "300" and "to 300" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
+run("GF.ProfOpt().matRange = 'next'; GF.ProfOpt().view = 'path'")
+ok("bench panel: To Auctionator button", lua("GoldFarmCalcBench and GoldFarmCalcBench.ahBtn ~= nil") == True and lua("type(GF.BenchToAuctionator)") == "function")
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

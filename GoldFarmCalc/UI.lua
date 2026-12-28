@@ -132,12 +132,18 @@ local function FlatPaint(b, hover)
   if not f then return end
   local th = THEMES[GF.Theme()]
   local fill, bc = th.fill, th.border
-  local up = hover and 0.10 or 0.05
+  -- b._gfOn: the picked one of a row of tabs (lit); b._gfSeg: a tab, its label grey until picked
+  local on = b._gfOn
+  local up = (on and 0.16) or (hover and 0.10) or 0.05
   Paint(f.bg, math.min(1, fill[1] + up), math.min(1, fill[2] + up), math.min(1, fill[3] + up * 0.8), 0.95)
-  local a = hover and 0.95 or 0.55
+  local a = (on or hover) and 0.95 or 0.55
   for _, e in ipairs(f.edges) do Paint(e, bc[1], bc[2], bc[3], a) end
   local fs = b.GetFontString and b:GetFontString()
-  if fs and fs.SetTextColor then local c = th.title; pcall(fs.SetTextColor, fs, c[1], c[2], c[3]) end
+  if fs and fs.SetTextColor then
+    local c = th.title
+    if b._gfSeg and not on and not hover then pcall(fs.SetTextColor, fs, 0.75, 0.75, 0.75)
+    else pcall(fs.SetTextColor, fs, c[1], c[2], c[3]) end
+  end
 end
 local function FlatButton(b)
   if not (b.GetObjectType and b:GetObjectType() == "Button") then return end
@@ -165,6 +171,9 @@ local function FlatButton(b)
   end
   FlatPaint(b, false)
 end
+GF.FlatButton = function(b) pcall(FlatButton, b) end
+-- a tab (seg) of a row: lit when picked
+function GF.FlatOn(b, on) b._gfSeg = true; b._gfOn = on and true or nil; FlatPaint(b, false) end
 local function FlatButtons(frame, depth)
   if (depth or 0) > 6 then return end
   local ok, kids = pcall(function() return { frame:GetChildren() } end)
@@ -336,11 +345,92 @@ function GF.SetWindowScale(key, s, keep)
   return true
 end
 
--- target: the frame the grip sizes (the window itself, or the bar its window hangs from)
-function GF.AddResizeGrip(win, key, target)
+-- ===== Real sizes (1.10.0): windows whose page grows with them (menu, price charts, bench, mailbox) =====
+-- opts = { w, h (normal size, also the smallest), apply = function(w, h) lays the page out again,
+--          widthOnly = true when the window's height follows what is in it (the mailbox list),
+--          cheap = true when apply only moves what is there (laid out on every mouse move while dragging),
+--          keepAnchor = true when it hangs from its top-left corner on another window and must stay there }
+local sized = {}           -- key -> { frame, opts }
+
+local function Sizes()
+  local db = GF.DB()
+  if type(db.size) ~= "table" then db.size = {} end
+  return db.size
+end
+
+local function MaxSize(f)
+  local s = (f and f.GetScale and f:GetScale()) or 1
+  local mw = (UIParent.GetWidth and UIParent:GetWidth()) or 0
+  local mh = (UIParent.GetHeight and UIParent:GetHeight()) or 0
+  if mw <= 0 then mw = 4000 end
+  if mh <= 0 then mh = 4000 end
+  return mw / s, mh / s
+end
+
+-- the saved size of a window, never smaller than its normal size nor bigger than the screen
+function GF.WindowSize(key, w0, h0)
+  local v = Sizes()[key]
+  local w, h = w0, h0
+  if type(v) == "table" then w, h = tonumber(v[1]) or w0, tonumber(v[2]) or h0 end
+  local e = sized[key]
+  local mw, mh = MaxSize(e and e.frame)
+  w = math.floor(math.max(w0, math.min(mw, w)) + 0.5)
+  h = math.floor(math.max(h0, math.min(mh, h)) + 0.5)
+  return w, h
+end
+
+-- set a window's size: clamped, saved, and its page laid out again
+function GF.SetWindowSize(key, w, h, laidOut)
+  local e = sized[key]
+  if not e then return false end
+  local o = e.opts
+  local mw, mh = MaxSize(e.frame)
+  w = math.floor(math.max(o.w, math.min(mw, tonumber(w) or o.w)) + 0.5)
+  h = math.floor(math.max(o.h, math.min(mh, tonumber(h) or o.h)) + 0.5)
+  if o.widthOnly then h = e.frame:GetHeight() end
+  if w == o.w and (o.widthOnly or h == o.h) then Sizes()[key] = nil              -- normal size: nothing kept
+  else Sizes()[key] = { w, (not o.widthOnly) and h or nil } end
+  e.frame:SetSize(w, h)
+  if o.apply and not laidOut then o.apply(w, h) end
+  return true
+end
+
+function GF.WindowResizable(key) return sized[key] ~= nil end
+
+-- every window back to normal: sizes and scales
+function GF.ResetWindowSizes()
+  for key in pairs(scaled) do GF.SetWindowScale(key, 1) end
+  for key, e in pairs(sized) do GF.SetWindowSize(key, e.opts.w, e.opts.h) end
+  local db = GF.DB(); db.scale = nil; db.size = nil
+end
+
+-- the new size from a drag: the top-left corner stays put, the bottom-right corner follows the mouse
+function GF.SizeFromDrag(w, h, dx, dy, s)
+  s = (s and s > 0) and s or 1
+  return math.floor(w + (dx or 0) / s + 0.5), math.floor(h - (dy or 0) / s + 0.5)
+end
+
+local function AnchorTopLeft(f)
+  local left, top = f.GetLeft and f:GetLeft(), f.GetTop and f:GetTop()
+  if not (left and top) or not f.ClearAllPoints then return end
+  f:ClearAllPoints()
+  f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+end
+
+-- win: the window the grip sits on. key: its saved name. target: the frame the grip scales (the window itself, or the
+-- bar its window hangs from). size: real-size options (see above), or nil for windows that only scale.
+-- Drag: real size where the window has it, else scale. Shift + drag: scale. Double-click: normal size and scale.
+function GF.AddResizeGrip(win, key, target, size)
   if not win or win._gfGrip then return end
   target = target or win
   scaled[key] = target
+  size = size or win._gfSize
+  if size then
+    sized[key] = { frame = win, opts = size }
+    local w, h = GF.WindowSize(key, size.w, size.h)
+    win:SetSize(w, h)
+    if (w ~= size.w or h ~= size.h) and size.apply then size.apply(w, h) end
+  end
   local g = CreateFrame("Button", nil, win)
   g:SetSize(14, 14)
   g:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -1, 1)
@@ -350,21 +440,75 @@ function GF.AddResizeGrip(win, key, target)
     pcall(g.SetHighlightTexture, g, GRIP .. "Highlight")
     pcall(g.SetPushedTexture, g, GRIP .. "Down")
   end
+  -- while dragging the size: a small box with the size in it
+  local box = g:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  box:SetPoint("BOTTOMRIGHT", g, "BOTTOMLEFT", -4, 2)
+  box:Hide()
+  g.sizeText = box
   local dragging
   g:SetScript("OnMouseDown", function(self)
     if not (GetCursorPosition and UIParent.GetEffectiveScale) then return end
-    local x = GetCursorPosition()
-    dragging = { x = x / UIParent:GetEffectiveScale(), start = GF.WindowScale(key), width = target:GetWidth() }
+    local x, y = GetCursorPosition()
+    local u = UIParent:GetEffectiveScale()
+    x, y = x / u, (y or 0) / u
+    local real = sized[key] and not (IsShiftKeyDown and IsShiftKeyDown())
+    if real then
+      if not sized[key].opts.keepAnchor then AnchorTopLeft(win) end     -- the mailbox list stays stuck to the mailbox
+      local s = ((win.GetEffectiveScale and win:GetEffectiveScale()) or 1) / u
+      dragging = { real = true, x = x, y = y, w = win:GetWidth(), h = win:GetHeight(), s = s }
+      local o = sized[key].opts
+      dragging.lc = math.floor((dragging.w - o.w) / 20) * 100000 + math.floor((dragging.h - o.h) / 15)   -- laid out already
+    else
+      dragging = { x = x, start = GF.WindowScale(key), width = target:GetWidth() }
+    end
     self:SetScript("OnUpdate", function()
       if not dragging then return end
-      local cx = GetCursorPosition() / UIParent:GetEffectiveScale()
-      local s = GF.ScaleFromDrag(dragging.start, dragging.width, cx - dragging.x)
-      if s ~= GF.WindowScale(key) then GF.SetWindowScale(key, s, true) end
+      local cx, cy = GetCursorPosition()
+      cx, cy = cx / u, (cy or 0) / u
+      if dragging.real then
+        local o = sized[key].opts
+        local mw, mh = MaxSize(win)
+        local w, h = GF.SizeFromDrag(dragging.w, dragging.h, cx - dragging.x, cy - dragging.y, dragging.s)
+        w = math.max(o.w, math.min(mw, w)); h = math.max(o.h, math.min(mh, h))
+        if o.widthOnly then h = dragging.h end
+        win:SetSize(w, h)
+        dragging.nw, dragging.nh = w, h
+        -- 1.10.3: the page is laid out again while you drag (Jacob: it only changed once you let go). Panels that
+        -- reuse their rows do it at once; the menu and the charts, which build their page again, ten times a second
+        -- 1.10.5: those two build their page only when the size has moved on by a step (20 wide, one row of 15 high):
+        -- a page built again makes new frames, and the game never frees a frame. Letting go lays it out exactly.
+        local now = (GetTime and GetTime()) or 0
+        local cell = math.floor((w - o.w) / 20) * 100000 + math.floor((h - o.h) / 15)
+        if o.apply and (w ~= dragging.lw or h ~= dragging.lh) and (o.cheap or (cell ~= dragging.lc and now - (dragging.lt or -1) >= 0.1)) then
+          dragging.lw, dragging.lh, dragging.lt, dragging.lc = w, h, now, cell
+          o.apply(w, h)
+        end
+        box:SetText(o.widthOnly and ("|cffffd100%d|r"):format(w) or ("|cffffd100%d x %d|r"):format(w, h)); box:Show()
+      else
+        local s = GF.ScaleFromDrag(dragging.start, dragging.width, cx - dragging.x)
+        if s ~= GF.WindowScale(key) then GF.SetWindowScale(key, s, true) end
+        box:SetText(("|cffffd100%d%%|r"):format(math.floor(GF.WindowScale(key) * 100 + 0.5))); box:Show()
+      end
     end)
   end)
-  g:SetScript("OnMouseUp", function(self) dragging = nil; self:SetScript("OnUpdate", nil) end)
-  g:SetScript("OnDoubleClick", function() GF.SetWindowScale(key, 1, true) end)
-  GF.AddTooltip(g, "Resize", "Drag to make this window bigger or smaller. Double-click: normal size.")
+  g:SetScript("OnMouseUp", function(self)
+    local d = dragging
+    dragging = nil; self:SetScript("OnUpdate", nil); box:Hide()
+    if d and d.real and d.nw then
+      GF.SetWindowSize(key, d.nw, d.nh, d.lw == d.nw and d.lh == d.nh)
+      if win._gfSavePos then win._gfSavePos(win) end
+    end
+  end)
+  g:SetScript("OnDoubleClick", function()
+    GF.SetWindowScale(key, 1, true)
+    if sized[key] then GF.SetWindowSize(key, sized[key].opts.w, sized[key].opts.h) end
+  end)
+  if sized[key] then
+    GF.AddTooltip(g, "Resize", "Drag: make this window bigger or smaller; the page shows more.\n" ..
+      "|cffffd100Shift + drag: make everything in it bigger (text and buttons).|r\n|cff9d9d9dDouble-click: back to normal.|r")
+  else
+    GF.AddTooltip(g, "Resize", "Drag to make this window bigger or smaller. Double-click: normal size.")
+  end
   win._gfGrip = g
   if target.SetScale then target:SetScale(GF.WindowScale(key)) end
   return g
@@ -386,6 +530,8 @@ function GF.PanelBind(name, frame)
   frame:SetScript("OnDragStart", frame.StartMoving)
   frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); savePos(self) end)
   frame:SetScript("OnMouseDown", function(self) if self.Raise then self:Raise() end end)
+  -- 1.10.4: a click anywhere on it (buttons and lists too) brings it in front of the other Gold Farm windows
+  if frame.SetToplevel then frame:SetToplevel(true) end
   local function onShow()
     local db = GF.DB()
     local p = type(db.winPos) == "table" and db.winPos[name]
@@ -432,32 +578,5 @@ function GF.MapLayerTop(layer, canvas, force)
   if (layer:GetFrameLevel() or 0) < want - 10 or (layer:GetFrameLevel() or 0) > want then layer:SetFrameLevel(want) end
 end
 
--- The game's map pin (user waypoint) that routes and Where to farm set. It stays on the map and the minimap until it
--- is cleared, so we remember the one we put and take it off when the route stops or the pins are cleared, but only
--- if it is still ours (the player may have set their own since).
-local ourPin
-function GF.SetWaypoint(map, x, y)
-  if not (C_Map and C_Map.SetUserWaypoint and UiMapPoint and map and x and y) then return false end
-  if C_Map.CanSetUserWaypointOnMap and not C_Map.CanSetUserWaypointOnMap(map) then return false end
-  local ok = pcall(C_Map.SetUserWaypoint, UiMapPoint.CreateFromCoordinates(map, x, y))
-  if not ok then return false end
-  ourPin = { map = map, x = x, y = y }
-  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true) end
-  return true
-end
-function GF.ClearWaypoint()
-  if not ourPin then return end
-  local pin = ourPin
-  ourPin = nil
-  if not (C_Map and C_Map.ClearUserWaypoint) then return end
-  local cur = C_Map.GetUserWaypoint and C_Map.GetUserWaypoint()
-  if cur and cur.position then
-    local okX, cx, cy = pcall(function()
-      if cur.position.GetXY then return cur.position:GetXY() end
-      return cur.position.x, cur.position.y
-    end)
-    if cur.uiMapID ~= pin.map or not okX or type(cx) ~= "number" or math.abs(cx - pin.x) > 0.001 or math.abs(cy - pin.y) > 0.001 then return end
-  elseif C_Map.HasUserWaypoint and not C_Map.HasUserWaypoint() then return end
-  pcall(C_Map.ClearUserWaypoint)
-  if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint then pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, false) end
-end
+-- 1.10.5: the game's map pin (user waypoint) is no longer set by routes or Where to farm: the addon's own pins and
+-- rings on the map and the minimap show the way.

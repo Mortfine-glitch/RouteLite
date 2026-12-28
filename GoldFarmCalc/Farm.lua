@@ -333,14 +333,24 @@ function GF.FarmPerHour(v)
   return math.floor(v * HOUR / t)
 end
 
+local function Better(a, b) if a.v ~= b.v then return a.v > b.v end return (a.name or "") < (b.name or "") end
 -- the items worth the most, best first: { {name, n, v, q, src}, ... }
 function GF.FarmTop(n)
   local f = DB()
   local out = {}
   if not f then return out end
-  for _, e in pairs(f.s.loot) do out[#out + 1] = e end
-  table.sort(out, function(a, b) if a.v ~= b.v then return a.v > b.v end return (a.name or "") < (b.name or "") end)
-  while #out > (n or TOP) do table.remove(out) end
+  n = n or TOP
+  if n <= 0 then return out end
+  -- 1.10.5: the best few are picked in one pass (the window asks every second): no list of all the loot, no sort
+  for _, e in pairs(f.s.loot) do
+    local k = #out
+    if k < n or Better(e, out[k]) then
+      if k >= n then out[k] = nil; k = k - 1 end
+      local i = k + 1
+      while i > 1 and Better(e, out[i - 1]) do out[i] = out[i - 1]; i = i - 1 end
+      out[i] = e
+    end
+  end
   return out
 end
 
@@ -385,19 +395,23 @@ function GF.FarmInstances()
   local f = DB()
   if not f then return 0, 0, nil end
   local now = Now()
-  local keep, hour, day, oldest = {}, 0, 0, nil
+  local hour, day, oldest, old = 0, 0, nil, false
   for _, e in ipairs(f.inst) do
     local age = now - e.t
     if age < DAY then
-      keep[#keep + 1] = e
       day = day + 1
       if age < HOUR then
         hour = hour + 1
         if not oldest or e.t < oldest then oldest = e.t end
       end
-    end
+    else old = true end
   end
-  f.inst = keep
+  -- 1.10.5: the list is copied without the old ones only when one is more than a day old (this runs every second)
+  if old then
+    local keep = {}
+    for _, e in ipairs(f.inst) do if now - e.t < DAY then keep[#keep + 1] = e end end
+    f.inst = keep
+  end
   return hour, day, oldest and (oldest + HOUR - now) or nil
 end
 
@@ -765,7 +779,10 @@ function BuildBar()
   local acc = 0
   bar:SetScript("OnUpdate", function(_, dt)
     acc = acc + (dt or 0)
-    if acc >= 1 then acc = 0; GF.FarmRetryPending(); BarRefresh() end
+    if acc < 1 then return end
+    acc = 0
+    if frame and frame:IsShown() then return end     -- 1.10.5: the open window's own second does the bar too
+    GF.FarmRetryPending(); BarRefresh()
   end)
   bar:Hide()
 end
@@ -814,6 +831,7 @@ local function MarkFoe(unit)
   if not (UnitGUID and unit) then return end
   local guid = UnitGUID(unit)
   if not (Readable(guid) and type(guid) == "string") then return end
+  if hit[guid] then return end          -- 1.10.5: already yours (UNIT_COMBAT comes with every hit)
   if not guid:match("^Creature") and not guid:match("^Vehicle") then return end
   local threat = UnitThreatSituation and UnitThreatSituation("player", unit)
   if threat ~= nil or (UnitAffectingCombat and UnitAffectingCombat(unit) and UnitIsUnit and UnitIsUnit(unit .. "target", "player")) then
