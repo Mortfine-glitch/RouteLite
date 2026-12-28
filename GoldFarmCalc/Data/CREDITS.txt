@@ -39,5 +39,8 @@ Item names, vendor prices, the vendors of reagents and patterns, the Expert book
 what you catch there come from the CMaNGOS Classic-DB (npc_vendor, item_template, skill_fishing_base_level,
 fishing_loot_template; GPLv3); where those NPCs stand and the Artisan trainers from RouteLite's Npcs.lua (QuestieDB,
 GPLv3).
+Since 1.10.2 the recipe colours (the skill where each turns orange, yellow and grey) are WoW Forever's own, read from the
+Forever client's tables by LibForeverRecipes-1.0 (https://github.com/Spotnick2/LibForeverRecipes, MIT, Copyright (c)
+2026 Spotnick2), put in by GoldFarmCalc-tests/tools/forevercolours.py. Only those numbers were taken, no code.
 
 A copy of the GPLv3 is in gpl-3.0.md next to this file. These data files are under the GPLv3.

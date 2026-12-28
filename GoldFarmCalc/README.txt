@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.10.1
+Gold Farm & Calculator 1.10.2
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -161,6 +161,11 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.10.2
+    Professions: recipe colours are WoW Forever's own now. Forever moved where about 1,500 recipes turn yellow and
+    grey (Bolt of Silk Cloth is grey at 120, not 145), so the path proposed recipes that gave no points. It no longer does.
+    Mining, Herbalism and Skinning trainers: Expert asks level 10 and Artisan level 25 (not 20 and 35); Journeyman
+    has no level.
   New in 1.10.1
     Bench panel: "Select it" picks the recipe in the profession window again (it did nothing on Forever's window).
     If the window will not pick it, the recipe's name goes in its search box and a chat line says so.

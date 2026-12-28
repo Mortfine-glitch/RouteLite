@@ -698,11 +698,12 @@ print("\n=== PROFESSION GUIDES ===")
 ok("recipe data loaded (Forever: 2,000+ recipes, 8 professions)", lua("(function() local n = 0; for _ in pairs(GF.DATA.RECIPE) do n = n + 1 end; return n end)()") > 2000 and lua("#GF.DATA.PROF") == 9 and lua("GF.DATA.PROF[9][1]") == "smelting")
 ok("   Forever recipes are there (First Aid makes Greater Healing Potion)", lua("GF.DATA.RECIPE[1244434] and GF.DATA.RECIPE[1244434][2]") == 1710)
 run("R = GF.ProfRecipe(3839)")
-ok("Bolt of Silk Cloth: 125 orange, 135 yellow, 140 green, 145 grey", lua("R.orange == 125 and R.yellow == 135 and R.green == 140 and R.grey == 145") == True)
+ok("Bolt of Silk Cloth (Forever's colours): 100 orange, 110 yellow, 115 green, 120 grey", lua("R.orange == 100 and R.yellow == 110 and R.green == 115 and R.grey == 120") == True)
 ok("   reagents: 4 Silk Cloth", lua("R.reag[1][1] == 4306 and R.reag[1][2] == 4") == True)
-ok("chance: orange 100%, yellow 135 -> 100%, 140 -> 50%, grey 0", lua("GF.ProfChance(R, 130)") == 1 and lua("GF.ProfChance(R, 135)") == 1 and abs(lua("GF.ProfChance(R, 140)") - 0.5) < 1e-9 and lua("GF.ProfChance(R, 145)") == 0)
-ok("colours by skill", lua("GF.ProfColor(R, 124)") is None and lua("GF.ProfColor(R, 125)") == "orange" and lua("GF.ProfColor(R, 136)") == "yellow" and lua("GF.ProfColor(R, 141)") == "green" and lua("GF.ProfColor(R, 150)") == "grey")
-ok("a Forever recipe has estimated colours, marked", lua("GF.ProfRecipe(1244434).est") == True and lua("GF.ProfRecipe(1244434).grey > GF.ProfRecipe(1244434).yellow") == True)
+ok("chance: orange 100%, yellow 110 -> 100%, 115 -> 50%, grey 0", lua("GF.ProfChance(R, 105)") == 1 and lua("GF.ProfChance(R, 110)") == 1 and abs(lua("GF.ProfChance(R, 115)") - 0.5) < 1e-9 and lua("GF.ProfChance(R, 120)") == 0)
+ok("colours by skill", lua("GF.ProfColor(R, 99)") is None and lua("GF.ProfColor(R, 100)") == "orange" and lua("GF.ProfColor(R, 111)") == "yellow" and lua("GF.ProfColor(R, 116)") == "green" and lua("GF.ProfColor(R, 125)") == "grey")
+ok("a Forever recipe has the game's own colours now (Greater Healing Potion, First Aid: grey at 215)", lua("GF.ProfRecipe(1244434).est") == False and lua("GF.ProfRecipe(1244434).grey") == 215)
+ok("   a recipe Forever's data lacks keeps estimated colours, marked", lua("GF.ProfRecipe(818).est") == True and lua("GF.ProfRecipe(818).grey > GF.ProfRecipe(818).yellow") == True)
 run("""
 SKILLS = { { "Professions", true }, { "Tailoring", false, 142, 150 }, { "Fishing", false, 100, 150 }, { "First Aid", false, 30, 75 } }
 GetNumSkillLines = function() return #SKILLS end
@@ -1033,7 +1034,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.10.1", lua("GF.Version()") in ("1.10.1", ""), lua("GF.Version()"))
+ok("version 1.10.2", lua("GF.Version()") in ("1.10.2", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
@@ -1042,6 +1043,11 @@ ok("gathering trainers: Expert at level 10, Artisan at 25, Journeyman any level"
    (lua("LV.Journeyman"), lua("LV.Expert"), lua("LV.Artisan")))
 ok("crafting trainers: levels 10, 20, 35", lua("LC.Journeyman") == 10 and lua("LC.Expert") == 20 and lua("LC.Artisan") == 35,
    (lua("LC.Journeyman"), lua("LC.Expert"), lua("LC.Artisan")))
+
+# every step of a path gives points where it starts (no grey recipe proposed)
+run("""BAD = {}; for i = 1, #GF.DATA.PROF do local P = GF.ProfPath(i, 1, 300, { all = true })
+  for _, st in ipairs(P) do if st.kind == 'craft' and GF.ProfChance(GF.ProfRecipe(st.spell), st.from) <= 0 then BAD[#BAD + 1] = st.spell end end end""")
+ok("no path step starts on a grey recipe (all professions, 1-300)", lua("#BAD") == 0, lua("table.concat(BAD, ',')"))
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)
