@@ -1101,7 +1101,8 @@ BUILD.profs = function(p)
     if cols == 5 then cells[2], cells[3] = B:format(what), B:format(where) end
     for i = #cells + 1, cols do cells[i] = "" end
     return { cells = FitRow(cols == 5 and p.gt or p.pt, cells), tip = { ("Train %s at %d"):format(st.rank, st.at), GF.ProfTrainerText(st) .. ".",
-      ("You can learn it from skill %d and level %d. Until then your skill stops at %d."):format(st.need, st.level, st.at) } }
+      (st.level or 1) > 1 and ("You can learn it from skill %d and level %d. Until then your skill stops at %d."):format(st.need, st.level, st.at)
+        or ("You can learn it from skill %d, at any level. Until then your skill stops at %d."):format(st.need, st.at) } }
   end
 
   local function DrawFishing(skill, max)

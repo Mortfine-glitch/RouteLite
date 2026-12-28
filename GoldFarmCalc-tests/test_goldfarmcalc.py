@@ -1035,5 +1035,13 @@ ok("the farm window and calculator still only scale", lua("GF.WindowResizable('f
 run("GF.MenuToggle()")
 ok("version 1.10.1", lua("GF.Version()") in ("1.10.1", ""), lua("GF.Version()"))
 
+# trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
+run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
+run("LC = {}; for _, st in ipairs(GF.ProfPath(GF.ProfIndex('blacksmithing'), 1, 75)) do if st.kind == 'train' then LC[st.rank] = st.level end end")
+ok("gathering trainers: Expert at level 10, Artisan at 25, Journeyman any level", lua("LV.Journeyman") == 1 and lua("LV.Expert") == 10 and lua("LV.Artisan") == 25,
+   (lua("LV.Journeyman"), lua("LV.Expert"), lua("LV.Artisan")))
+ok("crafting trainers: levels 10, 20, 35", lua("LC.Journeyman") == 10 and lua("LC.Expert") == 20 and lua("LC.Artisan") == 35,
+   (lua("LC.Journeyman"), lua("LC.Expert"), lua("LC.Artisan")))
+
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

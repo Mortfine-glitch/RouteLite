@@ -14,10 +14,10 @@ local function D() return GF.DATA or {} end
 local function Readable(v) if GF.FarmReadable and not GF.FarmReadable(v) then return nil end; return v end
 local function GetItemInfo(...) local f = _G.GetItemInfo or (C_Item and C_Item.GetItemInfo); if f then return f(...) end end
 
-local RANKS = {   -- skill cap, the rank that lifts it, skill and level it needs
-  { cap = 75, rank = "Journeyman", at = 50, level = 10 },
-  { cap = 150, rank = "Expert", at = 125, level = 20 },
-  { cap = 225, rank = "Artisan", at = 200, level = 35 },
+local RANKS = {   -- skill cap, the rank that lifts it, skill and level it needs (glevel: Mining, Herbalism, Skinning)
+  { cap = 75, rank = "Journeyman", at = 50, level = 10, glevel = 1 },
+  { cap = 150, rank = "Expert", at = 125, level = 20, glevel = 10 },
+  { cap = 225, rank = "Artisan", at = 200, level = 35, glevel = 25 },
 }
 GF.PROF_RANKS = RANKS
 local CITY = { [1453] = "Stormwind", [1454] = "Orgrimmar", [1455] = "Ironforge", [1456] = "Thunder Bluff", [1457] = "Darnassus",

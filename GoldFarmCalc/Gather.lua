@@ -217,7 +217,7 @@ function GF.GatherPath(key, skill, maxRank)
     end
     local tr = trains[nxt]
     if tr then
-      out[#out + 1] = { kind = "train", at = tr.cap, rank = tr.rank, need = tr.at, level = tr.level, key = key }
+      out[#out + 1] = { kind = "train", at = tr.cap, rank = tr.rank, need = tr.at, level = tr.glevel or tr.level, key = key }
       last = nil
     end
     s = nxt
