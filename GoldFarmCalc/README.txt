@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.11.0
+Gold Farm & Calculator 1.12.0
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -132,6 +132,12 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   click it and the path goes there. What you gather yourself counts as free (Options, the gear, turns it off), so
   the path prefers recipes that use it; it is left out of the Auctionator list.
   The panel at the profession window has "To Auctionator": the same list, without opening the menu.
+  Pin who you need (1.12.0): click a blue row that names a place (the Expert book of Cooking, First Aid or
+  Fishing, an Artisan trainer or quest) or a recipe whose second line says "plans: vendor, zone". The world map opens
+  on that zone with a round pin (the book's own icon), the same pin shows on the minimap while you are in that zone
+  (on its rim in their direction until you are close), and the row carries a small pin. One NPC at a time, your
+  faction's. It comes off when you click the row again, talk to that NPC, learn the rank or recipe, or /gfc pin off.
+  /gfc pin opens the map on it. Places are from the classic data: not all checked on Forever yet.
   The path uses the trainer's recipes, patterns a vendor near you always has (marked "pattern") and every recipe you
   know: open your profession window once and the patterns you learned count too. Specialization recipes (Dragonscale,
   Armorsmith, Goblin...) and cooldowns (transmutes, Mooncloth) count only once you know them, or never.
@@ -149,7 +155,9 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   Fishing: the zones at your skill, how many fish get away there, what a catch is worth, the fish you catch most, and
   how many catches a point takes; Fishing routes opens the pool loops.
   At the profession window: "Cheapest skill-up" sits beside it, the recipes you know that still give a point, cheapest
-  a point first, with the chance. Select it picks the recipe in the game's window (craft with the game's own button).
+  a point first, with the chance. Per point is what one skill point costs you: the materials at their price (the
+  ones you gather too, since you could sell them), less what the item sells to a vendor, divided by the chance; a
+  green + means the craft pays. Point at a recipe for the sum. Select it picks the recipe in the game's window (craft with the game's own button).
   Options (on the page): that panel, a chat line when a step is done or a trainer is needed, and the step on the farm
   bar in place of the time. /gfc prof bench turns the panel on or off.
 
@@ -167,6 +175,12 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.11.1
+    Bench panel: Per point is what a skill point really costs. Bars you smelt and ore you mine count at their price
+    there (before, a copper each, so Bronze recipes showed 0c); the item's vendor price comes off; no more 5 % floor.
+    When vendoring the item pays more than the materials, Per point shows it in green with a +. Pointing at a recipe
+    shows the sum, (materials - sold to a vendor) / chance; pointing at Chance or Per point says what they mean.
+    The path to 300 still counts what you gather as free (Options), so it can pick another recipe: its last line says so.
   New in 1.11.0
     Profession guides, rebuilt (layout A from the mockups): a second line under every step says what one craft
     takes and what you have; recipes to learn say where (trainer, or plans with vendor and price); the list scrolls.

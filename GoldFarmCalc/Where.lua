@@ -242,6 +242,8 @@ local function PlayerXY(map)
   return x * 100, y * 100
 end
 
+GF.WherePlayerXY = PlayerXY
+
 -- the spawn to go to: the nearest one when you are in that zone, else the one with the most others around it
 function GF.WhereBestSpawn(mob, map)
   local pts = GF.WhereSpawns(mob, map)
