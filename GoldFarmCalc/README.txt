@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.11.1
+Gold Farm & Calculator 1.12.0
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -132,6 +132,12 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   click it and the path goes there. What you gather yourself counts as free (Options, the gear, turns it off), so
   the path prefers recipes that use it; it is left out of the Auctionator list.
   The panel at the profession window has "To Auctionator": the same list, without opening the menu.
+  Pin who you need (1.12.0): click a blue row that names a place (the Expert book of Cooking, First Aid or
+  Fishing, an Artisan trainer or quest) or a recipe whose second line says "plans: vendor, zone". The world map opens
+  on that zone with a round pin (the book's own icon), the same pin shows on the minimap while you are in that zone
+  (on its rim in their direction until you are close), and the row carries a small pin. One NPC at a time, your
+  faction's. It comes off when you click the row again, talk to that NPC, learn the rank or recipe, or /gfc pin off.
+  /gfc pin opens the map on it. Places are from the classic data: not all checked on Forever yet.
   The path uses the trainer's recipes, patterns a vendor near you always has (marked "pattern") and every recipe you
   know: open your profession window once and the patterns you learned count too. Specialization recipes (Dragonscale,
   Armorsmith, Goblin...) and cooldowns (transmutes, Mooncloth) count only once you know them, or never.

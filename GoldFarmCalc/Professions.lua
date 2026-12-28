@@ -653,6 +653,44 @@ function GF.ProfTrainerText(step)
   end
   return ("%s %s at any %s trainer"):format(step.rank, name, name)
 end
+-- 1.12.0 (Jacob: "pin vendor for those books on maps"): the NPC a trainer line names, as a map pin, or nil
+-- (Journeyman and Expert at "any trainer" have none). Friendly first, like the text.
+--   { name, map, x, y, item (the book), icon, what (a tooltip line), key, cap (gone once your max skill passes it) }
+local function Friendly(list)
+  local tag = Side and Side() or nil
+  for _, t in ipairs(list or {}) do if not tag or tostring(t[5]):find(tag) then return t end end
+  return list and list[1]
+end
+function GF.ProfTrainerNpc(step)
+  if not step then return nil end
+  local _, _, name, line = GF.ProfInfo(GF.ProfIndex(step.key))
+  name = (step.key == "smelting" and "Mining") or name or "Fishing"
+  local key = step.key == "smelting" and "mining" or step.key
+  local t, item, what, icon
+  if step.secondary and step.rank == "Expert" then
+    local b = D().EXPERTBOOK and D().EXPERTBOOK[step.key]
+    t = b and Friendly(b[2]); item = b and b[1]
+    what = item and ("Sells %s"):format(GF.ProfItemName(item))
+  elseif step.secondary and step.rank == "Artisan" then
+    local sec = SECONDARY[step.key]
+    t = sec and Friendly(sec.artisan)
+    what = ("Artisan %s: %s"):format(name, sec and sec.quest or "a quest"); icon = "Interface\\GossipFrame\\AvailableQuestIcon"
+  elseif step.rank == "Artisan" then
+    t = Friendly(D().ARTISAN and D().ARTISAN[line])
+    what = ("Teaches Artisan %s"):format(name); icon = "Interface\\GossipFrame\\TrainerGossipIcon"
+  end
+  if not (t and t[2] and t[3] and t[4]) then return nil end
+  return { name = t[1], map = t[2], x = t[3], y = t[4], item = item, icon = icon, what = what, key = key, cap = step.at,
+    from = name .. " path" }
+end
+-- the vendor of a recipe's plans (GF.ProfVendorPattern's row) as a map pin, or nil when the data has no place
+function GF.ProfPatternNpc(v, r)
+  if not (v and r and tonumber(v[4]) and v[4] ~= 0 and tonumber(v[5]) and tonumber(v[6])) then return nil end
+  local _, key, name = GF.ProfInfo(r.prof)
+  return { name = v[2], map = v[4], x = v[5], y = v[6], item = r.pattern, what = ("Sells %s"):format(GF.ProfItemName(r.pattern)),
+    key = key, spell = r.spell, from = (name or "Profession") .. " path" }
+end
+
 -- the same, short, in two parts for table cells: "Train Expert", "any trainer" / "Train Artisan", "Ironforge" /
 -- "Expert book", "Tanaris" / "Artisan quest", "Dustwallow Marsh"
 function GF.ProfTrainerShort(step)

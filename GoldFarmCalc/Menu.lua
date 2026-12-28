@@ -170,9 +170,9 @@ local function Table(parent, y, cols, width)
     -- a click on a row: t.onClick(data) when the page sets it
     row.btn = CreateFrame("Button", nil, parent)
     row.btn:SetPoint("TOPLEFT", -2, y - 16 - (r - 1) * 15 + 1); row.btn:SetSize(TW + 4, 15)
-    row.btn:SetScript("OnClick", function()
+    row.btn:SetScript("OnClick", function(self)
       local d = t.data and t.data[t:Base() + r]
-      if d and t.onClick then t.onClick(d) end
+      if d and t.onClick then t.onClick(d, self) end
     end)
     -- hover: t.onEnter(data, button) when the page sets it (a tooltip)
     row.btn:SetScript("OnEnter", function(self)
@@ -1112,17 +1112,34 @@ BUILD.profs = function(p)
     return GF.FarmMoney(c)
   end
 
+  -- 1.12.0: a row that names an NPC (d.npc) pins them on the map with a click; its tooltip says so
+  local function NpcTip(d)
+    if not (d.npc and GameTooltip) then return end
+    if GF.NpcPinIs(d.npc) then
+      GameTooltip:AddLine("Pinned on the world map and the minimap.", 0.25, 1, 0.25)
+      GameTooltip:AddLine("Click: take the pin off.", 0.6, 0.6, 0.6)
+    else
+      GameTooltip:AddLine(("Click: show %s on the map."):format(d.npc.name), 0.6, 0.6, 0.6)
+    end
+  end
   local function OnEnter(d, btn)
-    if d.spell then GF.ProfRecipeTip(btn, d.spell, d.at)
+    if d.spell then GF.ProfRecipeTip(btn, d.spell, d.at); NpcTip(d); if GameTooltip then GameTooltip:Show() end
     elseif d.tip and GameTooltip then
       GameTooltip:SetOwner(btn, "ANCHOR_RIGHT"); GameTooltip:SetText(d.tip[1], 1, 0.82, 0)
       for k = 2, #d.tip do GameTooltip:AddLine(d.tip[k], 1, 1, 1, true) end
+      NpcTip(d)
       GameTooltip:Show()
     end
   end
-  local function OnClick(d)
-    if d.pick then p.sel = d.pick; p.Draw()
+  local function OnClick(d, btn)
+    if d.npc then GF.NpcPinToggle(d.npc); p.Draw(); if btn and GameTooltip and GameTooltip.IsOwned and GameTooltip:IsOwned(btn) then OnEnter(d, btn) end
+    elseif d.pick then p.sel = d.pick; p.Draw()
     elseif d.step then p.pick = d.step; p.Draw() end
+  end
+  -- the small pin at the end of the row's cell while that NPC is pinned
+  local function PinMark(r, col)
+    if r.npc and GF.NpcPinIs(r.npc) and r.cells[col] then r.cells[col] = r.cells[col] .. " " .. GF.NpcPinMark(r.npc) end
+    return r
   end
   for _, t in ipairs({ p.pt, p.ft, p.gt, p.st }) do t.onEnter = OnEnter; t.onClick = OnClick end
 
@@ -1133,9 +1150,11 @@ BUILD.profs = function(p)
     local cells = { B:format(st.at), B:format(what .. " · " .. where) }
     if cols == 5 then cells[2], cells[3] = B:format(what), B:format(where) end
     for i = #cells + 1, cols do cells[i] = "" end
-    return { cells = FitRow(cols == 5 and p.gt or p.pt, cells), tip = { ("Train %s at %d"):format(st.rank, st.at), GF.ProfTrainerText(st) .. ".",
+    local npc = GF.ProfTrainerNpc(st)
+    if npc and GF.NpcPinIs(npc) then local c = cols == 5 and 3 or 2; local t = cols == 5 and p.gt or p.pt; cells[c] = Fit(cells[c], t.cols[c][3] - 18) end
+    return PinMark({ npc = npc, cells = FitRow(cols == 5 and p.gt or p.pt, cells), tip = { ("Train %s at %d"):format(st.rank, st.at), GF.ProfTrainerText(st) .. ".",
       (st.level or 1) > 1 and ("You can learn it from skill %d and level %d. Until then your skill stops at %d."):format(st.need, st.level, st.at)
-        or ("You can learn it from skill %d, at any level. Until then your skill stops at %d."):format(st.need, st.at) } }
+        or ("You can learn it from skill %d, at any level. Until then your skill stops at %d."):format(st.need, st.at) } }, cols == 5 and 3 or 2)
   end
 
   local function DrawFishing(skill, max)
@@ -1145,7 +1164,7 @@ BUILD.profs = function(p)
       local r = TrainRow(st, 4)
       local what, where = GF.ProfTrainerShort(st)
       r.cells = FitRow(p.ft, { "|cff40c0ff" .. what .. "|r", "", "", "|cff40c0ff" .. where .. "|r" })
-      data[#data + 1] = r
+      data[#data + 1] = PinMark(r, 1)
     end
     for _, z in ipairs(GF.FishZones(skill)) do
       local lost = z.catch >= 1 and "|cff40ff40none|r" or ("|cffff9933%d%%|r"):format(math.floor((1 - z.catch) * 100 + 0.5))
@@ -1235,7 +1254,8 @@ BUILD.profs = function(p)
           if Wd(after) > nameW / 2 then after = "" end
           nm = Fit(nm, nameW - Wd(after) - 4) .. after
         end
-        data[#data + 1] = { spell = s.spell, at = math.max(skill, s.from), lit = lit, cells = FitRow(p.pt, {
+        local npc = v and not done and GF.ProfPatternNpc(v, r) or nil
+        data[#data + 1] = { spell = s.spell, npc = npc, at = math.max(skill, s.from), lit = lit, cells = FitRow(p.pt, {
           (done and "|cff6f6f6f" or lit and "|cffffd100" or "") .. ("%d-%d"):format(s.from, s.to) .. "|r",
           done and ("|cff6f6f6f" .. nm .. "|r") or nm,
           done and "|cff6f6f6fdone|r" or (lit and ("%d more"):format(math.ceil(left - 0.001)) or ("~%d"):format(math.ceil(s.crafts - 0.001))),
@@ -1247,13 +1267,13 @@ BUILD.profs = function(p)
           local id, need, have = MainReagent(r, left)
           local extra = ""
           local own = id and GF.ProfOwnSource(id)
-          if v then extra = " · plans: " .. PlansText(v)
+          if v then extra = " · plans: " .. PlansText(v) .. (npc and GF.NpcPinIs(npc) and (" " .. GF.NpcPinMark(npc)) or "")
           elseif own then extra = " · |cffffd100" .. (GF.PROF_OWN_TEXT[own] or "") .. "|r" end
           local status = ""
           if id then status = (have >= need and "|cff40ff40%d/%d|r" or "|cffc0c0c0%d/%d|r"):format(have, need) end
           if extra ~= "" and Wd(extra) > nameW * 0.6 then extra = "" end
           local each = Fit(Reagents(r) .. " each", nameW - Wd("   ") - Wd(extra) - 4)
-          data[#data + 1] = { spell = s.spell, at = math.max(skill, s.from), lit = lit, sub = true, cells = FitRow(p.pt, {
+          data[#data + 1] = { spell = s.spell, npc = npc, at = math.max(skill, s.from), lit = lit, sub = true, cells = FitRow(p.pt, {
             "", "   |cff9d9d9d" .. each .. "|r" .. extra, status, "" }) }
         end
       end
@@ -1644,6 +1664,7 @@ end
 function GF.MenuFrame() return menu end
 function GF.MenuPage() return current end
 function GF.MenuPageFrame(key) return pages[key] end
+function GF.MenuRefresh() if menu and menu:IsShown() and menu.Refresh then menu.Refresh() end end
 
 function GF.MenuToggle(key)
   if not menu then Build() end

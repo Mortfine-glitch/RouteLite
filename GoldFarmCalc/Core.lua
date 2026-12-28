@@ -12,6 +12,7 @@
 --   /gfc route [stop|skip|skill mining|herbalism N]   herb and ore loops (menu page)
 --   /gfc mail [add Name|remove Name|list|on|off]       favourite names beside the mailbox
 --   /gfc prof [tailoring|fishing|...|bench]           profession guides (menu page); bench: the panel at the profession window
+--   /gfc pin [off]             the NPC pinned from the Professions path (book vendor, trainer): map, or off
 local _, GF = ...
 
 local function Help()
@@ -27,6 +28,7 @@ local function Help()
   print("  /gfc route  herb and ore loops   /gfc route stop | skip | skill mining|herbalism N")
   print("  /gfc prof [tailoring|mining|skinning...]  profession guides   /gfc prof skills  which ones were found")
   print("  /gfc prof bench  cheapest skill-up at the bench on/off")
+  print("  /gfc pin  the NPC pinned from the Professions path, on the map   /gfc pin off  take it off")
   print("  /gfc mail add Name | remove Name | list | on | off  favourites beside the mailbox")
   print("  /gfc skin " .. table.concat(GF.SKINS, "|") .. "   /gfc size farm|calc 60-160 | reset")
 end
@@ -65,6 +67,7 @@ function GF.Command(msg)
   elseif cmd == "route" or cmd == "routes" then GF.RouteCommand(rest)
   elseif cmd == "mail" or cmd == "mailbox" then GF.MailCommand(rest)
   elseif cmd == "prof" or cmd == "profs" or cmd == "profession" or cmd == "professions" then GF.ProfCommand(rest)
+  elseif cmd == "pin" or cmd == "pins" then GF.NpcPinCommand(rest)
   elseif cmd == "where" or cmd == "find" then
     if rest:lower() == "clear" then GF.WhereClear(); GF.Print("Where to farm: pins off."); return end
     if rest:lower() == "debug" then GF.WhereDebug(); return end
