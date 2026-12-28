@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.10.4
+Gold Farm & Calculator 1.11.0
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -115,17 +115,24 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   Your professions are the tabs, with your skill; All... shows every profession (one you don't have: from skill 1).
   Your skills are read even under a closed header of the Skills tab, and the skill a profession window shows is
   kept. /gfc prof skills says which ones were found.
-    Path       each step: the skill range, what to make, how many (crafts with a skill-up chance counted) and the cost.
-               Your step is lit, done steps are grey. Blue lines say what to train and where (Artisan: the trainer
+    Path       each step: the skill range, what to make, how many (crafts with a skill-up chance counted) and the cost,
+               and under it a grey line: what one craft takes and how much of its main reagent you have (41/42).
+               A recipe you still have to learn says "learn at a trainer" or "plans" with the vendor and price.
+               The list scrolls with the mouse wheel. Your step is lit, done steps are grey. Blue lines say what to train and where (Artisan: the trainer
                near you; Cooking, First Aid and Fishing: the Expert book and the Artisan quest).
                Hover a step: the recipe's colours (orange yellow green grey), its reagents with prices, what the result
                sells back for, and where the recipe comes from.
-    Shopping   what the next 3 steps take, less what is in your bags and bank: need, have, what it costs to buy
-               (V a vendor, ~ a guess when Auctionator has no price). Click a reagent: Where to farm opens on it, and
+    Materials  what the path takes for the range you pick (this step, to your next trainer, or to 300), less what
+               is in your bags and bank: need, have, how to get it (vendor, auction house, or you mine/smelt/pick/
+               skin it) and what it costs (~ a guess when Auctionator has no price). Click a reagent: Where to farm opens on it, and
                "Farm N" starts a targeted farm for what you still need.
     Send to Auctionator   the missing reagents as an Auctionator shopping list "Gold Farm: Tailoring 142" (exact
                names, how many; vendor reagents left out). Search it in Auctionator's Shopping tab. Without
                Auctionator the list goes to chat.
+  The skill bar is the road to 300: blue marks are trainers, orange ones plans to buy, gold is you. Hover a mark,
+  click it and the path goes there. What you gather yourself counts as free (Options, the gear, turns it off), so
+  the path prefers recipes that use it; it is left out of the Auctionator list.
+  The panel at the profession window has "To Auctionator": the same list, without opening the menu.
   The path uses the trainer's recipes, patterns a vendor near you always has (marked "pattern") and every recipe you
   know: open your profession window once and the patterns you learned count too. Specialization recipes (Dragonscale,
   Armorsmith, Goblin...) and cooldowns (transmutes, Mooncloth) count only once you know them, or never.
@@ -161,6 +168,12 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.11.0
+    Profession guides, rebuilt (layout A from the mockups): a second line under every step says what one craft
+    takes and what you have; recipes to learn say where (trainer, or plans with vendor and price); the list scrolls.
+    Shopping became Materials: pick the range (this step, to the next trainer, to 300); each material says how to
+    get it. What you mine, smelt, pick or skin yourself counts as free (Options). The skill bar shows the trainers
+    and plans on the road to 300. "To Auctionator" on the panel next to the profession window.
   New in 1.10.4
     A click anywhere on a Gold Farm window (its buttons and lists too) brings it in front of the others.
   New in 1.10.3

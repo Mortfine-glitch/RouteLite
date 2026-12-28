@@ -800,7 +800,7 @@ ok("   status: Tailoring 142 / 150, Expert next", "142 / 150" in st and "Expert"
 ok("   the path's lit row is your step", lua("(function() local t = %s.t; for r = 1, 12 do local d = t.data[(t.page - 1) * 12 + r]; if d and d.lit then return d.cells[1] end end end)()" % pp) is not None)
 ok("   the table says how much to 300", "To 300: about" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
 run(pp + ".viewShop._s.OnClick(" + pp + ".viewShop)")
-ok("Shopping view: reagents with need, have, buy", lua("GF.ProfOpt().view") == "shop" and lua(pp + ".t.data[1] ~= nil") == True and "To buy: about" in clean(lua(pp + ".t.foot:GetText()")))
+ok("Materials view: reagents with need, have, get it, cost", lua("GF.ProfOpt().view") == "mat" and lua(pp + ".t.data[1] ~= nil") == True and "To buy to 150: about" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
 ok("   Send to Auctionator button", clean(lua(pp + ".b1:GetText()")) == "Send to Auctionator")
 run(pp + ".viewPath._s.OnClick(" + pp + ".viewPath)")
 run(pp + ".tabs[3]._s.OnClick(" + pp + ".tabs[3])")
@@ -1042,7 +1042,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.10.4", lua("GF.Version()") in ("1.10.4", ""), lua("GF.Version()"))
+ok("version 1.11.0", lua("GF.Version()") in ("1.11.0", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
@@ -1056,6 +1056,40 @@ ok("crafting trainers: levels 10, 20, 35", lua("LC.Journeyman") == 10 and lua("L
 run("""BAD = {}; for i = 1, #GF.DATA.PROF do local P = GF.ProfPath(i, 1, 300, { all = true })
   for _, st in ipairs(P) do if st.kind == 'craft' and GF.ProfChance(GF.ProfRecipe(st.spell), st.from) <= 0 then BAD[#BAD + 1] = st.spell end end end""")
 ok("no path step starts on a grey recipe (all professions, 1-300)", lua("#BAD") == 0, lua("table.concat(BAD, ',')"))
+
+print("\n=== 1.11.0 PROFESSION GUIDES ===")
+run("TI = GF.ProfIndex('tailoring')")
+ok("Materials ranges: this step, to the next trainer (150 from 142), to 300", lua("(GF.ProfMatRange(142, 'step'))") is None and lua("(GF.ProfMatRange(142, 'next'))") == 150
+   and lua("(GF.ProfMatRange(142, '300'))") == 300 and lua("(GF.ProfMatRange(240, 'next'))") == 300)
+run("_, MT150 = GF.ProfMaterials(TI, 142, 150, 'next'); _, MT300 = GF.ProfMaterials(TI, 142, 300, '300'); _, MTS = GF.ProfMaterials(TI, 142, 150, 'step')")
+ok("   to 300 costs at least what to 150 does, and that at least this step", lua("MT300 >= MT150 and MT150 >= MTS") == True, (lua("MTS"), lua("MT150"), lua("MT300")))
+run("SAVESK = GF.ProfSkills; GF.ProfSkills = function() return { mining = { 120, 150 }, blacksmithing = { 100, 150 } } end; GF.ProfOwnClear()")
+ok("you mine: Copper Ore is yours, Copper Bar you smelt, Bronze Bar too", lua("GF.ProfOwnSource(2770)") == "mine" and lua("GF.ProfOwnSource(2840)") == "smelt" and lua("GF.ProfOwnSource(2841)") == "smelt",
+   (lua("GF.ProfOwnSource(2770)"), lua("GF.ProfOwnSource(2840)"), lua("GF.ProfOwnSource(2841)")))
+ok("   a herb is not (no Herbalism)", lua("GF.ProfOwnSource(2447)") is None)
+ok("   what you gather counts as free (a copper)", lua("select(2, GF.ProfBuyPrice(2840))") == "own" and lua("(GF.ProfBuyPrice(2840))") == 1)
+run("LISTS = {}; Auctionator = Auctionator or { API = { v1 = {} } }; Auctionator.API.v1.ConvertToSearchString = Auctionator.API.v1.ConvertToSearchString or function(c, t) return t.searchString end; Auctionator.API.v1.CreateShoppingList = function(c, n, items) LISTS[n] = items end")
+run("GF.ProfToAuctionator({ { id = 2840, missing = 20, src = 'own', each = 1 }, { id = 2589, missing = 5, src = 'ah', each = 100 } }, 'T')")
+ok("   left out of the Auctionator list", lua("LISTS.T and #LISTS.T") == 1)
+run("GF.ProfOpt().ownFree = false; GF.ProfCacheClear()")
+ok("   Options off: priced again", lua("select(2, GF.ProfBuyPrice(2840))") != "own")
+run("GF.ProfOpt().ownFree = true; GF.ProfSkills = SAVESK; GF.ProfOwnClear()")
+
+# the page: layout A
+run("GF.ProfOpt().sel = 'tailoring'; GF.ProfOpt().selOther = true; GF.ProfOpt().view = 'path'; GF.MenuToggle('profs'); GF.MenuPageFrame('profs').Refresh()")
+pp = "GF.MenuPageFrame('profs')"
+ok("path: a second line under the steps to come, with what one craft takes", lua("(function() for _, d in ipairs(%s.pt.data) do if d.sub and d.cells[2]:find('each') then return true end end end)()" % pp) == True)
+ok("   done steps have none", lua("(function() local prev; for _, d in ipairs(%s.pt.data) do if d.sub and prev and prev.cells[3]:find('done') then return false end; prev = d end; return true end)()" % pp) == True)
+ok("   the list scrolls (mouse wheel) instead of pages", lua(pp + ".pt.scroll") == True and lua(pp + ".pt.prev:IsShown()") == False)
+run("T0 = %s.pt.top; %s.pt.rows[1].btn._s.OnMouseWheel(%s.pt.rows[1].btn, -1)" % (pp, pp, pp))
+ok("   a wheel turn moves it 3 lines", lua("#%s.pt.data > 12" % pp) != True or lua(pp + ".pt.top") in (lua("T0") + 3, lua("math.max(0, #%s.pt.data - 12)" % pp)), (lua("T0"), lua(pp + ".pt.top")))
+ok("skill bar marks: trainers at 75, 150, 225", lua("(function() local n = 0; for _, m in ipairs(%s.marks) do if m:IsShown() and m.tip and m.tip[1]:find('at %%d') then n = n + 1 end end; return n end)()" % pp) >= 3)
+run(pp + ".view2._s.OnClick(" + pp + ".view2)")
+ok("Materials: the range tabs show, Get it says where", lua(pp + ".range[1]:IsShown()") == True and clean(lua(pp + ".st.head[4]:GetText()")) == "Get it")
+run(pp + ".range[3]._s.OnClick(" + pp + ".range[3])")
+ok("   To 300 picked: the total says so", lua("GF.ProfOpt().matRange") == "300" and "to 300" in clean(lua(pp + ".t.foot:GetText()")), clean(lua(pp + ".t.foot:GetText()")))
+run("GF.ProfOpt().matRange = 'next'; GF.ProfOpt().view = 'path'")
+ok("bench panel: To Auctionator button", lua("GoldFarmCalcBench and GoldFarmCalcBench.ahBtn ~= nil") == True and lua("type(GF.BenchToAuctionator)") == "function")
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

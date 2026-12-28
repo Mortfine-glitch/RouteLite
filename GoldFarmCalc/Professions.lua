@@ -44,6 +44,9 @@ local function Opt()
   if o.bench == nil then o.bench = true end             -- the cheapest skill-up beside the profession window
   if o.chat == nil then o.chat = true end               -- a chat line when a step is done or a trainer is needed
   o.view = o.view or "path"
+  if o.view == "shop" then o.view = "mat" end              -- 1.11.0: Shopping became Materials
+  if o.ownFree == nil then o.ownFree = true end           -- what you gather yourself counts as free
+  o.matRange = o.matRange or "next"                       -- Materials for: "step" | "next" (trainer) | "300"
   return o
 end
 GF.ProfOpt = Opt
@@ -284,12 +287,63 @@ function GF.ProfChance(r, skill)
 end
 GF.PROF_COL = { orange = "ff8040", yellow = "ffff00", green = "40c040", grey = "808080" }
 
+-- ===== What you gather yourself =====
+-- [item] = "mine" | "herb" | "skin" | "smelt": every item a node, a skinned beast or a smelting recipe (from those
+-- and vendor reagents only) gives. Built once.
+local ownMap
+local function OwnMap()
+  if ownMap then return ownMap end
+  ownMap = {}
+  for _, t in ipairs(D().NODETYPE or {}) do
+    local how = t[2] == "m" and "mine" or t[2] == "h" and "herb" or nil
+    if how then
+      if t[4] then ownMap[t[4]] = ownMap[t[4]] or how end
+      for id in tostring(t[6] or ""):gmatch("(%d+):") do id = tonumber(id); ownMap[id] = ownMap[id] or how end
+    end
+  end
+  if GF.SkinRows then
+    for item in pairs(D().DROP or {}) do
+      for _, e in ipairs((GF.WhereDrops and GF.WhereDrops(item)) or {}) do
+        if e.skin then ownMap[item] = ownMap[item] or "skin"; break end
+      end
+    end
+  end
+  local smelt = GF.ProfIndex and GF.ProfIndex("smelting")
+  for _ = 1, 3 do                  -- bars from bars (Bronze from Copper and Tin)
+    for sp, d in pairs(D().RECIPE or {}) do
+      if d[1] == smelt and d[2] and d[2] ~= 0 and not ownMap[d[2]] then
+        local all, any = true, false
+        for id in tostring(d[7]):gmatch("(%d+):") do
+          id = tonumber(id)
+          local it = D().RITEM and D().RITEM[id]
+          if ownMap[id] == "mine" or ownMap[id] == "smelt" then any = true
+          elseif not (it and it[2] > 0) then all = false end
+        end
+        if all and any then ownMap[d[2]] = "smelt" end
+      end
+    end
+  end
+  return ownMap
+end
+local OWN_PROF = { mine = "mining", smelt = "mining", herb = "herbalism", skin = "skinning" }
+-- how you get an item yourself, when one of your professions gathers it: "mine" | "herb" | "skin" | "smelt" | nil
+function GF.ProfOwnSource(id)
+  local how = OwnMap()[tonumber(id) or 0]
+  if not how then return nil end
+  local skills = GF.ProfSkills and GF.ProfSkills() or {}
+  if skills[OWN_PROF[how]] then return how end
+end
+GF.PROF_OWN_TEXT = { mine = "you mine it", smelt = "you smelt it", herb = "you pick it", skin = "you skin it" }
+function GF.ProfOwnClear() ownMap = nil; GF.ProfCacheClear() end
+
 -- ===== Prices =====
 -- what one costs to get: a vendor that never runs out, else Auctionator, else a guess (3 x what a vendor pays)
 -- copper, and "vendor" | "ah" | "guess" | nil
-function GF.ProfBuyPrice(id)
+function GF.ProfBuyPrice(id, real)
   local d = D().RITEM and D().RITEM[id]
   if d and d[2] > 0 then return d[2], "vendor" end
+  -- what you gather yourself: next to free (a copper, so the path still prefers fewer of them and a better chance)
+  if not real and Opt().ownFree and GF.ProfOwnSource(id) then return 1, "own" end
   if GF.AuctionPrice then
     local ok, ah = pcall(GF.AuctionPrice, nil, id, GF.ProfItemName(id))
     if ok and type(ah) == "number" then return ah, "ah" end
@@ -364,7 +418,7 @@ function GF.ProfCacheClear() pathCache = {}; nameIndex = {} end
 local function Now() return (GetTime and GetTime()) or (time and time()) or 0 end
 function GF.ProfPath(idx, from, maxRank, opts)
   opts = opts or {}
-  local ck = table.concat({ tostring(idx), tostring(from), tostring(maxRank), opts.all and "a" or "" }, ":")
+  local ck = table.concat({ tostring(idx), tostring(from), tostring(maxRank), opts.all and "a" or "", Opt().ownFree and "o" or "" }, ":")
   if Now() - pathAt > 30 then pathCache = {}; pathAt = Now() end
   if pathCache[ck] then return pathCache[ck] end
   local res = GF.ProfPathBuild(idx, from, maxRank, opts)
@@ -469,19 +523,21 @@ local function Count(id)
   local ok, n = pcall(GetItemCount, id, true)
   return ok and tonumber(Readable(n)) or 0
 end
+function GF.ProfHave(id) return Count(id) end
 -- the reagents of the next steps from the skill: { id, need, have, missing, each, src, total }, total copper
-function GF.ProfShopping(path, skill, steps)
+function GF.ProfShopping(path, skill, steps, toSkill)
   steps = steps or SHOP_STEPS
+  toSkill = toSkill or 300
   local need, order = {}, {}
   local i, n = GF.ProfStepAt(path, skill) or 1, 0
-  while path[i] and n < steps do
+  while path[i] and n < steps and (path[i].from or path[i].at or 0) < toSkill do
     local s = path[i]
     if s.kind == "craft" then
       n = n + 1
       local r = GF.ProfRecipe(s.spell)
       local from = math.max(s.from, skill)
       local crafts = 0
-      for x = from, s.to - 1 do crafts = crafts + 1 / GF.ProfChance(r, x) end
+      for x = from, math.min(s.to, toSkill) - 1 do crafts = crafts + 1 / GF.ProfChance(r, x) end
       crafts = math.ceil(crafts - 0.001)
       for _, rc in ipairs(r.reag) do
         if not need[rc[1]] then need[rc[1]] = 0; order[#order + 1] = rc[1] end
@@ -495,12 +551,30 @@ function GF.ProfShopping(path, skill, steps)
     local have = Count(id)
     local each, src = GF.ProfBuyPrice(id)
     local missing = math.max(0, need[id] - have)
-    local t = each and each * missing or 0
+    local t = (each and src ~= "own") and each * missing or 0
     total = total + t
     out[#out + 1] = { id = id, need = need[id], have = have, missing = missing, each = each, src = src, total = t }
   end
   table.sort(out, function(a, b) if (a.missing > 0) ~= (b.missing > 0) then return a.missing > 0 end; return a.total > b.total end)
   return out, total
+end
+
+-- 1.11.0 Materials: the range to buy for, "step" | "next" (to the next trainer) | "300", as a skill and a label
+function GF.ProfMatRange(skill, range)
+  range = range or Opt().matRange
+  if range == "step" then return nil, "this step" end
+  if range == "next" then
+    for _, rk in ipairs(RANKS) do if rk.cap > skill then return rk.cap, ("to %d"):format(rk.cap) end end
+  end
+  return 300, "to 300"
+end
+-- the materials of a profession from your skill: list, total to buy (copper), the range's label
+function GF.ProfMaterials(idx, skill, maxRank, range)
+  local path = GF.ProfPath(idx, skill, maxRank)
+  local to, label = GF.ProfMatRange(skill, range)
+  local list, total
+  if to then list, total = GF.ProfShopping(path, skill, 999, to) else list, total = GF.ProfShopping(path, skill, 1) end
+  return list, total, label, path
 end
 
 -- farm a reagent instead: the best place an hour (Where to farm), or nil
@@ -516,8 +590,8 @@ end
 function GF.ProfToAuctionator(list, title)
   local api = Auctionator and Auctionator.API and Auctionator.API.v1
   local items = {}
-  for _, e in ipairs(list) do if e.missing > 0 and e.src ~= "vendor" then items[#items + 1] = e end end
-  if #items == 0 then GF.Print("Nothing to buy at the auction house: you have it all (or a vendor sells it)."); return false end
+  for _, e in ipairs(list) do if e.missing > 0 and e.src ~= "vendor" and e.src ~= "own" then items[#items + 1] = e end end
+  if #items == 0 then GF.Print("Nothing to buy at the auction house: you have it all, a vendor sells it, or you gather it."); return false end
   if type(api) == "table" and type(api.CreateShoppingList) == "function" and type(api.ConvertToSearchString) == "function" then
     local searches = {}
     for _, e in ipairs(items) do
@@ -832,6 +906,12 @@ local function BenchBuild()
   bench.selBtn:SetSize(90, 18); bench.selBtn:SetPoint("BOTTOMLEFT", 6, 6); bench.selBtn:SetText("Select it")
   bench.selBtn:SetScript("OnClick", function() GF.BenchSelect() end)
   GF.AddTooltip(bench.selBtn, "Select it", "Picks the recipe in the game's profession window. Craft it with the game's own button.")
+  -- 1.11.0 (Jacob): the shopping list straight to Auctionator, from the profession window
+  bench.ahBtn = CreateFrame("Button", nil, bench, "UIPanelButtonTemplate")
+  bench.ahBtn:SetSize(112, 18); bench.ahBtn:SetPoint("BOTTOMLEFT", 100, 6); bench.ahBtn:SetText("To Auctionator")
+  bench.ahBtn:SetScript("OnClick", function() GF.BenchToAuctionator() end)
+  GF.AddTooltip(bench.ahBtn, "To Auctionator", "The materials you're missing for the path (bags and bank counted) as an Auctionator shopping list. "
+    .. "The range is the one picked in Menu > Professions > Materials. Vendor items and what you gather yourself are left out.")
   bench.close = CreateFrame("Button", nil, bench, "UIPanelButtonTemplate")
   bench.close:SetSize(18, 18); bench.close:SetPoint("TOPRIGHT", -4, -4); bench.close:SetText("x")
   bench.close:SetScript("OnClick", function() bench.dismissed = true; bench:Hide() end)
@@ -840,6 +920,15 @@ local function BenchBuild()
   bench:Hide()
 end
 function GF.BenchFrame() return bench end
+function GF.BenchToAuctionator()
+  local sc = bench and bench.scan
+  if not sc then GF.Print("Open your profession window first."); return false end
+  local _, _, name = GF.ProfInfo(sc.idx)
+  if sc.key == "smelting" then name = "Mining" end
+  local s = (GF.ProfSkills() or {})[sc.key == "smelting" and "mining" or sc.key]
+  local list, _, lab = GF.ProfMaterials(sc.idx, sc.skill, s and s[2] or 300)
+  return GF.ProfToAuctionator(list, ("Gold Farm: %s %d %s"):format(name or "?", sc.skill, lab))
+end
 
 -- the rows from the list already read (cheap: also run while the panel is being resized)
 BenchFill = function()
@@ -968,7 +1057,8 @@ function GF.ProfRecipeTip(owner, sp, skill)
   for _, rc in ipairs(r.reag) do
     local p, src = GF.ProfBuyPrice(rc[1])
     GameTooltip:AddDoubleLine(("%d %s"):format(rc[2], GF.ProfItemName(rc[1])),
-      p and (GF.FarmMoney(p * rc[2]) .. (src == "vendor" and " |cff9d9d9dvendor|r" or src == "guess" and " |cff9d9d9d~|r" or "")) or "|cff9d9d9dno price|r", 0.9, 0.9, 0.9, 1, 1, 1)
+      src == "own" and ("|cffffd100" .. (GF.PROF_OWN_TEXT[GF.ProfOwnSource(rc[1])] or "you gather it") .. "|r")
+      or p and (GF.FarmMoney(p * rc[2]) .. (src == "vendor" and " |cff9d9d9dvendor|r" or src == "guess" and " |cff9d9d9d~|r" or "")) or "|cff9d9d9dno price|r", 0.9, 0.9, 0.9, 1, 1, 1)
   end
   GameTooltip:AddDoubleLine("One craft", GF.FarmMoney(cost), 1, 1, 1, 1, 1, 1)
   if back > 0 then GameTooltip:AddDoubleLine("Sells back to a vendor", GF.FarmMoney(back), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6) end
