@@ -1059,7 +1059,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.11.0", lua("GF.Version()") in ("1.11.0", ""), lua("GF.Version()"))
+ok("version 1.11.1", lua("GF.Version()") in ("1.11.1", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
@@ -1090,7 +1090,26 @@ run("GF.ProfToAuctionator({ { id = 2840, missing = 20, src = 'own', each = 1 }, 
 ok("   left out of the Auctionator list", lua("LISTS.T and #LISTS.T") == 1)
 run("GF.ProfOpt().ownFree = false; GF.ProfCacheClear()")
 ok("   Options off: priced again", lua("select(2, GF.ProfBuyPrice(2840))") != "own")
-run("GF.ProfOpt().ownFree = true; GF.ProfSkills = SAVESK; GF.ProfOwnClear()")
+run("GF.ProfOpt().ownFree = true; GF.ProfOwnClear()")
+
+# 1.11.1: the bench's Per point (Jacob: Bronze recipes showed 0c). Bronze Bar 2s 50c, Silver Bar 3s, Coarse Grinding Stone 4s
+run("SAVEAP = GF.AuctionPrice; APR = { [2841] = 250, [2842] = 300, [3478] = 400 }; GF.AuctionPrice = function(_, id) return APR[id] end")
+run("SBG = GF.ProfRecipe(3333); RBL = GF.ProfRecipe(2668)")
+ok("Per point: the old count made own bars 1c, so Silvered Bronze Gauntlets came out under 1s", lua("(select(3, GF.ProfCraftCost(SBG)))") < 100, lua("(select(3, GF.ProfCraftCost(SBG)))"))
+ok("   now: (8 x 2s 50c + 3s + 2 x 4s - 9s 65c sold) / 100% = 21s 35c", lua("(GF.ProfPointCost(SBG, 1))") == 2135, lua("(GF.ProfPointCost(SBG, 1))"))
+ok("   a 50% chance doubles it: Rough Bronze Leggings (15s - 9s 62c) / 50% = 10s 76c", lua("(GF.ProfPointCost(RBL, 0.5))") == 1076, lua("(GF.ProfPointCost(RBL, 0.5))"))
+run("""BSCAN = { skill = 135, list = { { spell = 3333, name = 'Silvered Bronze Gauntlets', index = 1, color = 'orange' },
+  { spell = 2668, name = 'Rough Bronze Leggings', index = 2, color = 'green' } } }; BL = GF.ProfBench(BSCAN)""")
+ok("   the bench ranks by it: Leggings first, Gauntlets second", lua("BL[1].spell") == 2668 and lua("BL[2].spell") == 3333 and clean(lua("GF.BenchPointText(BL[2])")) == "21s 35c",
+   (lua("BL[1].spell"), clean(lua("GF.BenchPointText(BL[2])"))))
+run("GF.ProfRecipeTip(UIParent, 3333, 135, BL[2])")
+ok("   its tooltip shows the sum", any("(31s - 9s 65c) / 100% = 21s 35c" in clean(str(t)) for t in lua("TIPS").values()), [clean(str(t)) for t in lua("TIPS").values()])
+ok("   and own bars at their price, with who makes them", any("you smelt it" in clean(str(t)) and "20s" in clean(str(t)) for t in lua("TIPS").values()))
+run("APR[2841] = 100; BL = GF.ProfBench(BSCAN)")
+ok("   when vendoring the item pays more: green + (Leggings 6s - 9s 62c)", clean(lua("GF.BenchPointText(BL[1])")) == "+7s 24c" and "40c040" in lua("GF.BenchPointText(BL[1])"), clean(lua("GF.BenchPointText(BL[1])")))
+run("GF.AuctionPrice = SAVEAP")
+ok("   the Per point header explains itself", lua("GoldFarmCalcBench.tipPp ~= nil and GoldFarmCalcBench.tipPp._s.OnEnter ~= nil") == True)
+run("GF.ProfSkills = SAVESK; GF.ProfOwnClear()")
 
 # the page: layout A
 run("GF.ProfOpt().sel = 'tailoring'; GF.ProfOpt().selOther = true; GF.ProfOpt().view = 'path'; GF.MenuToggle('profs'); GF.MenuPageFrame('profs').Refresh()")

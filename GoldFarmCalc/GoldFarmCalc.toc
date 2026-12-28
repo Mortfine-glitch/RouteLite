@@ -2,7 +2,7 @@
 ## Title: Gold Farm & Calculator
 ## Notes: RouteLite's Farm and gold window (gold per hour, loot, instance lockouts) with Auctionator prices, where to farm any item (spawn pins on the map and minimap), price charts of everything Auctionator priced, its calculator, favourite names at the mailbox, and profession guides (the cheapest path to 300, shopping lists, the cheapest skill-up at the bench, where to mine, pick herbs and skin at your skill).
 ## Author: Mortfine
-## Version: 1.11.0
+## Version: 1.11.1
 ## OptionalDeps: Auctionator
 ## SavedVariables: GoldFarmCalcHistory, GoldFarmCalcCharts, GoldFarmCalcMail
 ## SavedVariablesPerCharacter: GoldFarmCalcDB

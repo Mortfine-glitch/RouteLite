@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.11.0
+Gold Farm & Calculator 1.11.1
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -149,7 +149,9 @@ Professions (Menu > Professions, or /gfc prof tailoring)
   Fishing: the zones at your skill, how many fish get away there, what a catch is worth, the fish you catch most, and
   how many catches a point takes; Fishing routes opens the pool loops.
   At the profession window: "Cheapest skill-up" sits beside it, the recipes you know that still give a point, cheapest
-  a point first, with the chance. Select it picks the recipe in the game's window (craft with the game's own button).
+  a point first, with the chance. Per point is what one skill point costs you: the materials at their price (the
+  ones you gather too, since you could sell them), less what the item sells to a vendor, divided by the chance; a
+  green + means the craft pays. Point at a recipe for the sum. Select it picks the recipe in the game's window (craft with the game's own button).
   Options (on the page): that panel, a chat line when a step is done or a trainer is needed, and the step on the farm
   bar in place of the time. /gfc prof bench turns the panel on or off.
 
@@ -167,6 +169,12 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.11.1
+    Bench panel: Per point is what a skill point really costs. Bars you smelt and ore you mine count at their price
+    there (before, a copper each, so Bronze recipes showed 0c); the item's vendor price comes off; no more 5 % floor.
+    When vendoring the item pays more than the materials, Per point shows it in green with a +. Pointing at a recipe
+    shows the sum, (materials - sold to a vendor) / chance; pointing at Chance or Per point says what they mean.
+    The path to 300 still counts what you gather as free (Options), so it can pick another recipe: its last line says so.
   New in 1.11.0
     Profession guides, rebuilt (layout A from the mockups): a second line under every step says what one craft
     takes and what you have; recipes to learn say where (trainer, or plans with vendor and price); the list scrolls.

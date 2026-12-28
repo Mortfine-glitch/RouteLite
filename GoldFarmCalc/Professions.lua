@@ -363,11 +363,11 @@ local function SellPrice(id)
   return tonumber(Readable(s)) or 0
 end
 -- one craft: reagents cost, what the result sells back to a vendor, cost after that (never under 5 % of the
--- reagents), and how many reagents have no price at all
-function GF.ProfCraftCost(r)
+-- reagents), and how many reagents have no price at all. real: what you gather yourself at its price too
+function GF.ProfCraftCost(r, real)
   local cost, missing = 0, 0
   for _, rc in ipairs(r.reag) do
-    local p = GF.ProfBuyPrice(rc[1])
+    local p = GF.ProfBuyPrice(rc[1], real)
     if p then cost = cost + p * rc[2] else missing = missing + 1 end
   end
   local back = r.made and SellPrice(r.made) * (r.n or 1) or 0
@@ -823,6 +823,13 @@ function GF.ProfScan()
   return { idx = idx, key = key, skill = rank or 0, list = list, api = api }
 end
 
+-- what one point costs at the bench (1.11.1): every material at its price (what you gather too: you could sell it),
+-- less what the result sells to a vendor, divided by the chance. Under 0: the craft pays. Not floored, so recipes can
+-- be compared; the path keeps its own count (Menu > Professions > Options: what you gather counts as free).
+function GF.ProfPointCost(r, ch)
+  local cost, back, _, missing = GF.ProfCraftCost(r, true)
+  return (cost - back) / ch, cost, back, missing
+end
 -- the recipes you know at the bench, cheapest a point first: { spell, name, index, color, chance, perPoint, missing }
 function GF.ProfBench(scan)
   local out = {}
@@ -832,9 +839,9 @@ function GF.ProfBench(scan)
       local ch = (e.color == "orange") and 1 or GF.ProfChance(r, scan.skill)
       if e.color and e.color ~= "orange" and ch >= 1 then ch = 0.95 end
       if ch > 0 then
-        local _, _, net, missing = GF.ProfCraftCost(r)
+        local pp, cost, back, missing = GF.ProfPointCost(r, ch)
         out[#out + 1] = { spell = e.spell, name = e.name, index = e.index, color = e.color or GF.ProfColor(r, scan.skill),
-                          chance = ch, perPoint = net / ch, missing = missing, avail = e.avail }
+                          chance = ch, perPoint = pp, cost = cost, back = back, missing = missing, avail = e.avail }
       end
     end
   end
@@ -868,7 +875,7 @@ local function BenchLayout(w, h)
       b.ch = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.ch:SetWidth(36); b.ch:SetJustifyH("RIGHT")
       b.pp = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.pp:SetWidth(54); b.pp:SetJustifyH("RIGHT")
       b:SetScript("OnClick", function(self) if self.e then bench.sel = self.e.spell; GF.BenchRefresh() end end)
-      b:SetScript("OnEnter", function(self) if self.e and GF.ProfRecipeTip then GF.ProfRecipeTip(self, self.e.spell, bench.scan and bench.scan.skill) end end)
+      b:SetScript("OnEnter", function(self) if self.e and GF.ProfRecipeTip then GF.ProfRecipeTip(self, self.e.spell, bench.scan and bench.scan.skill, self.e) end end)
       b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
       bench.rows[i] = b
     end
@@ -898,6 +905,17 @@ local function BenchBuild()
   bench.head = Head(8, 140, "Recipe", "LEFT")
   bench.headCh = Head(144, 42, "Chance", "RIGHT")
   bench.headPp = Head(182, 60, "Per point", "RIGHT")
+  -- 1.11.1: what the columns mean, on the headers
+  local function HeadTip(fs, title, text)
+    local h = CreateFrame("Frame", nil, bench)
+    h:SetAllPoints(fs); h:EnableMouse(true)
+    GF.AddTooltip(h, title, text)
+    return h
+  end
+  bench.tipCh = HeadTip(bench.headCh, "Chance", "The chance that one craft gives a skill point. Orange: always.")
+  bench.tipPp = HeadTip(bench.headPp, "Per point", "What one skill point costs you: the materials at their price (Auctionator, or the "
+    .. "vendor's), the ones you gather too, less what the item sells to a vendor, divided by the chance. "
+    .. "|cff40c040+ green|r: selling the item to a vendor pays more than the materials. Point at a recipe for the sum.")
   bench.rows = {}
   bench.note = bench:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   bench.note:SetJustifyH("LEFT"); bench.note:SetWordWrap(false)
@@ -930,6 +948,12 @@ function GF.BenchToAuctionator()
   return GF.ProfToAuctionator(list, ("Gold Farm: %s %d %s"):format(name or "?", sc.skill, lab))
 end
 
+-- a row's Per point: ? without a price, green + when the craft pays
+function GF.BenchPointText(e)
+  if e.missing > 0 then return "|cff9d9d9d?|r" end
+  if e.perPoint < 0 then return "|cff40c040+|r" .. GF.FarmMoney(-e.perPoint) end
+  return GF.FarmMoney(e.perPoint)
+end
 -- the rows from the list already read (cheap: also run while the panel is being resized)
 BenchFill = function()
   local rows = bench.list or {}
@@ -939,7 +963,7 @@ BenchFill = function()
     if e then
       b.name:SetText(("|cff%s%s|r"):format(GF.PROF_COL[e.color] or "ffffff", GF.FarmShort and GF.FarmShort(e.name, 24 + BGROW) or e.name))
       b.ch:SetText(e.color == "orange" and "100%" or ("~%d%%"):format(math.floor(e.chance * 100 + 0.5)))
-      b.pp:SetText(e.missing > 0 and "|cff9d9d9d?|r" or GF.FarmMoney(e.perPoint))
+      b.pp:SetText(GF.BenchPointText(e))
       b.hl:SetShown(e.spell == bench.sel); b:Show()
     else b:Hide() end
   end
@@ -1045,7 +1069,7 @@ function GF.BenchSelect()
 end
 
 -- ===== A recipe's tooltip =====
-function GF.ProfRecipeTip(owner, sp, skill)
+function GF.ProfRecipeTip(owner, sp, skill, be)
   if not GameTooltip then return end
   local r = GF.ProfRecipe(sp)
   if not r then return end
@@ -1053,12 +1077,15 @@ function GF.ProfRecipeTip(owner, sp, skill)
   GameTooltip:AddLine(GF.ProfRecipeName(sp), 1, 0.82, 0)
   GameTooltip:AddLine(("|cffff8040%d|r  |cffffff00%d|r  |cff40c040%d|r  |cff808080%d|r%s"):format(r.orange, r.yellow, r.green, r.grey,
     r.est and "  |cff9d9d9d(about: a Forever recipe)|r" or ""))
-  local cost, back, net, missing = GF.ProfCraftCost(r)
+  -- from the bench (be = its row): every material at its price, what you gather too, and the sum of Per point
+  local cost, back, net, missing = GF.ProfCraftCost(r, be and true or nil)
   for _, rc in ipairs(r.reag) do
-    local p, src = GF.ProfBuyPrice(rc[1])
+    local p, src = GF.ProfBuyPrice(rc[1], be and true or nil)
+    local own = GF.ProfOwnSource(rc[1])
+    local ownText = own and Opt().ownFree and ("|cffffd100" .. (GF.PROF_OWN_TEXT[own] or "you gather it") .. "|r")
     GameTooltip:AddDoubleLine(("%d %s"):format(rc[2], GF.ProfItemName(rc[1])),
-      src == "own" and ("|cffffd100" .. (GF.PROF_OWN_TEXT[GF.ProfOwnSource(rc[1])] or "you gather it") .. "|r")
-      or p and (GF.FarmMoney(p * rc[2]) .. (src == "vendor" and " |cff9d9d9dvendor|r" or src == "guess" and " |cff9d9d9d~|r" or "")) or "|cff9d9d9dno price|r", 0.9, 0.9, 0.9, 1, 1, 1)
+      src == "own" and ownText
+      or p and ((ownText and be) and (ownText .. " ") or "") .. (GF.FarmMoney(p * rc[2]) .. (src == "vendor" and " |cff9d9d9dvendor|r" or src == "guess" and " |cff9d9d9d~|r" or "")) or "|cff9d9d9dno price|r", 0.9, 0.9, 0.9, 1, 1, 1)
   end
   GameTooltip:AddDoubleLine("One craft", GF.FarmMoney(cost), 1, 1, 1, 1, 1, 1)
   if back > 0 then GameTooltip:AddDoubleLine("Sells back to a vendor", GF.FarmMoney(back), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6) end
@@ -1066,7 +1093,12 @@ function GF.ProfRecipeTip(owner, sp, skill)
     local ah = GF.AuctionPrice and GF.AuctionPrice(nil, r.made, GF.ProfItemName(r.made))
     if ah then GameTooltip:AddDoubleLine("Auction price of the result", GF.FarmMoney(ah * (r.n or 1)), 0.6, 0.6, 0.6, 0.6, 0.6, 0.6) end
   end
-  if skill then
+  if be then
+    if be.missing == 0 then
+      GameTooltip:AddLine(("At %d: (%s - %s) / %d%% = %s a point"):format(skill or 0, GF.FarmMoney(be.cost), GF.FarmMoney(be.back),
+        math.floor(be.chance * 100 + 0.5), GF.BenchPointText(be)), 0.6, 1, 0.6)
+    end
+  elseif skill then
     local ch = GF.ProfChance(r, skill)
     if ch > 0 then GameTooltip:AddLine(("At %d: %d%% a point, %s a point"):format(skill, math.floor(ch * 100 + 0.5), GF.FarmMoney(net / ch)), 0.6, 1, 0.6) end
   end
