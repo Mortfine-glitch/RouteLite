@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.10.2
+Gold Farm & Calculator 1.10.3
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -161,6 +161,8 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.10.3
+    Resizing: the window's page follows while you drag its corner (more rows, wider names), not only once you let go.
   New in 1.10.2
     Professions: recipe colours are WoW Forever's own now. Forever moved where about 1,500 recipes turn yellow and
     grey (Bolt of Silk Cloth is grey at 120, not 145), so the path proposed recipes that gave no points. It no longer does.

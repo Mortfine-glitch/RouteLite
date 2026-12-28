@@ -348,6 +348,7 @@ end
 -- ===== Real sizes (1.10.0): windows whose page grows with them (menu, price charts, bench, mailbox) =====
 -- opts = { w, h (normal size, also the smallest), apply = function(w, h) lays the page out again,
 --          widthOnly = true when the window's height follows what is in it (the mailbox list),
+--          cheap = true when apply only moves what is there (laid out on every mouse move while dragging),
 --          keepAnchor = true when it hangs from its top-left corner on another window and must stay there }
 local sized = {}           -- key -> { frame, opts }
 
@@ -379,7 +380,7 @@ function GF.WindowSize(key, w0, h0)
 end
 
 -- set a window's size: clamped, saved, and its page laid out again
-function GF.SetWindowSize(key, w, h)
+function GF.SetWindowSize(key, w, h, laidOut)
   local e = sized[key]
   if not e then return false end
   local o = e.opts
@@ -390,7 +391,7 @@ function GF.SetWindowSize(key, w, h)
   if w == o.w and (o.widthOnly or h == o.h) then Sizes()[key] = nil              -- normal size: nothing kept
   else Sizes()[key] = { w, (not o.widthOnly) and h or nil } end
   e.frame:SetSize(w, h)
-  if o.apply then o.apply(w, h) end
+  if o.apply and not laidOut then o.apply(w, h) end
   return true
 end
 
@@ -468,8 +469,15 @@ function GF.AddResizeGrip(win, key, target, size)
         local w, h = GF.SizeFromDrag(dragging.w, dragging.h, cx - dragging.x, cy - dragging.y, dragging.s)
         w = math.max(o.w, math.min(mw, w)); h = math.max(o.h, math.min(mh, h))
         if o.widthOnly then h = dragging.h end
-        win:SetSize(w, h)                        -- the frame follows the mouse; the page is laid out on release
+        win:SetSize(w, h)
         dragging.nw, dragging.nh = w, h
+        -- 1.10.3: the page is laid out again while you drag (Jacob: it only changed once you let go). Panels that
+        -- reuse their rows do it at once; the menu and the charts, which build their page again, ten times a second
+        local now = (GetTime and GetTime()) or 0
+        if o.apply and (w ~= dragging.lw or h ~= dragging.lh) and (o.cheap or now - (dragging.lt or -1) >= 0.1) then
+          dragging.lw, dragging.lh, dragging.lt = w, h, now
+          o.apply(w, h)
+        end
         box:SetText(o.widthOnly and ("|cffffd100%d|r"):format(w) or ("|cffffd100%d x %d|r"):format(w, h)); box:Show()
       else
         local s = GF.ScaleFromDrag(dragging.start, dragging.width, cx - dragging.x)
@@ -482,7 +490,7 @@ function GF.AddResizeGrip(win, key, target, size)
     local d = dragging
     dragging = nil; self:SetScript("OnUpdate", nil); box:Hide()
     if d and d.real and d.nw then
-      GF.SetWindowSize(key, d.nw, d.nh)
+      GF.SetWindowSize(key, d.nw, d.nh, d.lw == d.nw and d.lh == d.nh)
       if win._gfSavePos then win._gfSavePos(win) end
     end
   end)

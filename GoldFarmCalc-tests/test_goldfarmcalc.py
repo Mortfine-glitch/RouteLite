@@ -1001,6 +1001,7 @@ run("CURSOR_X, CURSOR_Y = 600, 340; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFar
 ok("dragging the corner: the window follows the mouse", lua("GoldFarmCalcMenu:GetWidth()") == 680 and lua("GoldFarmCalcMenu:GetHeight()") == 444)
 ok("   the size shows while you drag", clean(lua("GoldFarmCalcMenu._gfGrip.sizeText:GetText()")) == "680 x 444" and lua("GoldFarmCalcMenu._gfGrip.sizeText:IsShown()") == True)
 run("GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip)")
+ok("   1.10.3: the page is laid out while you drag, not only on release", lua("select(3, GF.MenuSize())") == 16 and lua("(GF.MenuSize())") == 680)
 ok("   on release the page is laid out for it, the box goes", lua("select(3, GF.MenuSize())") == 16 and lua("GoldFarmCalcMenu._gfGrip.sizeText:IsShown()") == False)
 run("SHIFT = true; CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcMenu._gfGrip._s.OnMouseDown(GoldFarmCalcMenu._gfGrip)")
 run("CURSOR_X = 568; GoldFarmCalcMenu._gfGrip._s.OnUpdate(GoldFarmCalcMenu._gfGrip, 0.1); GoldFarmCalcMenu._gfGrip._s.OnMouseUp(GoldFarmCalcMenu._gfGrip); SHIFT = false")
@@ -1020,6 +1021,13 @@ if lua("GF.BenchFrame() ~= nil"):
     run("GF.SetWindowSize('bench', 310, 232)")
     ok("Bench panel: taller = 10 recipe rows, wider = wider names", lua("#GoldFarmCalcBench.rows") >= 10 and lua("GoldFarmCalcBench.rows[1].name._w") == 200 and lua("GoldFarmCalcBench.note._pt[3]") == -190)
     run("GF.SetWindowSize('bench', 250, 172)")
+    run("CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcBench._gfGrip._s.OnMouseDown(GoldFarmCalcBench._gfGrip)")
+    run("CURSOR_X, CURSOR_Y = 560, 340; GoldFarmCalcBench._gfGrip._s.OnUpdate(GoldFarmCalcBench._gfGrip, 0.01)")
+    ok("   1.10.3: while dragging, the rows follow at once (8 rows, wider names)", lua("GoldFarmCalcBench.rows[8] ~= nil") == True
+       and lua("GoldFarmCalcBench.rows[1].name._w") == 200, lua("GoldFarmCalcBench.rows[1].name._w"))
+    run("CURSOR_X, CURSOR_Y = 500, 400; GoldFarmCalcBench._gfGrip._s.OnUpdate(GoldFarmCalcBench._gfGrip, 0.01)")
+    ok("   and back when the panel gets smaller again", lua("GoldFarmCalcBench.rows[1].name._w") == 140 and lua("GoldFarmCalcBench.rows[8]:IsShown()") == False)
+    run("GoldFarmCalcBench._gfGrip._s.OnMouseUp(GoldFarmCalcBench._gfGrip)")
     ok("   back to normal: 6 rows shown", lua("(function() local n = 0; for _, b in ipairs(GoldFarmCalcBench.rows) do if b:IsShown() then n = n + 1 end end return n end)()") <= 6)
 else:
     ok("Bench panel: built earlier in the tests", False)
@@ -1034,7 +1042,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.10.2", lua("GF.Version()") in ("1.10.2", ""), lua("GF.Version()"))
+ok("version 1.10.3", lua("GF.Version()") in ("1.10.3", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")

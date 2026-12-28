@@ -260,7 +260,7 @@ local function Build()
     GameTooltip:Show()
   end)
   GF.Style(panel, 0.95)    -- again, so the new buttons take the skin
-  GF.AddResizeGrip(panel, "mail", nil, { w = PANEL_W0, h = 60, widthOnly = true, keepAnchor = true, apply = function(w)
+  GF.AddResizeGrip(panel, "mail", nil, { w = PANEL_W0, h = 60, widthOnly = true, keepAnchor = true, cheap = true, apply = function(w)
     PANEL_W = w
     for _, b in ipairs(panel.rows) do b:SetWidth(PANEL_W - 12); b.label:SetWidth(PANEL_W - 20) end
     panel.add:SetWidth(PANEL_W - 28)

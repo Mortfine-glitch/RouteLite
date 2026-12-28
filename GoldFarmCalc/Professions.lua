@@ -777,6 +777,7 @@ local bench
 local BROWS0, BW0 = 6, 250
 local BROWS = BROWS0
 local BH0 = 40 + BROWS0 * 15 + 42      -- 1.10.1: room for the note line above "Select it"
+local BenchFill
 local BGROW = 0           -- letters more a recipe name may have on a wider panel (1.10.0)
 -- lays the rows out for the panel's size: taller = more recipes, wider = longer names (corner grip, 1.10.0)
 local function BenchLayout(w, h)
@@ -806,7 +807,7 @@ local function BenchLayout(w, h)
     end
   end
   bench.note:ClearAllPoints(); bench.note:SetPoint("TOPLEFT", 8, -40 - BROWS * 15); bench.note:SetWidth(w - 16)
-  if bench.list then GF.BenchRefresh() end
+  if bench.list then BenchFill() end
 end
 local function BenchBuild()
   bench = CreateFrame("Frame", "GoldFarmCalcBench", UIParent, "BackdropTemplate")
@@ -835,10 +836,25 @@ local function BenchBuild()
   bench.close:SetSize(18, 18); bench.close:SetPoint("TOPRIGHT", -4, -4); bench.close:SetText("x")
   bench.close:SetScript("OnClick", function() bench.dismissed = true; bench:Hide() end)
   GF.AddTooltip(bench.close, "Close", "Until the profession window opens again. Menu > Professions > Options turns it off.")
-  GF.AddResizeGrip(bench, "bench", nil, { w = BW0, h = BH0, apply = BenchLayout })
+  GF.AddResizeGrip(bench, "bench", nil, { w = BW0, h = BH0, cheap = true, apply = BenchLayout })
   bench:Hide()
 end
 function GF.BenchFrame() return bench end
+
+-- the rows from the list already read (cheap: also run while the panel is being resized)
+BenchFill = function()
+  local rows = bench.list or {}
+  for i, b in ipairs(bench.rows) do
+    local e = i <= BROWS and rows[i] or nil
+    b.e = e
+    if e then
+      b.name:SetText(("|cff%s%s|r"):format(GF.PROF_COL[e.color] or "ffffff", GF.FarmShort and GF.FarmShort(e.name, 24 + BGROW) or e.name))
+      b.ch:SetText(e.color == "orange" and "100%" or ("~%d%%"):format(math.floor(e.chance * 100 + 0.5)))
+      b.pp:SetText(e.missing > 0 and "|cff9d9d9d?|r" or GF.FarmMoney(e.perPoint))
+      b.hl:SetShown(e.spell == bench.sel); b:Show()
+    else b:Hide() end
+  end
+end
 
 function GF.BenchRefresh()
   if not Opt().bench then if bench then bench:Hide() end; return end
@@ -852,16 +868,7 @@ function GF.BenchRefresh()
   if not bench.sel or not (function() for _, e in ipairs(rows) do if e.spell == bench.sel then return true end end end)() then
     bench.sel = rows[1] and rows[1].spell
   end
-  for i, b in ipairs(bench.rows) do
-    local e = i <= BROWS and rows[i] or nil
-    b.e = e
-    if e then
-      b.name:SetText(("|cff%s%s|r"):format(GF.PROF_COL[e.color] or "ffffff", GF.FarmShort and GF.FarmShort(e.name, 24 + BGROW) or e.name))
-      b.ch:SetText(e.color == "orange" and "100%" or ("~%d%%"):format(math.floor(e.chance * 100 + 0.5)))
-      b.pp:SetText(e.missing > 0 and "|cff9d9d9d?|r" or GF.FarmMoney(e.perPoint))
-      b.hl:SetShown(e.spell == bench.sel); b:Show()
-    else b:Hide() end
-  end
+  BenchFill()
   local note
   if #rows == 0 then note = "|cff9d9d9dNo recipe you know gives a point now.|r"
   else
