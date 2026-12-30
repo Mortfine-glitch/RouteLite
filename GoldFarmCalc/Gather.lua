@@ -61,7 +61,7 @@ end
 
 -- a zone at a skill: points an hour, gold an hour, the herb or ore that gives the most points there
 local function ZoneAt(z, kind, skill, speed)
-  local pts, val, nodes, by = 0, 0, 0, {}
+  local pts, val, nodes, work, by = 0, 0, 0, 0, {}
   for _, sp in ipairs(z.pts) do
     for k, t in ipairs(sp.types) do
       local ty = GF.RouteType(t)
@@ -69,6 +69,7 @@ local function ZoneAt(z, kind, skill, speed)
         local w = sp.ups[k] or 0     -- how often this one is there (1.13.0: from the data, no longer a guess)
         local c = GF.GatherChance(ty[3], skill)
         pts, val, nodes = pts + w * c, val + w * (GF.RouteTypeValue(t) or 0), nodes + w
+        work = work + w * GF.RouteGatherUnits(t)    -- a vein takes several mines (1.13.1)
         local g = GF.RouteGroupName(t)
         by[g] = by[g] or { pts = 0, req = ty[3] }
         by[g].pts = by[g].pts + w * c
@@ -83,7 +84,7 @@ local function ZoneAt(z, kind, skill, speed)
       main, best = g, v.pts
     end
   end
-  local lap = GF.RouteLapTime(z.len, nodes, speed)
+  local lap = GF.RouteLapTime(z.len, work, speed)
   if lap <= 0 then return nil end
   return { map = z.map, zone = z.zone, main = main, req = by[main].req, ph = pts / lap * 3600, gold = val / lap * 3600,
            lap = lap, count = #z.pts }

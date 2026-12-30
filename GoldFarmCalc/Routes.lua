@@ -7,6 +7,7 @@ local _, GF = ...
 local SPEEDS = { 0, 30, 40, 60, 100 }        -- on foot, then mounts and speed boosts (percent faster)
 local RUN = 7                                -- yards a second on foot
 local GATHER = 5                             -- seconds at a node (cast, loot, back on the mount)
+local MINE = 3.5                             -- seconds for every further time a vein is mined (1.13.1)
 local CATCH = 9                              -- seconds a catch at a fishing pool (cast, wait for the bite, loot)
 local REACH = 25                             -- yards: closer than this and the node counts as visited
 local MAX_MINI, MAX_MAP = 80, 400
@@ -176,11 +177,18 @@ local function TypeValue(i)
   return v
 end
 GF.RouteTypeValue = TypeValue
--- seconds spent at one node of a type: a quick gather, or every catch of a pool
+-- seconds spent at one node of a type: a quick gather, every mine of a vein, or every catch of a pool
 local function Gather(i)
   local t = GF.RouteType(i)
-  return (t and t[2] == "f") and (t[5] or 4) * CATCH or GATHER
+  if t and t[2] == "f" then return (t[5] or 4) * CATCH end
+  if t and t[2] == "m" then    -- a vein is mined until it is gone: its ore over what one mine gives
+    for _, e in ipairs(Loot(t)) do
+      if e[1] == t[4] and e[2] > 0 then return GATHER + MINE * math.max(0, (t[5] or 1) / e[2] - 1) end
+    end
+  end
+  return GATHER
 end
+function GF.RouteGatherUnits(i) return Gather(i) / GATHER end    -- the same in quick gathers, for GF.RouteLapTime
 
 -- ===== The loop =====
 local function Dist(a, b, w, h) local dx, dy = (a.x - b.x) / 100 * w, (a.y - b.y) / 100 * h; return math.sqrt(dx * dx + dy * dy) end

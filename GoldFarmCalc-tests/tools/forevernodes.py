@@ -33,6 +33,19 @@ NEW = [("Poor Copper Vein", "m", 1, 2770), ("Heavy Thorium Vein", "m", 300, 2488
 EXTRA = {"Demonsage": {13465: 1.88, 248821: 1.76, 249274: .13, 248822: .07},
          "Marefoil": {13463: 1.86, 248823: 1.78, 249274: .12, 248822: .07}}
 
+# The recordings say what ONE mine of a vein gives (about one ore), but a vein is mined several times before it is gone.
+# Ore a whole vein gives (1.13.1), approximate: 2 to 3 for the usual veins and a bit more for the rich ones, as players
+# say; Incendicite from the gather counts of Gathering Guide Forever's NodeYields.lua (GPL-3.0). A poor vein is one mine.
+# How often the amber chunks of Teldrassil (copper) can be mined is not known: counted like a usual vein.
+VEIN, VEINS = 2.5, {"Rich Thorium Vein": 3, "Heavy Thorium Vein": 3, "Incendicite Mineral Vein": 1.65, "Poor Copper Vein": None}
+
+# Blizzard's hotfix of 17 December 2026 doubled the herbs a node gives, except scarce ones and those of one zone, and put
+# a bonus Black Lotus in 1-3% of nine high herbs. The recordings are from before it (they average the old 2), so the herbs
+# are doubled here. Take this out when Polestar's herbs average about 4. Which herbs are left out is an assumption.
+SAME = {"Black Lotus", "Demonsage", "Marefoil"}
+LOTUS = {"Gromsblood", "Golden Sansam", "Dreamfoil", "Mountain Silversage", "Plaguebloom", "Icecap", "Black Lotus", "Demonsage", "Marefoil"}
+SWIFT = 2452     # Swiftthistle, a herb found in others
+
 old = open(NODES, encoding="utf-8").read()
 types = [[a, b, int(c), int(d), float(e), f] for a, b, c, d, e, f in
          re.findall(r'^  \{"([^"]+)","(\w)",(\d+),(\d+),([\d.]+),"([^"]*)"\},', old, re.M)]
@@ -45,7 +58,15 @@ for t in types:
     if not got: continue                       # nobody recorded one: stays as it was
     for it, n in re.findall(r"(\d+):(\d+)", t[5]):
         if int(n) <= 20 and int(it) not in got: got[int(it)] = int(n) / 1000     # gems rarer than the recordings list
+    if t[1] == "h":
+        if t[0] not in SAME:
+            assert got[t[3]] < 3, t[0] + ": already doubled in the recordings"
+            for it in (t[3], SWIFT):
+                if it in got: got[it] *= 2
+        if t[0] == "Black Lotus": got[13468] = 1.02
+        elif t[0] in LOTUS: got[13468] = .02
     t[4] = got[t[3]]
+    if t[1] == "m": t[4] = VEINS.get(t[0].replace("Ooze Covered ", ""), VEIN) or t[4]
     t[5] = ",".join("%d:%d" % (i, round(n * 1000)) for i, n in sorted(got.items(), key=lambda kv: -kv[1]))
 TID = {t[0]: i + 1 for i, t in enumerate(types)}
 
@@ -59,6 +80,7 @@ for mp, raw in re.findall(r'\[(\d+)\] = "([^"]*)"', fold):
             for d, k in ((fzone, (mp, n)), (fcount, n)):
                 d.setdefault(k, {}); d[k][int(t)] = d[k].get(int(t), 0) + 1
 def pool(mp, name):    # a pool gives by the zone's level: the type it had in this zone, else its usual one
+    if name == "School of Fish": return None    # a leftover object: its loot is a placeholder (Peacebloom)
     c = fzone.get((mp, name)) or fcount.get(name)
     return max(sorted(c), key=lambda t: c[t]) if c else (ftypes.index(name) + 1 if name in ftypes else None)
 
