@@ -59,23 +59,14 @@ local function Zones(kind)
   return out
 end
 
--- A spot that can be one of several veins is the rare one far less often (Silver at a Tin spot): the data only lists
--- which ones a spot can be, so the rare ones get this share against 1 for the common ones.
-local RARE = { ["Silver Vein"] = 0.1, ["Gold Vein"] = 0.1, ["Truesilver Deposit"] = 0.15, ["Dark Iron Deposit"] = 0.5,
-  ["Incendicite Mineral Vein"] = 0.3, ["Lesser Bloodstone Deposit"] = 0.3, ["Indurium Mineral Vein"] = 0.3, ["Black Lotus"] = 0.05 }
-local function Share(t) return RARE[GF.RouteGroupName(t) or ""] or 1 end
-GF.GatherShare = Share
-
 -- a zone at a skill: points an hour, gold an hour, the herb or ore that gives the most points there
 local function ZoneAt(z, kind, skill, speed)
   local pts, val, nodes, by = 0, 0, 0, {}
   for _, sp in ipairs(z.pts) do
-    local n = 0
-    for _, t in ipairs(sp.types) do n = n + Share(t) end
-    for _, t in ipairs(sp.types) do
+    for k, t in ipairs(sp.types) do
       local ty = GF.RouteType(t)
       if ty and ty[2] == kind and ty[3] <= skill then
-        local w = sp.up * Share(t) / n
+        local w = sp.ups[k] or 0     -- how often this one is there (1.13.0: from the data, no longer a guess)
         local c = GF.GatherChance(ty[3], skill)
         pts, val, nodes = pts + w * c, val + w * (GF.RouteTypeValue(t) or 0), nodes + w
         local g = GF.RouteGroupName(t)

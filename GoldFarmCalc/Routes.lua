@@ -1,7 +1,7 @@
 -- Routes: herb and ore loops. Pick Mining, Herbs or both; the zones you can gather at your skill are ranked by gold an
 -- hour (Auctionator, else vendor), each with the shortest loop through its spots. Start a route and it is drawn on the
 -- world map and the minimap, the next spot has a green ring, and the farm bar shows "Node 7/47".
--- Data: Data/Nodes.lua (every herb and ore spot of the open world, from the CMaNGOS Classic-DB, placed with QuestieDB).
+-- Data: Data/Nodes.lua (every herb and ore spot players recorded on WoW Forever, from Polestar; 1.13.0, before that Classic's).
 local _, GF = ...
 
 local SPEEDS = { 0, 30, 40, 60, 100 }        -- on foot, then mounts and speed boosts (percent faster)
@@ -74,13 +74,15 @@ GF.RouteTypes = Types
 local spotCache = {}
 local function Parse(raw, out, base)
   if type(raw) ~= "string" then return end
-  for x, y, up, t in raw:gmatch("(%d+),(%d+),(%d+),([%d%.]+)") do
-    local types = {}
+  for x, y, up, t in raw:gmatch("(%d+),(%d+),([%d%.]+),([%d%.]+)") do
+    local types, ups, sum = {}, {}, 0
     for v in t:gmatch("%d+") do types[#types + 1] = tonumber(v) + base end
-    out[#out + 1] = { x = tonumber(x) / 100, y = tonumber(y) / 100, up = tonumber(up) / 9, types = types }
+    for v in up:gmatch("%d+") do ups[#ups + 1] = tonumber(v) / 1000; sum = sum + ups[#ups] end
+    out[#out + 1] = { x = tonumber(x) / 100, y = tonumber(y) / 100, up = math.min(1, sum), types = types, ups = ups }
   end
 end
--- a zone's spots: { x, y (map percent), up (0-1, how often something is there), types = { index, ... } }
+-- a zone's spots: { x, y (map percent), up (0-1, how often something is there), types = { index, ... }, ups = { how
+-- often each of them is there, same order } }
 function GF.RouteSpots(map)
   if spotCache[map] then return spotCache[map] end
   Types()
@@ -100,10 +102,10 @@ end
 
 -- ===== Which ores and herbs =====
 -- The Routes page's "Ores" / "Herbs" list: tick only the ones you want (only Mithril and Truesilver, say). An ooze
--- covered vein counts as its plain one. Kept by name in db.routes.off, so it survives a data update.
+-- covered vein, and the small ones of the starting zones, count as the plain one. Kept by name in db.routes.off, so it survives a data update.
 function GF.RouteGroupName(i)
   local t = GF.RouteType(i)
-  return t and (t[1]:gsub("^Ooze Covered ", "")) or nil
+  return t and (t[1]:gsub("^Ooze Covered ", ""):gsub("^Poor ", ""):gsub("^Wilted ", ""):gsub("^Stunted ", ""):gsub("^Large Chunk", "Chunk")) or nil
 end
 function GF.RouteGroupOn(name) return not Opt().off[name] end
 function GF.RouteSetGroup(name, on)
@@ -336,16 +338,19 @@ function GF.RouteZone(map, kind, polish)
   local ok = Allowed(kind)
   local picked, nodes, value, up = {}, 0, 0, 0
   for _, s in ipairs(GF.RouteSpots(map)) do
-    local v, any, secs = 0, 0, 0
-    for _, t in ipairs(s.types) do if ok[t] then v = v + TypeValue(t); any = any + 1; secs = secs + Gather(t) end end
-    if any > 0 then
-      -- a spot spawns one of its types at a time: only the share you want (and can gather) counts, in gold and in
-      -- time spent gathering; a spot that is rarely what you want still costs the run to it
-      picked[#picked + 1] = s
-      nodes = nodes + s.up * secs / GATHER / #s.types    -- in quick-gather units: a pool counts as its catches
-      up = up + s.up * any / #s.types
-      value = value + s.up * v / #s.types
+    -- only what you want (and can gather) counts, in gold and in time spent gathering, each by how often it is there;
+    -- a spot that is rarely what you want still costs the run to it
+    local any = false
+    for k, t in ipairs(s.types) do
+      if ok[t] then
+        local u = s.ups[k] or 0
+        any = true
+        nodes = nodes + u * Gather(t) / GATHER    -- in quick-gather units: a pool counts as its catches
+        up = up + u
+        value = value + u * TypeValue(t)
+      end
     end
+    if any then picked[#picked + 1] = s end
   end
   local w, h = GF.RouteZoneYards(map)
   local route, len = GF.RouteLoop(picked, w, h, polish)
@@ -391,7 +396,17 @@ function GF.RouteSpeedLabel(s) return s == 0 and "On foot" or ("%d%% speed"):for
 
 -- ===== The active route =====
 -- db.routes.active = { map, kind, pts = { {x, y}, ... }, at (index of the next spot), lap }
-function GF.RouteActive() local a = Opt().active; return type(a) == "table" and a.pts and #a.pts > 0 and a or nil end
+-- built: the spot data it was made from. A route saved with older spots is put away (it would lead to spots that moved).
+function GF.RouteActive()
+  local a = Opt().active
+  if not (type(a) == "table" and a.pts and #a.pts > 0) then return nil end
+  if a.built ~= D().NODEBUILT then
+    Opt().active = nil
+    if GF.Print then GF.Print(("The spots are now WoW Forever's: start your %s route again (Menu > Routes)."):format(GF.WhereZoneName and GF.WhereZoneName(a.map) or "")) end
+    return nil
+  end
+  return a
+end
 
 local function PlayerXY(map)
   if not (C_Map and C_Map.GetBestMapForUnit and C_Map.GetPlayerMapPosition) then return nil end
@@ -411,7 +426,7 @@ function GF.RouteStart(map, kind)
   if not z or z.count == 0 then return nil end
   local pts = {}
   for i, s in ipairs(z.spots) do pts[i] = { math.floor(s.x * 100 + 0.5) / 100, math.floor(s.y * 100 + 0.5) / 100, s.types[1] } end
-  local a = { map = map, kind = kind or Opt().kind, pts = pts, at = 1, lap = 1 }
+  local a = { map = map, kind = kind or Opt().kind, pts = pts, at = 1, lap = 1, built = D().NODEBUILT }
   -- start at the spot nearest to you when you are in that zone
   local px, py = PlayerXY(map)
   if px then

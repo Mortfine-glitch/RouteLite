@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.12.0
+Gold Farm & Calculator 1.13.0
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -52,8 +52,9 @@ Routes (Menu > Routes, or /gfc route): herb, ore and fishing pool loops
   round or square), the next spot has a green ring, it moves on when you get there, and the farm bar
   shows Node 7/47 (tick boxes on the Routes page: route on the world map, route on the minimap; the Ores / Herbs
   button picks which ones count). /gfc route skip
-  goes to the next one, /gfc route stop ends it. Spots: every herb and ore node of
-  the open world in the CMaNGOS Classic-DB, placed on the maps with QuestieDB (Data/CREDITS.txt).
+  goes to the next one, /gfc route stop ends it. Spots: every herb, ore and pool
+  spot players recorded on WoW Forever, with Forever's own zones, and what a node really gives there (from Polestar,
+  Data/CREDITS.txt). How often a spot is up comes from server data and is an estimate.
 
 XP bar (Menu > Settings > XP bar, or /gfc xp)
   On the game's own XP bar (never hidden or changed): a green part for the quests ready to turn in, and a line of
@@ -175,6 +176,12 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.13.0
+    Routes checked against WoW Forever: the spots were Classic's. They are now the ones players recorded on Forever, so
+    moved and missing spots are fixed, and Dun Morogh, Mount Hyjal, Zephras Isle, Riverglades and Shen'dralas have routes.
+    A vein gives about one ore on Forever, not two or three: gold an hour for mining is much lower than it said, and real.
+    Rare veins (Silver, Gold, Truesilver) count for how rarely they really show up. A route you had running is put away
+    once: start it again from the Routes page.
   New in 1.11.1
     Bench panel: Per point is what a skill point really costs. Bars you smelt and ore you mine count at their price
     there (before, a copper each, so Bronze recipes showed 0c); the item's vendor price comes off; no more 5 % floor.
