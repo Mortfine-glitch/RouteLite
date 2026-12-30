@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.13.0
+Gold Farm & Calculator 1.13.1
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -176,6 +176,10 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.13.1
+    Fix: "AddOn 'GoldFarmCalc' tried to call the protected function SetPassThroughButtons" (quest pins on the world
+    map). Gold Farm set the map's zone itself, which tainted the map. It now opens the map the game's safe way
+    (out of combat); in combat it leaves the map alone and says in chat which zone to look at.
   New in 1.13.0
     Routes checked against WoW Forever: the spots were Classic's. They are now the ones players recorded on Forever, so
     moved and missing spots are fixed, and Dun Morogh, Mount Hyjal, Zephras Isle, Riverglades and Shen'dralas have routes.

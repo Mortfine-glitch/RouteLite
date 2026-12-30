@@ -157,12 +157,8 @@ function GF.NpcPinFrames() return mapPin, miniPin, mapLayer, miniLayer end
 
 function GF.NpcPinOpenMap()
   local pin = GF.NpcPin()
-  local wm = rawget(_G, "WorldMapFrame")
-  if not (pin and type(wm) == "table") then return end
-  if not wm:IsShown() then
-    if ToggleWorldMap then pcall(ToggleWorldMap) else wm:Show() end
-  end
-  if wm.SetMapID then pcall(wm.SetMapID, wm, pin.map) end
+  if not pin then return end
+  GF.OpenMapSafe(pin.map)
   GF.NpcPinRefresh()
 end
 

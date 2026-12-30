@@ -419,6 +419,9 @@ CANVAS = WorldMapFrame.ScrollContainer.Child; CANVAS:SetWidth(1000); CANVAS:SetH
 function CANVAS:GetScale() return self._sc or 1 end
 WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) WMAP = m end
 function ToggleWorldMap() if WorldMapFrame:IsShown() then WorldMapFrame:Hide() else WorldMapFrame:Show() end end
+-- 1.13.1: the game's secure way to open the map (WORLD_MAP_OPEN); SetMapID / ToggleWorldMap from an addon taint the map
+SETMAPID_CALLS = 0; TOGGLE_CALLS = 0
+C_Map.OpenWorldMap = function(m) WorldMapFrame:Show(); WMAP = m end
 MAPNOW = 1447
 C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.34, 0.45 end } end""")
 run(pg + ".show._s.OnClick(" + pg + ".show)")
@@ -1059,7 +1062,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.13.0", lua("GF.Version()") in ("1.13.0", ""), lua("GF.Version()"))
+ok("version 1.13.1", lua("GF.Version()") in ("1.13.1", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
@@ -1213,6 +1216,23 @@ ok("a route made from this data stays", lua("GF.RouteActive() ~= nil") == True)
 run("GF.RouteOpt().active.built = nil")
 ok("a route saved with the old Classic spots is put away, and says so", lua("GF.RouteActive() == nil and GF.RouteOpt().active == nil") == True and "start your" in (last() or ""), last())
 run("GF.RouteOpt().skill = nil; GF.RouteCacheClear()")
+
+# ===== 1.13.1: the map is opened without tainting it (Jacob's BugSack: ADDON_ACTION_BLOCKED SetPassThroughButtons) =====
+print("\n=== 1.13.1: NO MAP TAINT ===")
+run("""SAVED_SMI, SAVED_TWM = WorldMapFrame.SetMapID, ToggleWorldMap
+SETMAPID_CALLS, TOGGLE_CALLS = 0, 0
+WorldMapFrame.SetMapID = function(self, m) SETMAPID_CALLS = SETMAPID_CALLS + 1; WMAP = m end
+ToggleWorldMap = function() TOGGLE_CALLS = TOGGLE_CALLS + 1 end
+WorldMapFrame:Hide()""")
+run("GF.NpcPinSet(GF.ProfTrainerNpc({ kind = 'train', key = 'cooking', rank = 'Expert', at = 150, secondary = true }))")
+run("GF.WhereOpenMap({ map = 1447 }); GF.RouteShowMap(1446, 'm')")
+ok("pin, Where to farm and Routes open the map with C_Map.OpenWorldMap only", lua("SETMAPID_CALLS") == 0 and lua("TOGGLE_CALLS") == 0 and lua("WorldMapFrame:IsShown()") == True,
+   (lua("SETMAPID_CALLS"), lua("TOGGLE_CALLS")))
+run("WorldMapFrame:Hide(); InCombatLockdown = function() return true end; WMAP = 1; GF.NpcPinOpenMap()")
+ok("   in combat the map is left alone, chat says where to look", lua("WorldMapFrame:IsShown()") == False and "after the fight" in (last() or ""), last())
+run("InCombatLockdown = function() return false end; SAVED_OWM = C_Map.OpenWorldMap; C_Map.OpenWorldMap = nil; GF.NpcPinOpenMap()")
+ok("   a client without it: no map call, chat names the zone", lua("SETMAPID_CALLS") == 0 and "Open your map (M) on Desolace" in (last() or ""), last())
+run("C_Map.OpenWorldMap = SAVED_OWM; WorldMapFrame.SetMapID, ToggleWorldMap = SAVED_SMI, SAVED_TWM; GF.NpcPinClear()")
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)
