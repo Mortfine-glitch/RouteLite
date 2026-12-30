@@ -522,28 +522,9 @@ function GF.WhereDebug()
     ", level " .. tostring(world:GetFrameLevel()) .. ")") or " (no layer yet)", nm))
 end
 
--- Open the world map on a zone (1.13.1). Only the game may turn its own map: ToggleWorldMap, Show or SetMapID called
--- from an addon leave the map marked as touched by it, and the game then blocks its own quest pins ("GoldFarmCalc tried
--- to call the protected function Button:SetPassThroughButtons"). C_Map.OpenWorldMap asks the game to do it instead, but
--- not in combat. Returns true when the map is on that zone.
-function GF.OpenMap(map)
-  if not map then return false end
-  local wm = rawget(_G, "WorldMapFrame")
-  if type(wm) == "table" and wm:IsShown() and wm.GetMapID and wm:GetMapID() == map then return true end
-  if InCombatLockdown and InCombatLockdown() then
-    GF.Print("In combat the game does not let an addon open the map. Open it yourself (M): it is drawn there.")
-    return false
-  end
-  if not (C_Map and C_Map.OpenWorldMap) then
-    GF.Print("Open the world map yourself (M): it is drawn there.")
-    return false
-  end
-  return (pcall(C_Map.OpenWorldMap, map))
-end
-
 -- open the world map on the target's zone
 function GF.WhereOpenMap(row)
-  GF.OpenMap(row and row.map)
+  if row then GF.OpenMapSafe(row.map) end
   GF.WherePinsRefresh()
 end
 

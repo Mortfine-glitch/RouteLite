@@ -420,6 +420,8 @@ function CANVAS:GetScale() return self._sc or 1 end
 WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) TAINTED = 'SetMapID' end
 C_Map.OpenWorldMap = function(m) if InCombatLockdown and InCombatLockdown() then error('blocked in combat') end; WMAP = m; WorldMapFrame:Show() end
 function ToggleWorldMap() TAINTED = 'ToggleWorldMap' end
+WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) WMAP = m end
+function ToggleWorldMap() if WorldMapFrame:IsShown() then WorldMapFrame:Hide() else WorldMapFrame:Show() end end
 MAPNOW = 1447
 C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.34, 0.45 end } end""")
 run(pg + ".show._s.OnClick(" + pg + ".show)")
@@ -1232,9 +1234,25 @@ for f in glob.glob(ROOT + "/**/*.lua", recursive=True):
 ok("no file turns or changes the game's map itself", not bad, bad)
 ok("   nothing above did either", lua("TAINTED == nil") == True, lua("TAINTED"))
 run("OLDICL = InCombatLockdown; InCombatLockdown = function() return true end; WorldMapFrame:Hide(); WMAP = 1447")
-ok("in combat it leaves the map alone and says to press M", lua("GF.OpenMap(1418)") == False and lua("WorldMapFrame:IsShown()") != True and "(M)" in (last() or ""), last())
+ok("in combat it leaves the map alone and says to press M", lua("GF.OpenMapSafe(1418)") == False and lua("WorldMapFrame:IsShown()") != True and "(M)" in (last() or ""), last())
 run("InCombatLockdown = OLDICL")
-ok("   out of combat it opens on the zone", lua("GF.OpenMap(1418) and WorldMapFrame:IsShown() and WMAP == 1418") == True)
+ok("   out of combat it opens on the zone", lua("GF.OpenMapSafe(1418) and WorldMapFrame:IsShown() and WMAP == 1418") == True)
+# ===== 1.13.1: the map is opened without tainting it (ADDON_ACTION_BLOCKED SetPassThroughButtons) =====
+print("\n=== 1.13.1: NO MAP TAINT ===")
+run("""SAVED_SMI, SAVED_TWM = WorldMapFrame.SetMapID, ToggleWorldMap
+SETMAPID_CALLS, TOGGLE_CALLS = 0, 0
+WorldMapFrame.SetMapID = function(self, m) SETMAPID_CALLS = SETMAPID_CALLS + 1; WMAP = m end
+ToggleWorldMap = function() TOGGLE_CALLS = TOGGLE_CALLS + 1 end
+WorldMapFrame:Hide()""")
+run("GF.NpcPinSet(GF.ProfTrainerNpc({ kind = 'train', key = 'cooking', rank = 'Expert', at = 150, secondary = true }))")
+run("GF.WhereOpenMap({ map = 1447 }); GF.RouteShowMap(1446, 'm')")
+ok("pin, Where to farm and Routes open the map with C_Map.OpenWorldMap only", lua("SETMAPID_CALLS") == 0 and lua("TOGGLE_CALLS") == 0 and lua("WorldMapFrame:IsShown()") == True,
+   (lua("SETMAPID_CALLS"), lua("TOGGLE_CALLS")))
+run("WorldMapFrame:Hide(); InCombatLockdown = function() return true end; WMAP = 1; GF.NpcPinOpenMap()")
+ok("   in combat the map is left alone, chat says where to look", lua("WorldMapFrame:IsShown()") == False and "Open it yourself (M)" in (last() or ""), last())
+run("InCombatLockdown = function() return false end; SAVED_OWM = C_Map.OpenWorldMap; C_Map.OpenWorldMap = nil; GF.NpcPinOpenMap()")
+ok("   a client without it: no map call, chat names the zone", lua("SETMAPID_CALLS") == 0 and "Open your map (M) on Desolace" in (last() or ""), last())
+run("C_Map.OpenWorldMap = SAVED_OWM; WorldMapFrame.SetMapID, ToggleWorldMap = SAVED_SMI, SAVED_TWM; GF.NpcPinClear()")
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

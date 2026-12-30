@@ -158,7 +158,7 @@ function GF.NpcPinFrames() return mapPin, miniPin, mapLayer, miniLayer end
 function GF.NpcPinOpenMap()
   local pin = GF.NpcPin()
   if not pin then return end
-  GF.OpenMap(pin.map)
+  GF.OpenMapSafe(pin.map)
   GF.NpcPinRefresh()
 end
 

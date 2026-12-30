@@ -776,7 +776,7 @@ function GF.RouteDrawn() return mini, world end
 function GF.RouteShowMap(map, kind)
   local a = GF.RouteActive()
   if map and not (a and a.map == map) then GF.RoutePreview(GF.RouteZone(map, kind, true), true) end
-  GF.OpenMap(map)
+  if map then GF.OpenMapSafe(map) end
   GF.RouteDrawRefresh()
 end
 
