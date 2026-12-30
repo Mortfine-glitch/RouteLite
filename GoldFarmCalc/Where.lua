@@ -25,6 +25,7 @@ local ZONE = {
   [1424] = "Hillsbrad", [1417] = "Arathi", [1416] = "Alterac", [1434] = "Stranglethorn", [1435] = "Swamp of Sorrows",
   [1418] = "Badlands", [1425] = "Hinterlands", [1427] = "Searing Gorge", [1419] = "Blasted Lands",
   [1422] = "W. Plaguelands", [1428] = "Burning Steppes", [1430] = "Deadwind Pass", [1423] = "E. Plaguelands",
+  [2482] = "Mount Hyjal", [2521] = "Zephras Isle", [2548] = "Riverglades", [2652] = "Shen'dralas",   -- new on Forever
 }
 function GF.WhereZoneName(map) return ZONE[map] or ("map " .. tostring(map)) end
 

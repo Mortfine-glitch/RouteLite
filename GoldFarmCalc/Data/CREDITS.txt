@@ -44,3 +44,10 @@ Forever client's tables by LibForeverRecipes-1.0 (https://github.com/Spotnick2/L
 2026 Spotnick2), put in by GoldFarmCalc-tests/tools/forevercolours.py. Only those numbers were taken, no code.
 
 A copy of the GPLv3 is in gpl-3.0.md next to this file. These data files are under the GPLv3.
+
+Nodes.lua and the spots of Fish.lua since 1.13.0 were built by GoldFarmCalc-tests/tools/forevernodes.py from Polestar
+(https://github.com/fitzforge/polestar, GNU GPL version 3), its gathering-nodes.json: the herb, ore and pool spots of WoW
+Forever, how often each is up and what a node gave players. Its spots include those of Forever Nodes by Lvcid and
+GatherLite by Wuild, both MIT: their notice is in LICENSE-NODES.txt. This replaces the Classic-DB spots described above;
+the rare gems of a vein and what a fishing catch gives are still the Classic-DB's. What Demonsage and Marefoil give comes
+from Herb Forever (https://github.com/diegopzz/HerbForever, GPLv3), players' counts on Wowhead's Forever pages.
