@@ -776,10 +776,7 @@ function GF.RouteDrawn() return mini, world end
 function GF.RouteShowMap(map, kind)
   local a = GF.RouteActive()
   if map and not (a and a.map == map) then GF.RoutePreview(GF.RouteZone(map, kind, true), true) end
-  local wm = rawget(_G, "WorldMapFrame")
-  if type(wm) ~= "table" then return end
-  if not wm:IsShown() then if ToggleWorldMap then pcall(ToggleWorldMap) else wm:Show() end end
-  if wm.SetMapID and map then pcall(wm.SetMapID, wm, map) end
+  GF.OpenMap(map)
   GF.RouteDrawRefresh()
 end
 

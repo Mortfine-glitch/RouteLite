@@ -183,6 +183,8 @@ What's new
     Herbs count twice as many a node, about 4: Blizzard doubled them on 17 December. Black Lotus stays 1, Demonsage and
     Marefoil about 2. The nine high herbs count their small chance (about 2 %) of a bonus Black Lotus.
     Fishing pools stay at about 4 catches a school and 3 a wreckage. A School of Fish that gave Peacebloom is gone.
+    Fixed the error "tried to call the protected function Button:SetPassThroughButtons" on the world map: Gold Farm now
+    asks the game to open its map instead of turning it itself. In combat the game does not allow that: open it with M.
   New in 1.13.0
     Routes checked against WoW Forever: the spots were Classic's. They are now the ones players recorded on Forever, so
     moved and missing spots are fixed, and Dun Morogh, Mount Hyjal, Zephras Isle, Riverglades and Shen'dralas have routes.

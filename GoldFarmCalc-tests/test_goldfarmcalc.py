@@ -417,8 +417,9 @@ WorldMapFrame.ScrollContainer = CreateFrame('Frame', nil, WorldMapFrame)
 WorldMapFrame.ScrollContainer.Child = CreateFrame('Frame', nil, WorldMapFrame.ScrollContainer)
 CANVAS = WorldMapFrame.ScrollContainer.Child; CANVAS:SetWidth(1000); CANVAS:SetHeight(667)
 function CANVAS:GetScale() return self._sc or 1 end
-WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) WMAP = m end
-function ToggleWorldMap() if WorldMapFrame:IsShown() then WorldMapFrame:Hide() else WorldMapFrame:Show() end end
+WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) TAINTED = 'SetMapID' end
+C_Map.OpenWorldMap = function(m) if InCombatLockdown and InCombatLockdown() then error('blocked in combat') end; WMAP = m; WorldMapFrame:Show() end
+function ToggleWorldMap() TAINTED = 'ToggleWorldMap' end
 MAPNOW = 1447
 C_Map.GetPlayerMapPosition = function() return { GetXY = function() return 0.34, 0.45 end } end""")
 run(pg + ".show._s.OnClick(" + pg + ".show)")
@@ -1218,6 +1219,22 @@ ok("a route made from this data stays", lua("GF.RouteActive() ~= nil") == True)
 run("GF.RouteOpt().active.built = nil")
 ok("a route saved with the old Classic spots is put away, and says so", lua("GF.RouteActive() == nil and GF.RouteOpt().active == nil") == True and "start your" in (last() or ""), last())
 run("GF.RouteOpt().skill = nil; GF.RouteCacheClear()")
+
+print("\n=== 1.13.1: THE WORLD MAP STAYS THE GAME'S ===")
+import glob, re as _re
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "GoldFarmCalc")
+bad = []
+for f in glob.glob(ROOT + "/**/*.lua", recursive=True):
+    for i, line in enumerate(open(f, encoding="utf-8"), 1):
+        code = line.split("--")[0]
+        if _re.search(r"ToggleWorldMap|OpenWorldMap\s*\(|SetMapID|NavigateToMap|\bwm:(Show|Hide)\(|WorldMapFrame:(Show|Hide)|AddDataProvider|AcquirePin|InsertFrameLevel|SetPassThroughButtons|(\bwm|WorldMapFrame)\.\w+\s*=[^=]", code):
+            bad.append("%s:%d" % (os.path.basename(f), i))
+ok("no file turns or changes the game's map itself", not bad, bad)
+ok("   nothing above did either", lua("TAINTED == nil") == True, lua("TAINTED"))
+run("OLDICL = InCombatLockdown; InCombatLockdown = function() return true end; WorldMapFrame:Hide(); WMAP = 1447")
+ok("in combat it leaves the map alone and says to press M", lua("GF.OpenMap(1418)") == False and lua("WorldMapFrame:IsShown()") != True and "(M)" in (last() or ""), last())
+run("InCombatLockdown = OLDICL")
+ok("   out of combat it opens on the zone", lua("GF.OpenMap(1418) and WorldMapFrame:IsShown() and WMAP == 1418") == True)
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)
