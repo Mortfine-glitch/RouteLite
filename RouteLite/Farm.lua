@@ -222,13 +222,13 @@ end
 -- On Forever the "You receive loot" and coin chat lines can be secret, and a secret line cannot be read: the window
 -- then counted nothing. Loot is now also read from the loot window (each slot you take) and coin from your money going
 -- up while you loot. When the chat line can be read too, the same item or coin is counted once (matched within 3 s).
-local function Clock() return (GetTime and GetTime()) or Now() end
+local function Tick() return (GetTime and GetTime()) or Now() end
 local recent = {}
 local SAME = 3
 
 -- true when this loot is new; false when the other source already counted it
 local function Fresh(kind, key, n, src)
-  local now = Clock()
+  local now = Tick()
   for i = #recent, 1, -1 do
     local r = recent[i]
     if now - r.t > SAME then table.remove(recent, i)
@@ -262,7 +262,7 @@ end
 local slots = {}          -- slot -> { link, n } while a loot window is open
 local looting, closedAt, moneyBase = false, nil, nil
 
-local function Money()
+local function PlayerMoney()
   if not GetMoney then return nil end
   local ok, m = pcall(GetMoney)
   if ok and Readable(m) and type(m) == "number" then return m end
@@ -272,7 +272,7 @@ end
 -- what each slot holds, read when the window opens (autoloot takes the slots right after)
 function RL.FarmLootReady()
   looting, closedAt = true, nil
-  moneyBase = moneyBase or Money()
+  moneyBase = moneyBase or PlayerMoney()
   if not (GetNumLootItems and GetLootSlotLink) then return end
   local okN, n = pcall(GetNumLootItems)
   if not (okN and Readable(n) and type(n) == "number") then return end
@@ -298,18 +298,18 @@ function RL.FarmLootSlotCleared(slot)
 end
 
 function RL.FarmLootClosed()
-  looting, closedAt = false, Clock()
+  looting, closedAt = false, Tick()
   slots = {}
 end
 
 -- money that came in while looting (or just after the window closed) is looted coin
 function RL.FarmMoneyChanged()
-  local m = Money()
+  local m = PlayerMoney()
   if not m then return end
   local base = moneyBase
   moneyBase = m
   if not base then return end
-  if not (looting or (closedAt and Clock() - closedAt <= SAME)) then return end
+  if not (looting or (closedAt and Tick() - closedAt <= SAME)) then return end
   if m > base then RL.FarmCoinFrom(m - base, "window") end
 end
 
@@ -508,6 +508,7 @@ local function StatusText()
 end
 
 function Refresh()
+  if RL.FarmBarRefresh then RL.FarmBarRefresh() end
   if not (frame and frame:IsShown()) then return end
   local lines = RL.FarmLines()
   for i, l in ipairs(lines) do
@@ -617,9 +618,137 @@ end
 
 function RL.FarmFrame() return frame end
 
-function RL.FarmToggle()
+-- the full window (0.57.2: opened from the bar, or /rlite farm full)
+function RL.FarmWindowToggle()
   if not frame then Build() end
   if frame:IsShown() then frame:Hide() else frame:Show(); Refresh() end
+end
+
+-- ===== The bar (0.57.2, Jacob picked B) =====
+-- One line you leave on screen while farming: gold per hour, gold earned, kills and the time, with pause/resume and
+-- new session buttons. Hover it for the rest; click it for the full window; drag it to move it.
+local bar
+local BAR_W, BAR_H = 360, 24
+local ICON = {
+  play = "Interface\\TimeManager\\PlayButton",
+  pause = "Interface\\TimeManager\\PauseButton",
+  reset = "Interface\\TimeManager\\ResetButton",
+}
+
+function RL.FarmBarText()
+  local f = DB()
+  if not f then return "" end
+  local s, t = f.s, RL.FarmElapsed()
+  local dot = s.start and "|cff40ff40*|r" or (t > 0 and "|cffff9933*|r" or "|cff9d9d9d*|r")
+  local total = RL.FarmTotal()
+  return ("%s %s|cffffd100/h|r  %s  %s kill%s  |cff9d9d9d%s|r"):format(dot, Money(RL.FarmPerHour(total)), Money(total),
+    tostring(s.mobs), s.mobs == 1 and "" or "s", Clock(t) .. (s.start and "" or (t > 0 and " paused" or "")))
+end
+
+function RL.FarmNewAsk()
+  if not RL.Confirm then RL.FarmNew(); return end
+  RL.Confirm("Start a new farm session?\nThe counts go back to zero.", "New session", function()
+    RL.FarmNew()
+    if RL.Print then RL.Print("New farm session: the counts are empty.") end
+  end)
+end
+
+local function BarTip(self)
+  if not GameTooltip then return end
+  GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+  GameTooltip:AddLine("Farm and gold")
+  local keep = { cash = true, quest = true, items = true, xph = true, zone = true, hour = true, day = true, count = true }
+  for _, l in ipairs(RL.FarmLines()) do
+    if keep[l[1]] then GameTooltip:AddDoubleLine(l[2]:gsub("^%s+", ""), l[3], 0.8, 0.8, 0.8, 1, 1, 1) end
+  end
+  local top = RL.FarmTop(3)
+  if #top > 0 then
+    GameTooltip:AddLine(" ")
+    GameTooltip:AddLine("Best loot")
+    for _, e in ipairs(top) do
+      local color = (QUALITY[e.q or 1] or QUALITY[1])[2]
+      GameTooltip:AddDoubleLine(("|cff%s%s|r x%d"):format(color, Short(e.name or "?", 22), e.n), Money(e.v), 1, 1, 1, 1, 1, 1)
+    end
+  end
+  GameTooltip:AddLine(" ")
+  GameTooltip:AddLine("Click: the full window. Drag: move the bar.", 0.6, 0.6, 0.6)
+  GameTooltip:Show()
+end
+
+local function BarRefresh()
+  if not (bar and bar:IsShown()) then return end
+  bar.text:SetText(RL.FarmBarText())
+  local running = RL.FarmRunning()
+  bar.pauseBtn.icon:SetTexture(running and ICON.pause or ICON.play)
+  bar.pauseBtn.tipTitle = running and "Pause" or (RL.FarmElapsed() > 0 and "Resume" or "Start")
+end
+RL.FarmBarRefresh = BarRefresh
+
+local function SmallButton(icon, title, body, onClick)
+  local b = CreateFrame("Button", nil, bar)
+  b:SetSize(18, 18)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetAllPoints(); b.icon:SetTexture(icon)
+  b.tipTitle, b.tipBody = title, body
+  b:SetScript("OnClick", onClick)
+  b:SetScript("OnEnter", function(self)
+    if not GameTooltip then return end
+    GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(self.tipTitle)
+    if self.tipBody then GameTooltip:AddLine(self.tipBody, 0.8, 0.8, 0.8, true) end
+    GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+  return b
+end
+
+local function BuildBar()
+  bar = CreateFrame("Button", "RouteLiteFarmBar", UIParent, "BackdropTemplate")
+  bar:SetSize(BAR_W, BAR_H)
+  bar:SetFrameStrata("MEDIUM")
+  if RL.Style then RL.Style(bar, 0.9) end
+  local pos = RouteLiteDB and RouteLiteDB.farmBarPos
+  if type(pos) == "table" then bar:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+  else bar:SetPoint("TOP", UIParent, "TOP", 0, -120) end
+  bar:SetMovable(true); bar:SetClampedToScreen(true); bar:EnableMouse(true)
+  bar:RegisterForDrag("LeftButton")
+  bar:SetScript("OnDragStart", function(self) self._dragged = true; self:StartMoving() end)
+  bar:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local p, _, rp, x, y = self:GetPoint()
+    if RouteLiteDB and type(p) == "string" then RouteLiteDB.farmBarPos = { p, rp, x, y } end
+  end)
+  bar:SetScript("OnClick", function(self)
+    if self._dragged then self._dragged = nil; return end
+    RL.FarmWindowToggle()
+  end)
+  bar:SetScript("OnEnter", BarTip)
+  bar:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+
+  bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  bar.text:SetPoint("LEFT", 8, 0); bar.text:SetWidth(BAR_W - 82); bar.text:SetJustifyH("LEFT"); bar.text:SetWordWrap(false)
+
+  bar.closeBtn = SmallButton("Interface\\Buttons\\UI-StopButton", "Close", "The session keeps counting. Menu > Farm and gold or /rlite farm brings the bar back.",
+    function() bar:Hide() end)
+  bar.closeBtn:SetPoint("RIGHT", -4, 0)
+  bar.resetBtn = SmallButton(ICON.reset, "New session", "Empties the counts and starts over (asks first).", function() RL.FarmNewAsk() end)
+  bar.resetBtn:SetPoint("RIGHT", bar.closeBtn, "LEFT", -4, 0)
+  bar.pauseBtn = SmallButton(ICON.play, "Start", "Counts mobs, loot, coin and quest gold only while the session runs.",
+    function() if RL.FarmRunning() then RL.FarmPause() else RL.FarmStart() end end)
+  bar.pauseBtn:SetPoint("RIGHT", bar.resetBtn, "LEFT", -4, 0)
+
+  local acc = 0
+  bar:SetScript("OnUpdate", function(_, dt)
+    acc = acc + (dt or 0)
+    if acc >= 1 then acc = 0; RL.FarmRetryPending(); BarRefresh() end
+  end)
+  bar:Hide()
+end
+
+function RL.FarmBar() return bar end
+
+-- Menu > Farm and gold and /rlite farm: the bar
+function RL.FarmToggle()
+  if not bar then BuildBar() end
+  if bar:IsShown() then bar:Hide() else bar:Show(); BarRefresh() end
 end
 
 -- /rlite farm [start|pause|new|prices ah|vendor|report]
@@ -627,6 +756,7 @@ function RL.FarmCommand(arg)
   arg = (arg or ""):lower():gsub("^%s+", ""):gsub("%s+$", "")
   local P = RL.Print or print
   if arg == "" then RL.FarmToggle()
+  elseif arg == "full" or arg == "window" then RL.FarmWindowToggle()
   elseif arg == "start" or arg == "resume" then RL.FarmStart(); P("Farm session running.")
   elseif arg == "pause" or arg == "stop" then RL.FarmPause(); P("Farm session paused.")
   elseif arg == "new" or arg == "reset" then RL.FarmNew(); P("New farm session: the counts are empty.")
@@ -637,7 +767,7 @@ function RL.FarmCommand(arg)
   elseif arg == "report" then
     for _, l in ipairs(RL.FarmLines()) do P(l[2]:gsub("^%s+", "") .. ": " .. l[3]) end
   else
-    P("/rlite farm [start|pause|new|prices ah|prices vendor|report]")
+    P("/rlite farm [full|start|pause|new|prices ah|prices vendor|report]")
   end
 end
 
@@ -719,7 +849,7 @@ ev:SetScript("OnEvent", function(_, e, a1, a2, a3)
     local zone = Readable(a1) and type(a1) == "string" and a1:match(ResetPattern())
     if zone then RL.FarmReset(zone) end
   elseif e == "PLAYER_ENTERING_WORLD" or e == "ZONE_CHANGED_NEW_AREA" then
-    moneyBase = Money() or moneyBase
+    moneyBase = PlayerMoney() or moneyBase
     Instance()
   elseif e == "GET_ITEM_INFO_RECEIVED" then
     RL.FarmRetryPending()

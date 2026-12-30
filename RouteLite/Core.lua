@@ -619,8 +619,8 @@ local function BuildMenu()
   mark = { 0.91, 0.76, 0.23 }
   header("Gold and professions", 18)
   button("Farm and gold", "Farm and gold",
-    "Counts what a farming session brings in: mobs, loot valued at Auctionator prices (vendor price otherwise), coin, gold per hour, and the instances you entered this hour.",
-    openOnly(RL.FarmFrame, function() if RL.FarmToggle then RL.FarmToggle() end end), true)
+    "A small bar for a farming session: gold per hour, gold earned, kills and time, with pause and new session. Hover it for the rest; click it for the full window.",
+    openOnly(RL.FarmBar, function() if RL.FarmToggle then RL.FarmToggle() end end), true)
   button("Market (AH prices)", "Market",
     "Auction house prices: scan the whole auction house, see the biggest price moves of the week, and export the prices for the chart page (RouteLite-Market.html).",
     function() if RL.MarketOpen then RL.MarketOpen() end end, true,
@@ -1757,7 +1757,7 @@ ev:SetScript("OnEvent", function(_, event, a1, a2)
 end)
 
 -- 0.52: /rlite help shows the common commands; /rlite help all every one
-RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|look float|card|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
+RL.HELP_ALL = "/rlite next | prev | goto N | reset | show | hide | fold | tabs [on|off] | pos | train [go|where|weapons|scan|forget|addon] | api | lib | dump PATH | route | fromlog [on|off|pickups] | camp [test|reset|target N] | hidden [clear|learn] | zone [name|cancel] | dungeons [name|mode|quests journal|all] | scout [here|zones|clear] | windows [reset|close] | sod | forever [strict|all] | flights [forget] | hearth [set|auto] | theme [auto|gold|alliance|blue|minimal|undead|moonwood|magma] | share [party|raid|guild...] | size [window] N|reset | calc [sum] | farm [full|start|pause|new|prices ah|vendor|report] | chat [setup|remove] | mem | clean | dmap [name|overlay] | settings [topic] | helpers [name on|off] | restock [item] [amount]|list|clear | market [scan|category|export|chart|tab] | prof | pins | poi [category|go category|name] | chain NAME | lfg | tracker | blizz [on|off] | icons | spots NAME | arrow [on|off|skip|look float|card|corpse|healer|size N|texture PATH] | quest NAME | check | avail [now|all|soon|scope sub|zone|range N|where|debug]"
 RL.HELP_SHORT = {
   "/rlite - the RouteLite menu",
   "/rlite settings - every setting, by topic",
