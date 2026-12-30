@@ -51,3 +51,6 @@ Forever, how often each is up and what a node gave players. Its spots include th
 GatherLite by Wuild, both MIT: their notice is in LICENSE-NODES.txt. This replaces the Classic-DB spots described above;
 the rare gems of a vein and what a fishing catch gives are still the Classic-DB's. What Demonsage and Marefoil give comes
 from Herb Forever (https://github.com/diegopzz/HerbForever, GPLv3), players' counts on Wowhead's Forever pages.
+Since 1.13.1 the ore a whole vein gives is an approximate count (2 to 3 for most), Incendicite's from Gathering Guide
+Forever's NodeYields.lua (GPLv3); what one mine gives is still from the recordings.
+Herbs a node are the recordings' count doubled, after Blizzard's hotfix of 17 December 2026.

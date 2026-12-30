@@ -417,6 +417,9 @@ WorldMapFrame.ScrollContainer = CreateFrame('Frame', nil, WorldMapFrame)
 WorldMapFrame.ScrollContainer.Child = CreateFrame('Frame', nil, WorldMapFrame.ScrollContainer)
 CANVAS = WorldMapFrame.ScrollContainer.Child; CANVAS:SetWidth(1000); CANVAS:SetHeight(667)
 function CANVAS:GetScale() return self._sc or 1 end
+WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) TAINTED = 'SetMapID' end
+C_Map.OpenWorldMap = function(m) if InCombatLockdown and InCombatLockdown() then error('blocked in combat') end; WMAP = m; WorldMapFrame:Show() end
+function ToggleWorldMap() TAINTED = 'ToggleWorldMap' end
 WMAP = 1447; function WorldMapFrame:GetMapID() return WMAP end; function WorldMapFrame:SetMapID(m) WMAP = m end
 function ToggleWorldMap() if WorldMapFrame:IsShown() then WorldMapFrame:Hide() else WorldMapFrame:Show() end end
 MAPNOW = 1447
@@ -557,7 +560,7 @@ ok("   All ticks them all back", lua("(GF.RouteGroupsLabel('m'))") == "all" and 
 run(rp + ".picker.done._s.OnClick(" + rp + ".picker.done); GF.MenuToggle()")
 # what a node is worth: all its loot, not just the ore
 run("for _, g in ipairs(GF.RouteGroups('m')) do GF.RouteSetGroup(g.name, true) end; GF.RouteCacheClear()")
-ok("a Rich Thorium Vein counts its Dense Stone and gems too", lua("(function() for i, t in ipairs(GF.RouteTypes()) do if t[1] == 'Rich Thorium Vein' then return GF.RouteTypeValue(i) > (GF.WhereItemValue(10620)) * 1.5 end end end)()") == True)
+ok("a Rich Thorium Vein counts its Dense Stone and gems too", lua("(function() for i, t in ipairs(GF.RouteTypes()) do if t[1] == 'Rich Thorium Vein' then return GF.RouteTypeValue(i) > (GF.WhereItemValue(10620)) * 3 end end end)()") == True)
 # fishing
 ok("fishing pools: types from Data/Fish.lua", lua("(function() local n = 0; for _, t in ipairs(GF.RouteTypes()) do if t[2] == 'f' then n = n + 1 end end; return n end)()") >= 15)
 run("GF.RouteOpt().kind = 'f'; GF.RouteCacheClear(); FZ = GF.RouteZones('f')")
@@ -1059,7 +1062,7 @@ run("SlashCmdList.GOLDFARMCALC('size reset')")
 ok("/gfc size reset: every window normal again", lua("GoldFarmCalcDB.size") is None and lua("GoldFarmCalcMailPanel.rows[1]:GetWidth()") == 138 and lua("GoldFarmCalcBench:GetWidth()") == 250)
 ok("the farm window and calculator still only scale", lua("GF.WindowResizable('farm')") is not True and lua("GF.WindowResizable('calc')") is not True)
 run("GF.MenuToggle()")
-ok("version 1.13.0", lua("GF.Version()") in ("1.13.0", ""), lua("GF.Version()"))
+ok("version 1.13.1", lua("GF.Version()") in ("1.13.1", ""), lua("GF.Version()"))
 
 # trainer levels: crafting 10/20/35, gathering (Mining, Herbalism, Skinning) none/10/25
 run("LV = {}; for _, st in ipairs(GF.GatherPath('mining', 1, 75)) do if st.kind == 'train' then LV[st.rank] = st.level end end")
@@ -1200,8 +1203,13 @@ print("\n=== 1.13.0: FOREVER ROUTES ===")
 run("GF.RouteOpt().off = {}; GF.RouteOpt().skill = { m = 300, h = 300 }; GF.RouteCacheClear()")
 run("function NODE(n) for i, t in ipairs(GF.RouteTypes()) do if t[1] == n then return t, i end end end")
 run("function SPOTAT(map, n, x, y, d) local _, id = NODE(n); for _, s in ipairs(GF.RouteSpots(map)) do if math.abs(s.x - x) < d and math.abs(s.y - y) < d then for _, t in ipairs(s.types) do if t == id then return true end end end end return false end")
-ok("a vein gives about one ore on Forever, not two or three", all(0.8 <= lua("NODE('%s')[5]" % n) <= 1.1 for n in ("Copper Vein", "Tin Vein", "Iron Deposit", "Mithril Deposit", "Rich Thorium Vein")))
-ok("   herbs still give about two", all(1.8 <= lua('NODE("%s")[5]' % n) <= 2.2 for n in ("Peacebloom", "Briarthorn", "Dreamfoil", "Icecap")))
+ok("a vein gives two to three ore, not one (1.13.1)", all(2 <= lua("NODE('%s')[5]" % n) <= 3 for n in ("Copper Vein", "Tin Vein", "Silver Vein", "Iron Deposit", "Gold Vein", "Mithril Deposit", "Truesilver Deposit", "Dark Iron Deposit", "Small Thorium Vein", "Rich Thorium Vein", "Ooze Covered Rich Thorium Vein", "Heavy Thorium Vein")))
+ok("   Black Lotus stays one, Dreamfoil can hold a bonus one", lua("NODE('Black Lotus')[5]") < 1.1 and "13468:20" in lua("NODE('Dreamfoil')[6]"))
+ok("   no pool gives Peacebloom", lua("(function() for _, s in ipairs(GF.RouteSpots(1429)) do for _, t in ipairs(s.types) do if GF.RouteType(t)[1] == 'School of Fish' then return false end end end return true end)()") == True)
+ok("   a poor copper vein gives one", 0.9 <= lua("NODE('Poor Copper Vein')[5]") <= 1)
+ok("   its stone counts for every mine too", lua("(function() local t, i = NODE('Copper Vein'); local want = 2.5 * GF.WhereItemValue(2770) + 2.5 / .98 * .68 * GF.WhereItemValue(2835); return GF.RouteTypeValue(i) >= want - 0.01 end)()") == True)
+ok("   mining a vein empty takes longer than picking a herb", lua("(function() local m, h = GF.RouteZone(1413, 'm', false), GF.RouteZone(1413, 'h', false); return m.nodes > m.up * 1.5 and math.abs(h.nodes - h.up) < 0.01 end)()") == True)
+ok("   a node of herbs gives about four since the hotfix of 17 December", all(3.7 <= lua('NODE("%s")[5]' % n) <= 4.3 for n in ("Peacebloom", "Briarthorn", "Dreamfoil", "Icecap")))
 for mp, zone in ((2482, "Mount Hyjal"), (2521, "Zephras Isle"), (2548, "Riverglades"), (2652, "Shen'dralas"), (1426, "Dun Morogh")):
     ok("   %s has a route" % zone, lua("GF.RouteZone(%d, 'both', false).count" % mp) >= 3 and lua("GF.RouteZone(%d, 'both', false).zone" % mp) == zone, lua("GF.RouteZone(%d, 'both', false).count" % mp))
 ok("each type of a spot has its own chance, all between 0 and 1", lua("(function() for m in pairs(GF.DATA.NODES) do for _, s in ipairs(GF.RouteSpots(m)) do if #s.types ~= #s.ups or s.up <= 0 or s.up > 1 then return false end for _, u in ipairs(s.ups) do if u <= 0 or u > 1 then return false end end end end return true end)()") == True)
@@ -1213,6 +1221,38 @@ ok("a route made from this data stays", lua("GF.RouteActive() ~= nil") == True)
 run("GF.RouteOpt().active.built = nil")
 ok("a route saved with the old Classic spots is put away, and says so", lua("GF.RouteActive() == nil and GF.RouteOpt().active == nil") == True and "start your" in (last() or ""), last())
 run("GF.RouteOpt().skill = nil; GF.RouteCacheClear()")
+
+print("\n=== 1.13.1: THE WORLD MAP STAYS THE GAME'S ===")
+import glob, re as _re
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "GoldFarmCalc")
+bad = []
+for f in glob.glob(ROOT + "/**/*.lua", recursive=True):
+    for i, line in enumerate(open(f, encoding="utf-8"), 1):
+        code = line.split("--")[0]
+        if _re.search(r"ToggleWorldMap|OpenWorldMap\s*\(|SetMapID|NavigateToMap|\bwm:(Show|Hide)\(|WorldMapFrame:(Show|Hide)|AddDataProvider|AcquirePin|InsertFrameLevel|SetPassThroughButtons|(\bwm|WorldMapFrame)\.\w+\s*=[^=]", code):
+            bad.append("%s:%d" % (os.path.basename(f), i))
+ok("no file turns or changes the game's map itself", not bad, bad)
+ok("   nothing above did either", lua("TAINTED == nil") == True, lua("TAINTED"))
+run("OLDICL = InCombatLockdown; InCombatLockdown = function() return true end; WorldMapFrame:Hide(); WMAP = 1447")
+ok("in combat it leaves the map alone and says to press M", lua("GF.OpenMapSafe(1418)") == False and lua("WorldMapFrame:IsShown()") != True and "(M)" in (last() or ""), last())
+run("InCombatLockdown = OLDICL")
+ok("   out of combat it opens on the zone", lua("GF.OpenMapSafe(1418) and WorldMapFrame:IsShown() and WMAP == 1418") == True)
+# ===== 1.13.1: the map is opened without tainting it (ADDON_ACTION_BLOCKED SetPassThroughButtons) =====
+print("\n=== 1.13.1: NO MAP TAINT ===")
+run("""SAVED_SMI, SAVED_TWM = WorldMapFrame.SetMapID, ToggleWorldMap
+SETMAPID_CALLS, TOGGLE_CALLS = 0, 0
+WorldMapFrame.SetMapID = function(self, m) SETMAPID_CALLS = SETMAPID_CALLS + 1; WMAP = m end
+ToggleWorldMap = function() TOGGLE_CALLS = TOGGLE_CALLS + 1 end
+WorldMapFrame:Hide()""")
+run("GF.NpcPinSet(GF.ProfTrainerNpc({ kind = 'train', key = 'cooking', rank = 'Expert', at = 150, secondary = true }))")
+run("GF.WhereOpenMap({ map = 1447 }); GF.RouteShowMap(1446, 'm')")
+ok("pin, Where to farm and Routes open the map with C_Map.OpenWorldMap only", lua("SETMAPID_CALLS") == 0 and lua("TOGGLE_CALLS") == 0 and lua("WorldMapFrame:IsShown()") == True,
+   (lua("SETMAPID_CALLS"), lua("TOGGLE_CALLS")))
+run("WorldMapFrame:Hide(); InCombatLockdown = function() return true end; WMAP = 1; GF.NpcPinOpenMap()")
+ok("   in combat the map is left alone, chat says where to look", lua("WorldMapFrame:IsShown()") == False and "Open it yourself (M)" in (last() or ""), last())
+run("InCombatLockdown = function() return false end; SAVED_OWM = C_Map.OpenWorldMap; C_Map.OpenWorldMap = nil; GF.NpcPinOpenMap()")
+ok("   a client without it: no map call, chat names the zone", lua("SETMAPID_CALLS") == 0 and "Open your map (M) on Desolace" in (last() or ""), last())
+run("C_Map.OpenWorldMap = SAVED_OWM; WorldMapFrame.SetMapID, ToggleWorldMap = SAVED_SMI, SAVED_TWM; GF.NpcPinClear()")
 
 print("\n%d checks, %d failed" % (P[0] + F[0], F[0]))
 sys.exit(1 if F[0] else 0)

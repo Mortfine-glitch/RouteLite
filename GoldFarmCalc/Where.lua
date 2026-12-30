@@ -524,12 +524,7 @@ end
 
 -- open the world map on the target's zone
 function GF.WhereOpenMap(row)
-  local wm = rawget(_G, "WorldMapFrame")
-  if type(wm) ~= "table" then return end
-  if not wm:IsShown() then
-    if ToggleWorldMap then pcall(ToggleWorldMap) else wm:Show() end
-  end
-  if wm.SetMapID and row then pcall(wm.SetMapID, wm, row.map) end
+  if row then GF.OpenMapSafe(row.map) end
   GF.WherePinsRefresh()
 end
 

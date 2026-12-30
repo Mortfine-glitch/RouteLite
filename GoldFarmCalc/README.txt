@@ -1,4 +1,4 @@
-Gold Farm & Calculator 1.13.0
+Gold Farm & Calculator 1.13.1
 =============================
 RouteLite's "Farm and gold" window and its Calculator, as an addon of their own: same windows, same buttons, same
 counting. You do not need RouteLite. Item prices come from Auctionator.
@@ -45,7 +45,7 @@ Routes (Menu > Routes, or /gfc route): herb, ore and fishing pool loops
   hand with /gfc route skill mining|herbalism N) is listed with its spot count, how long a lap takes and gold an
   hour at Auctionator prices (vendor without it), best first. Hover a zone: the lap time on foot and at 30%, 40%,
   60% and 100% speed. The speed button (top right) sets yours for the list. A lap is the shortest loop through the
-  spots (nearest spot first, then shortened) plus 5 seconds at each node; gold an hour counts how often a spot
+  spots (nearest spot first, then shortened) plus 5 seconds at each node (3.5 more for each further time a vein is mined); gold an hour counts how often a spot
   really has a node up (the game's spawn pools) and all a node gives (stone and gems too).
   Click a zone to see its loop. Start route: the loop is drawn on the world map and the minimap (cut to its edge,
   spots as hollow rings so the game's Find Minerals / Find Herbs dot shows inside when a node is really there;
@@ -176,10 +176,18 @@ Settings and the running session are saved per character (GoldFarmCalcDB); the h
 Ideas for the farm counter from KiwiFarm (MiCHaeL, GPLv3), written again in RouteLite: no code of KiwiFarm is used.
 
 What's new
+  New in 1.13.1
+    Ore per vein corrected. 1.13.0 counted one ore a vein, but that is what one mine gives, and a vein is mined several
+    times. A usual vein now counts about 2.5 ore, Rich and Heavy Thorium about 3, Poor Copper 1, with the stone, the gems
+    and the extra mining time that go with it. These are averages. The spots are unchanged.
+    Herbs count twice as many a node, about 4: Blizzard doubled them on 17 December. Black Lotus stays 1, Demonsage and
+    Marefoil about 2. The nine high herbs count their small chance (about 2 %) of a bonus Black Lotus.
+    Fishing pools stay at about 4 catches a school and 3 a wreckage. A School of Fish that gave Peacebloom is gone.
+    Fixed the error "tried to call the protected function Button:SetPassThroughButtons" on the world map: Gold Farm now
+    asks the game to open its map instead of turning it itself. In combat the game does not allow that: open it with M.
   New in 1.13.0
     Routes checked against WoW Forever: the spots were Classic's. They are now the ones players recorded on Forever, so
     moved and missing spots are fixed, and Dun Morogh, Mount Hyjal, Zephras Isle, Riverglades and Shen'dralas have routes.
-    A vein gives about one ore on Forever, not two or three: gold an hour for mining is much lower than it said, and real.
     Rare veins (Silver, Gold, Truesilver) count for how rarely they really show up. A route you had running is put away
     once: start it again from the Routes page.
   New in 1.11.1

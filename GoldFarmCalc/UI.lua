@@ -580,3 +580,23 @@ end
 
 -- 1.10.5: the game's map pin (user waypoint) is no longer set by routes or Where to farm: the addon's own pins and
 -- rings on the map and the minimap show the way.
+
+-- 1.13.1: open the world map on a zone without tainting it. An addon that calls WorldMapFrame:SetMapID or
+-- ToggleWorldMap leaves the map's state written by insecure code; later Blizzard's own quest pins are blocked
+-- (ADDON_ACTION_BLOCKED: SetPassThroughButtons). C_Map.OpenWorldMap opens it securely, out of combat
+-- only. Without it, or in combat, the map is left alone and chat says which zone to look at.
+function GF.OpenMapSafe(map)
+  local name = map and GF.ZoneName and GF.ZoneName(map) or "the zone"
+  local inCombat = InCombatLockdown and InCombatLockdown()
+  local open = C_Map and C_Map.OpenWorldMap
+  local wm = rawget(_G, "WorldMapFrame")
+  if map and type(wm) == "table" and wm:IsShown() and wm.GetMapID and wm:GetMapID() == map then return true end   -- on it already
+  if map and open and not inCombat then
+    if pcall(open, map) then return true end
+  end
+  if GF.Print then
+    GF.Print(inCombat and ("In combat the game does not let an addon open the map. Open it yourself (M), on %s."):format(name)
+      or ("Open your map (M) on %s."):format(name))
+  end
+  return false
+end
